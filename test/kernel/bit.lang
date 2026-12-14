@@ -1,0 +1,11 @@
+-- Both computation rules, with no assumption on the family.
+def beta : (P : Bit -> Type 0) -> (x : P b0) -> (y : P b1) ->
+  Path (Prod (P b0) (P b1))
+    (pair (elimBit P x y b0) (elimBit P x y b1)) (pair x y) :=
+  fun P x y => refl
+def etaBit : (x : Bit) ->
+  Path Bit (elimBit (fun b => Bit) b0 b1 x) x :=
+  fun x => elimBit (fun b => Path Bit (elimBit (fun a => Bit) b0 b1 b) b) refl refl x
+def dep : (A B : Type 0) -> A -> B -> (x : Bit) ->
+  elimBit (fun b => Type 0) A B x :=
+  fun A B a b x => elimBit (fun y => elimBit (fun z => Type 0) A B y) a b x

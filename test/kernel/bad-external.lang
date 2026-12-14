@@ -1,0 +1,2 @@
+def schema := fun (n : Nat) => (d : D 1) -> Fin n
+def bad : (n : Nat) -> schema n -> schema n := fun n x => first (pair x 0)

@@ -1,0 +1,9 @@
+-- Even when sharing is possible, expansion must not exhaust the budget.
+def repeat0 : Nat -> Nat := fun x => natSub 100 x
+def repeat1 : Nat -> Nat := fun x => natSub (repeat0 x) (repeat0 x)
+def repeat2 : Nat -> Nat := fun x => repeat1 (repeat1 x)
+def repeat3 : Nat -> Nat := fun x => repeat2 (repeat2 x)
+def repeat4 : Nat -> Nat := fun x => repeat3 (repeat3 x)
+def repeat5 : Nat -> Nat := fun x => repeat4 (repeat4 x)
+def repeat6 : Nat -> Nat := fun x => repeat5 (repeat5 x)
+def repeat7 : Nat -> Nat := fun x => repeat6 (repeat6 x)

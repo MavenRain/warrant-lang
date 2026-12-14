@@ -1,0 +1,1 @@
+def bad : Type 0 := Edge Nat 0 1

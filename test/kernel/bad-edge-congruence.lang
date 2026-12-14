@@ -1,0 +1,2 @@
+def bad : (x y : Nat) -> (e f : Edge Nat x y) -> (d : D 1) ->
+  Path Nat (checkStep e x y d) (checkStep f x y d) := fun x y e f d => refl

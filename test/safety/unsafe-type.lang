@@ -1,0 +1,1 @@
+def fib : (n : Nat) -> Type 0 := fun n => Path Nat (natAdd n 1) n

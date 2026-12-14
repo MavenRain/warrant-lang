@@ -1,0 +1,2 @@
+def bad : (write : (d : D 1) -> Nat) -> (d : D 1) ->
+  Path Nat (write (tmeet d (rev d))) (write t0) := fun write d => refl

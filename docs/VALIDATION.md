@@ -1,5 +1,60 @@
 # Validation
 
+## S2, 2026-12-14
+
+Start with the [README commands](../README.md#try-the-sample) on
+the [pinned host](../PIN). Use [guard.py](../probe/guard.py) around
+each command, with 1,024 MiB and 60 seconds for individual checks
+and 2,048 MiB and 300 seconds for the full gate. The proof runs
+also fit the smaller 512 MiB and 30 second envelope. The guard
+reports wall time, polled memory and child high water. These describe
+one run. See [scalar safety](SAFETY.md) for checked bounds.
+
+The starting commit was `a9bf98507b1655af1f4b550823b815f50b4c49f5`.
+Its forced build and kit gate passed. The gate reproduced S1 stdout
+byte for byte in 7.907 seconds with 50.9 MiB peak sampled memory.
+The unchanged shell tests ran with two temporary compiled Errand
+adapters for the exact grid and text operations. They reproduced the
+S1 controls, including the 646-row grid, a Unicode hit and rejection
+of mismatches. The adapters are local test tools and supply no proof
+rules. On other hosts the original scripts require their usual tools.
+
+### Current gate
+
+`make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
+the M0 gate and the original kit in separate build paths. Use
+`build/m0/tests.log` for each trial's command, exit and diagnostics.
+The [C driver](../test/m0.c) checks 390 assertions. The arithmetic,
+digest, dimension and allocation tests also run as separate native binaries.
+
+| Gate | Checks |
+|---|---|
+| Target | The pinned compiler, support archive, 20 header digests, include order, macro dump, dependency file, layout probes and both line-marked streams agree. |
+| Internal kernel | 12 accepted files, 56 refusals with expected diagnostics, and two independent changes to the symbolic proof. Check paths, filling, mixed substitutions, Glue, univalence, Bit, words and the adder. |
+| Dimensions | The [finite test](../test/m0-dim.c) checks six independent axes over 729 partial assignments. Collapsing the two directed coordinates fails the control. |
+| Allocation | The [C test](../test/m0-memory.c) checks that a zero-byte arena gives OPEN and a simulated host allocation failure gives ERROR. See `build/m0-memory.log`. |
+| Scalar refusals | 20 programs fail before emission. Each test checks an absent path and an existing sentinel. The S1 overflow and proof-trap cases are among the controls. |
+| Scalar acceptance | Two validated modules, 10 exports audited against disassembly, 17 evaluator and Node comparisons. Include zero, maximum words, both branches and nested calls. |
+| Replay | Ten independent positive goals checked and replayed. All six verdicts exercised. Try stale inputs, altered proof and goal, a missing dependency, a changed body at the same type, and work and conversion exhaustion. |
+| Kit | 10 examples, 9 parse refusals, 19 check refusals, 32 evaluations, 10 IR lowerings, 13 valid modules, 813 comparisons with zero mismatches. The review and domain regressions pass. |
+
+The S1 trap agreement remains useful as a control. The new checker
+rejects unsafe arithmetic before evaluation or output. Legacy
+examples with unsupported features can fail earlier. Only the new
+bounded subset is executable through `build/langc`. The [proof
+example](../test/kernel/adder.lang) covers arbitrary bits. Changing
+the weight on carry to one or removing a successor tick breaks
+`byCases`. The previous weaker statement pin also fails.
+
+For the independent check, export the entire index twice into empty
+directories. Verify the source digests before building. Run the full
+gate from each root with no sibling checkout in the build. Compare the
+four [lock entries](../kernel/LOCK.sha256), exchange all ten records
+and replay offline in both directions. Compare the complete records
+and all four reported identities. See [replay](REPLAY.md) for the
+format and [trust](TRUST.md) for the boundary. The local run archive
+holds the exact source manifests, raw diagnostics and measurements.
+
 ## S1, 2026-12-14
 
 The live main branch, freshly fetched tracking ref and local main
@@ -12,7 +67,7 @@ are A except for 8B.
 
 ### Kit gate
 
-All six [README commands](../README.md#try-the-sample) exited 0 on
+All six S1 README commands exited 0 on
 the target below. After `make build` found current outputs, a forced
 TinyCC rebuild also passed. The checker printed `ok`. Evaluator and
 Node output matched byte for byte at `42`. Emission was silent and
@@ -21,7 +76,7 @@ with 1,024 MiB and 60 seconds except `make check`, with 2,048 MiB
 and 300 seconds.
 
 From the repository root, using the tools in [PIN](../PIN) and the
-[README](../README.md#try-the-sample), a post-edit `make check` passed
+S1 README, a post-edit `make check` passed
 in 7.84 seconds with 50.3 MiB peak sampled memory (43.5 MiB child high
 water). The full stdout matched the S0 gate below byte for byte,
 including all 813 comparisons and zero mismatches. The compiler, tests
@@ -46,8 +101,8 @@ and guard reports.
 
 The full [design](../design/DESIGN.md) retains SHA-256
 `cc4557a84c93b2dd4288f2d51ba357d6bc10f04a664078270dde2d7805e28db0`.
-The [next gate](STATUS.md#next-gate) is M0. There is no execution
-prover or Wasm launcher in this slice.
+At S1 the next gate was M0. There was no execution prover or Wasm
+launcher in that slice.
 
 ## S0 validation
 
@@ -66,7 +121,7 @@ using the [versions in PIN](../PIN). TinyCC built `build/langc` and
 | Evaluator compared with Wasm | 813 cases, 0 mismatches |
 | Review and domain regressions | Both passed |
 
-All six [README commands](../README.md#try-the-sample) exited with
+All six S0 README commands exited with
 status 0. The checker printed `ok` and the compiler wrote
 `build/entries.wasm`. The evaluator and the Wasm export both printed
 `42` for `addPrice 19 23`.

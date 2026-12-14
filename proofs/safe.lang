@@ -1,0 +1,6 @@
+-- Two capped amounts. For every input the cap lies between 0 and 100.
+def cap : Nat -> Nat := fun n => natSub 100 (natSub 100 n)
+def addPrice : Nat -> Nat -> Nat := fun a b => natAdd (cap a) (cap b)
+def choose : Nat -> Nat -> Nat := fun a b =>
+  elimBit (fun x => Nat) (natMul (cap a) 3) (addPrice a b) (natLe a b)
+def high : Nat -> Nat := fun n => natAdd n 0

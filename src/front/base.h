@@ -13,10 +13,13 @@ typedef struct {
   ArenaChunk *head;
   size_t used_bytes;
   size_t limit_bytes;
+#ifdef WARRANT_KERNEL
+  int host_failure;
+#endif
 } Arena;
 
 void arena_init(Arena *arena, size_t limit_bytes);
-/* Returns zeroed memory, or NULL when the limit is reached. */
+/* Returns zeroed memory, or NULL on a limit or allocation failure. */
 void *arena_alloc(Arena *arena, size_t size);
 char *arena_strndup(Arena *arena, const char *text, size_t len);
 void arena_release(Arena *arena);

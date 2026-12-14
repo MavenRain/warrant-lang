@@ -1,0 +1,133 @@
+# Offline replay at M0
+
+Use an independently reviewed checkout, the [pinned build](../PIN)
+and a goal obtained from the party stating the claim. Work in a
+stable directory. Preserve the source, record and expected goal as
+separate files. The proof term lives in the source. The record is
+a reproducible description of what to check.
+
+## Select the statement
+
+For the [adder](../test/kernel/adder.lang), read `fullAdderStep`
+and follow its types and definitions back to the primitive operations.
+Compare the quantified inputs and all three outputs with the intended
+law. The command below prints a candidate name and digest.
+
+```text
+make build
+make check-pins
+build/langc goal test/kernel/adder.lang fullAdderStep
+```
+
+Compare with [the reviewed goal](../kernel/goals/adder.goal). For a
+new theorem, review the claim separately before accepting a candidate.
+Do not take the expected name or digest from the proposed record.
+A successful `goal` or `check` command alone gives no proof verdict.
+
+```text
+build/langc prove test/kernel/adder.lang --expect kernel/goals/adder.goal -o build/adder.record
+build/langc replay test/kernel/adder.lang --expect kernel/goals/adder.goal --offline build/adder.record
+```
+
+Require exit 0 and `PROVED` on replay. Compare the complete stdout
+lines across builds. For a negative control, append `--conversion 0`
+to the replay command. The expected result is `OPEN CONVERSION_LIMIT`.
+`--fuel N` instead lowers the total work limit. Neither option can
+raise the compiled ceiling. The record names those ceilings. The
+invocation log records any smaller budget.
+
+## What is checked
+
+1. [Preflight](../src/kernel/replay.c) looks up the executable through
+   the Darwin loader, hashes its file and compares it to `build/langc`.
+   It reconstructs [the release lock](../kernel/LOCK.sha256) in order,
+   checks the embedded input manifest against its file and rehashes
+   every listed input. The prelude must also match its embedded bytes.
+   All paths to trusted inputs come from the checker. Replay never
+   executes a tool named in a record.
+2. Check the source hash, expected name and digest, checker, inventory,
+   rules, prelude, profile and ceilings against the record prefix.
+   Check all definitions again, starting with the embedded prelude.
+   Parse the entire file. No cache, imported judgement, solver, network
+   or search step supplies a proof.
+3. A theorem needs an explicit type ending in Path (including PathP)
+   or Sigma after its parameters. Traverse resolved references from
+   both types and bodies backwards through the declarations. Edges
+   must lead to checked earlier definitions. Include the transitive
+   closure, even for a definition that computes away. Refuse axioms,
+   recursion and unknown dependencies. Explicit hypotheses such as an
+   Edge parameter remain visible in the statement.
+4. Recompute the goal and all remaining fields in declaration order.
+   Rebuild the entire record and compare length and every byte, including
+   the final newline. Missing, repeated, changed or trailing data fails.
+   `prove` writes a fresh record only after checking the expected goal.
+
+## Identities
+
+All digests are SHA-256. [The implementation](../src/kernel/replay.c)
+specifies the versioned ASCII byte strings. Parsed trees use a prefix
+encoding with node tag, numeric field, length-prefixed name and both
+children including nulls. Hashes retain binder spellings. There is no
+promise of stable hashes across syntax versions or renamings.
+
+| Field | Input to the identity |
+|---|---|
+| goal | Name, declared type tree and all dependencies of the statement, including their types and bodies. |
+| assumptions | The closed audit result `none`. Bound parameters are in the goal. Trusted rules are identified separately. |
+| dependencies | Every required earlier type and body digest, tagged by whether the statement needs it or only the proof does. |
+| theorem | Goal, assumptions, digest of [the rule inventory](TRUST.md) and profile. |
+| profile | In-order lines for all seven `profiles/` inputs from the embedded manifest, including both spaces and each newline. |
+
+A different proof may establish the same theorem. It must be checked
+afresh. The proof tree, raw source, input manifest, release and
+dependency list bind a particular record. Even a comment change makes
+the old record stale. Host paths, addresses, timings, arena use and
+actual check counts play no part in these four reported identities.
+Save stderr for the span, proof and record bytes, check steps, conversions,
+arena bytes and zero search count. Measure process time and peak memory
+with [the guard](../probe/guard.py) outside the checker.
+
+## Limits and verdicts
+
+Search has zero budget. Checking has 4,000,000 work steps and a
+separate ceiling of 4,000,000 conversion calls. The arena budget is
+256 MiB. Maximum nesting is 1,000 parser levels and 384 kernel levels.
+Source and record limits are 1 MiB and 4 MiB. Allow 4,096 declarations
+including the prelude, 12 arguments in a bounded spine, 32 path names,
+15 directed pairs and 64 cells per cover. A single release or goal
+field buffer is 4,096 bytes. These local limits are independent of
+[executable bounds](SAFETY.md).
+
+| Verdict | Meaning at M0 |
+|---|---|
+| PROVED | The checker reconstructed the expected goal with a checked inhabitant. |
+| REFUTED | For a pinned bare closed Bit equality in Type 0, the normalized endpoints are opposite constructors. The diagnostic gives both observations. |
+| OPEN | A proof is missing or a work, conversion, space or structural checking budget ran out. A bare statement with equal endpoints still lacks a proof. |
+| UNSUPPORTED | The requested claim or operation has no admitted rule. |
+| INVALID | Stale, missing or malformed evidence, mismatched expectation, unchecked axiom or failed proof check. |
+| ERROR | Tool failure, including input/output failure or a failed host allocation below the configured arena limit. Discard this run. |
+
+Only the narrow closed Bit check produces a counterexample. Its goal
+binds the body that states the equality. All ordinary proof premises
+must typecheck. A failed proof does not establish its negation.
+Non-success verdicts exit 1 except tool errors, which exit 2. Invalid
+command lines print usage and exit 2. Discard interrupted runs.
+
+## Changing the release
+
+Review changes against [the trust inventory](TRUST.md). Build in two
+fresh directories on the pinned host. Review the ordered list from
+`build/inputs.sha256` and both generated C files. Compare this candidate
+lock from each directory with the checked-in bytes.
+
+```text
+shasum -a 256 build/langc build/prelude.c build/inputs.sha256 build/inputs.c
+```
+
+Resolve all differences. Only an intentional reviewed release change
+warrants replacing the four lines of `kernel/LOCK.sha256`. Neither
+`make build` nor the tests update it. Run `make check` in both copies,
+exchange records, replay offline in both directions and compare the
+identities. Review changed goals separately. The checkout, its locks
+and the supplied goal are local trust inputs. A hash cannot authenticate
+a checkout that an untrusted party can rewrite.

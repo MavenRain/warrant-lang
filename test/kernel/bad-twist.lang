@@ -1,0 +1,2 @@
+def bad : (write : (d : D 1) -> Nat) -> Edge Nat (write t0) (write t1) -> (d : D 1) -> Nat :=
+  fun write e d => checkStep e (write t0) (write t1) (rev d)

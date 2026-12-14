@@ -1,0 +1,1 @@
+def predicative : Type 0 := Path (Type 0) Nat Nat

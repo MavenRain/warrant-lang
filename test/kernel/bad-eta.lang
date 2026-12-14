@@ -1,0 +1,4 @@
+def bad : (c : Bit) -> (f g : Nat -> Nat) -> (n : Nat) ->
+  Path Nat (elimBit (fun b => Nat -> Nat) f g c n)
+    (elimBit (fun b => Nat -> Nat) (fun x => f x) (fun x => f x) c n) :=
+  fun c f g n => refl

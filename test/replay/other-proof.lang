@@ -1,0 +1,3 @@
+def get : Bit -> Bit := fun x => x
+def inner : Bit -> Bit := fun x => get x
+def proof : (x : Bit) -> Path Bit (inner x) x := fun x (i : I) => x

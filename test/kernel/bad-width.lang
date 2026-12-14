@@ -1,0 +1,1 @@
+def bad : Prod Bit Bit := pair b0 (pair b1 b0)

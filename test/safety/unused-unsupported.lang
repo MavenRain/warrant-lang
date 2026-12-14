@@ -1,0 +1,2 @@
+def ok : Nat -> Nat := fun x => x
+def pairId : Prod Nat Nat -> Prod Nat Nat := fun x => x

@@ -1,0 +1,3 @@
+def bad : (i : I) -> (d : D 1) -> (p : Path Nat 0 0) -> Nat :=
+  fun i d p => hcomp Nat (on (d1 d) (fun r => p @ r)
+    (on (at0 i) (fun r => 0) emptySys)) 0

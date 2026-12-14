@@ -1,6 +1,8 @@
 # warrant-lang specification
 
-S1, 2026-12-14. Before M0.
+S2, 2026-12-14. M0. The S1 decisions stand. Statements about the kit
+describe the [baseline](probe/CAPABILITY.md). See the
+[M0 trust inventory](docs/TRUST.md) for the current checker.
 
 ## 1. Purpose
 
@@ -161,7 +163,8 @@ truncation locally. Hide a witness by propositional truncation only
 when elimination permits that loss. In a set quotient prove that
 elimination respects representatives, identifying paths and the set
 truncation. Keep other paths. The [cubical rules](design/DESIGN.md#cubical-design)
-and their computation tests are open here (O17).
+have [M0 computation tests](docs/VALIDATION.md). The local truncation
+and quotient obligations remain separate.
 
 ## 4. Structures
 
@@ -521,16 +524,16 @@ They leave section 1 of the plan intact.
   R3 or exclude it. No kit spelling grants admission.
 - O15. Check the cell and dual constructions, finite images, quotient
   elimination, two-sided laws and productivity limits.
-- O16. Probe-forced. Replace reachable kit traps with checked safety
-  and resource proofs. Reject unsupported lowering. Establish target
-  correspondence and pin the launcher format.
-- O17. Probe-forced. The kit checks Sigma eta and generic Eq, but
-  `rule_eq` collapses `Eq` on higher universes into `Type 0`. It rejects
-  the cubical names and has no axiom report. Supply the missing kernel,
-  dependent bit elimination, assumption audit and replay boundary. Check
-  each dependent rule before relying on it.
-- O18. Freeze the C profile at M0 and establish source binding and the
-  carry proof at M1. Publish no claim beyond the active ledger.
+- O16. M0 checks [scalar safety and bounds](docs/SAFETY.md) and
+  refuses unsupported lowering. Extend the argument with each new
+  operation. Establish target correspondence and pin the S9 launcher.
+- O17. M0 replaces the kit's collapsed Eq with a separately checked
+  cubical kernel. It includes dependent bit elimination, the assumption
+  audit and [offline replay](docs/REPLAY.md). Check each further rule
+  before relying on it.
+- O18. M0 pins the [C11 profile](profiles/darwin-arm64-c11.json).
+  Establish source binding and the carry proof at M1. Publish no
+  claim beyond the active ledger.
 - O19. Check typed transactions, conversion reuse, concurrency, recovery
   and export on the actual definition store.
 - O20. Define the trace machine and discharge the obligations of both
@@ -568,6 +571,6 @@ retries and correct results on the same tasks in warrant-lang,
 Python and Rust.
 Keep local checking available. O8 selects a later job only.
 
-**2026-12-14, S1.** Decisions and requirements are recorded.
+**2026-12-14, S2.** M0 covers the internal kernel and scalar gate.
 [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) describe
-the checks. M0 remains open.
+the checks. S3 is next.

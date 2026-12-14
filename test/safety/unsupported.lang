@@ -1,0 +1,1 @@
+def use : (Nat -> Nat) -> Nat := fun f => f 42

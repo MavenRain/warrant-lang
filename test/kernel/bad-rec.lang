@@ -1,0 +1,1 @@
+def spin : Nat -> Nat := fun x => spin x

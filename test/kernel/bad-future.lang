@@ -1,0 +1,1 @@
+def late : Type 0 := Trunc Nat

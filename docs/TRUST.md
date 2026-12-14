@@ -1,0 +1,269 @@
+# M0 trust inventory
+
+This is the rule inventory for the local S2 checker. Its exact bytes
+identify the rule set in a [replay](REPLAY.md). The build separately
+binds every implementation file. These are internal proof forms and a
+restricted scalar test language. No general constructor or eliminator
+has passed the R3 gate. No theorem about C follows from M0.
+
+## Provenance and build
+
+The design observed Purview at `a3988180d451502c5bbe33b0b31c6570b6569b86`
+with staged additions. The recovered review tree was
+`cf2df778d9755f1920972fa874f0a71a7abf8737`. An isolated reconstruction
+reproduced its checker, SHA-256
+`1c6e247bd2f764c549a196218f0d88a08e22bd113c676cc37886e22705ab1bfd`.
+The subsequent Purview commit
+`ce1757b64435e5e53d702606e21430ec1f7eabef` contains reviewed changes
+to binder comparison, typed congruence and the external classifier.
+Use that commit as the source of the port. Later staged changes and
+the installed checker play no part in this build.
+
+[PURVIEW.sha256](../kernel/PURVIEW.sha256) lists original files at
+that commit, including comparison fixtures. The paths are relative
+to that source tree. They are provenance, never a build dependency.
+The port adapts the front end, scope, conversion, dimensions, Kan
+rules, the first part of the prelude and kernel tests. Retain
+Copyright (c) 2026 Onyeka Obi under [MIT](../LICENSE-MIT) OR
+[Apache-2.0](../LICENSE-APACHE). The license files match byte for byte.
+
+The [Makefile](../Makefile) lists the complete local closure in
+`INPUTS`. The M0 binary uses the C99 host mode in [PIN](../PIN),
+`-DWARRANT_KERNEL`, the local lexer, parser and arena, and
+[src/kernel](../src/kernel). It omits the other project's storage,
+SQLite, evidence format and unrelated rules. It has its own driver,
+Bit eliminator, direction checks, bounded arithmetic, lowering and
+replay. These changes require a different binary lock. The S1
+evaluator, equality rule, domain and Wasm backend stay outside M0.
+
+[The embedder](../gen/embed.c) encodes the prelude into
+`build/prelude.c` and the ordered input hashes into `build/inputs.c`.
+Both generated files and the binary are pinned in
+[LOCK.sha256](../kernel/LOCK.sha256). See [release checks](REPLAY.md#changing-the-release).
+No external proof library is loaded. Trust the reviewed checkout and
+expected goal, build tools, compiler and runtime, host headers, OS
+and filesystem, loader path lookup, libSystem including CC_SHA256,
+and SHA-256 collision resistance. The lock detects drift within this
+model. It assumes stable local files during checking.
+
+The lexer, parser, elaborator, scope, substitution, reduction,
+conversion, face normalization, proof audit, hashing and I/O are in
+the proof trust boundary. The scalar gate also trusts the interval
+and instruction analyses and the encoder. See [safety](SAFETY.md).
+The examples, test driver, host probes, disassembler, Wasm validator
+and Node calls are checks on this code. They cannot prove a goal.
+The compiler and metatheory have no machine-checked soundness proof.
+
+## Internal types and conversion
+
+Read [check.c](../src/kernel/check.c) with [core.c](../src/kernel/core.c)
+and [eval.c](../src/kernel/eval.c). Resolve each definition in the
+context of earlier checked definitions. Track uses in its type and
+body. No axiom declaration, recursive binding or unchecked family may
+extend this environment. Missing proof evidence cannot produce success.
+
+* Use two named, noncumulative universes. Type 0 lives in Type 1.
+  Type 1 has an internal higher classification. No universe contains
+  itself. Take the larger level for a dependent function, Sigma or
+  product. Contexts can also bind dimensions and Edge hypotheses.
+  A function with such a domain is external. External judgements
+  cannot serve as fields or fibrant types.
+* A lambda checks against a domain and a family in a fresh variable.
+  Substitute a checked argument in the codomain. For Sigma check
+  the payload after substituting the witness. Products have constant
+  second type. `pack`, `witness`, `payload`, `pair`, `first` and
+  `second` implement introduction and projections.
+* Use binder identities and simultaneous capture-free substitution.
+  A bound variable hides its mapping. Substitute through types, terms
+  and guards. Unfold references, apply lambdas and reduce projections
+  at weak head. Compare under fresh variables. Typed eta compares
+  functions and paths by application and pairs by both projections.
+  Compare neutral terms by congruence with their checked arguments.
+  A structural fingerprint only filters candidates. Equality still
+  needs identity or binder-aware comparison. The checker is bounded
+  and can leave terms neutral.
+* Nat is the discrete interval of integers from 0 to 2^64 - 1.
+  `Fin n` is an indexed discrete type for checking transport. No
+  general finite enumeration or natural-number recursor is assumed.
+  Evaluate closed comparisons and truncated subtraction on this set.
+  Admit addition and multiplication only after a bound check on every
+  occurrence, even in a proof. Use full range for unknowns and the
+  larger arm bound for a neutral Bit elimination. See the
+  [argument for these rules](SAFETY.md#values-and-operations).
+
+## Paths, faces and direction
+
+[Dimensions](../src/kernel/dim.c) use the free bounded distributive
+lattice. I has endpoints i0, i1, meet and join. Its normal form is
+an antichain of conjunctions joined together. Absorption removes
+supersets. Substitution is lattice substitution. Testing for i1
+requires a whole conjunction. Testing for i0 requires a zero factor
+in every conjunction. There is no involution on I.
+
+`PathP L x y` requires a line of guest types, x at its start and y
+at its end. `Path` uses a constant line. The path stays at the level
+of its fibres. Check the abstraction in the generic interval and
+check both restrictions against their prescribed endpoints. Application
+by `@` substitutes the dimension or gives the declared endpoint.
+`refl` requires a constant line and convertible endpoints. A path
+can be inverted by [filling](../test/kernel/kan.lang).
+
+The [face calculus](../src/kernel/kan.c) represents a principal cell
+by disjoint zero and one masks. Unspecified axes stay generic.
+`top` has the empty constraint and `bot` has no cells. Intersections
+combine compatible constraints. Unions retain minimal alternatives.
+The two endpoints of a free axis together need not cover the generic
+cell. Check agreement on every nonempty intersection under the ambient
+restriction. Keep the guards as terms so a substitution pulls them
+back. Refuse an overlarge cover instead of dropping alternatives.
+
+Each `D 1` contributes fresh independent generators p and n in a
+separate namespace. The order increases p and decreases n. Endpoints
+t0 and t1 are (0,1) and (1,0). Meet takes (meet, join) and join
+takes (join, meet). `rev` swaps the pair. It gives no equation
+between p and n. The faces `d0` and `d1` test both coordinates.
+Normalize both components before checking a directed substitution.
+The positive component may use only positive axes and the negative
+component only negative axes. This implies monotonicity. Require
+endpoint pairs at both extreme inputs. Constants can restrict a
+diagram. A step must preserve the start and finish. The unary table
+`dtable` only abbreviates a constant, identity or swap. The reverse
+table fails with `DIM_MAP`. There is no independence or square rule.
+
+## Composition, transport and Glue
+
+Use the homogeneous boundary and transport rules in
+[kan.c](../src/kernel/kan.c) together with the formation checks in
+[check.c](../src/kernel/check.c). For `hcomp` check the tubes on
+their faces, all overlaps and the cap at the starting end. A forced
+tube gives its value at the finishing end. For `transp` check the
+source and that the family is constant over the specified extent,
+with a fresh generic variable. On that extent return the source.
+Also return it on a definitionally constant discrete Nat, Bit or
+Fin line. In particular, the Fin index must agree at the generic
+point. The Back forms exchange the ends of the rule. Otherwise
+these operations stay neutral. No general regularity axiom is used.
+
+`Equiv A B` expands to a function with contractible fibres. The
+fibre over y pairs x with a path from y to f x. Require a centre
+and paths from that centre to every member. This expands a type,
+without introducing a witness. `Glue` requires partial types in the
+same universe with checked equivalences to the base. Check compatible
+systems, exact extent for the introduction and equality of the
+mapped partial elements with the base value. On a forced face the
+type and element restrict to that arm. There `unglue` uses its
+equivalence. Else it projects the base of an introduction. Eta checks
+the base projection and every partial element. Comparing projections
+alone would assume judgemental injectivity.
+
+These are the boundary, contraction and gluing rules used in the
+ported cubical examples. [The prelude](../kernel/prelude.lang)
+checks identity equivalence, the universe line, `ua` and its
+transport path at both levels as ordinary definitions. The
+[univalence proof](../test/kernel/univalence.lang) contracts the
+type of pairs (X, Equiv X B) to (B, idEquiv B) by filling. No
+primitive univalence constant, equality reflection, general
+truncation, quotient or proof irrelevance is available.
+
+## Review of Bit before use
+
+The kernel needs one new elimination rule. A constant return type can
+select a value, but the arithmetic statement depends on the input bit.
+This is the two-point family, with disjoint nullary constructors
+`b0` and `b1` at `Bit : Type 0`. Given a checked family P into a
+universe and terms u at P b0 and v at P b1, check b at Bit. The
+conclusion `elimBit P u v b` has type P b. There is no recursive call.
+The two computation rules select u at b0 and v at b1. On a neutral
+bit the term stays neutral. Conversion compares the family under a
+fresh variable, both branches at their own fibres and the bit itself.
+This is justified by the disjoint union of two singletons. The cases
+cover the carrier, including constant families. There is no reflection
+rule for equations of bits and no unique proof principle.
+
+Trust cost is formation and introduction, checking the dependent
+premises, two reductions and neutral congruence. Check both computation
+rules together in test/kernel/bit.lang. Refuse a non-type motive, an
+incorrect unused branch, a non-bit argument, a wrong result, a claim
+that a variable reduces to zero and a change to just one neutral branch.
+These controls precede use in the adder. The adder and its proof are
+ordinary checked definitions.
+
+[Words](../test/kernel/words.lang) use little-endian binary products
+of 2, 4, 8, 16, 32 and 64 bits. No word primitive is needed.
+The [adder](../test/kernel/adder.lang) checks all eight closed rows
+in a single product. Separately `fullAdderStep` quantifies x, y and c,
+a type, a successor action and a starting point. It pairs the result
+of the two half adders with two arithmetic observations. Compare the
+low bit and carry together against an independent incrementing
+counter. For every successor action compare one tick per set input
+with one per set sum bit and two per set carry bit. Also check
+`x + y + c = sum + 2 * next` after mapping b0 and b1 to 0 and 1.
+Both sides are at most three, so bounded Nat computes ordinary
+integer arithmetic here. The proof `byCases` eliminates each of the
+three bits with the remaining variables in its motive. Each leaf
+reduces to reflexivity. No table lookup or adder axiom proves the law.
+
+## Direction before relying on steps
+
+Keep an ordinary diagram over D distinct from an assumed transition.
+Even a backwards equality path can fill a box on two disjoint directed
+faces. The resulting function has the desired endpoints. Treating every
+such function as transition evidence would permit that box to authorize
+an undo. The regression is test/kernel/bad-path-step.lang.
+
+The internal context may have a variable of external classifier
+`Edge A x y`. Check A is a guest type and both endpoints have that type.
+This is an explicit premise of the surrounding function, never a new
+closed fact. No constructor, conversion from a diagram or path, guest
+universe, Kan operation or reversing map supplies it. It stands for an
+already authorized transition with a specified observation at each point
+of the directed interval. There is no semantics of C steps at M0.
+
+Given evidence e, check the proposed source and destination against its
+indices. Check the direction map d separately. The observation
+`checkStep e x y d` has type A. It computes to x or y on the respective
+endpoint faces. Else it stays neutral. Compare neutral observations
+using the evidence, indexed classifier and both coordinates of the map.
+Substitution into d may restrict an observation to a face. An observation
+has no authority to discharge a new Edge premise. The additional trust is
+this external context rule, boundary check and two observation rules.
+Test each endpoint together, a positive meet, an arbitrary diagram,
+a path as evidence, changed boundary, collapsed map and swapped map.
+
+## C11 observation boundary
+
+The [profile](../profiles/darwin-arm64-c11.json) records the measured
+choices for [carry.c](../profiles/carry.c). The target name matches
+the host triple and TinyCC's reported AArch64 Darwin target. The host
+build uses C99. Only the target probes use explicit `-std=c11`.
+There are no added defines or include flags. Search the compiler
+installation's include directory first, then the Command Line Tools
+SDK. The 20 actual headers all resolve in the SDK.
+
+`make check-profile` checks the compiler and support archive before
+the fixture probes. It checks the include order, [headers](../profiles/headers.sha256),
+dependency list, traversal, target macros, word observations and two
+copies of the exact preprocessed byte stream with line markers against
+[the pins](../profiles/fixture.sha256). The paths in these digests
+are relative to `build/c11`. The SDK link only locates the files to
+hash. The preprocessor uses its own search order. The stream and
+line markers are evidence for the fixture. Reconstructing a C source
+map and checking imported bindings belong to M1.
+
+Use [C11 draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)
+to distinguish the language rules from the observations.
+
+| Dependency of the fixture | Rule or choice |
+|---|---|
+| Bytes, widths and layout | 5.2.4.2.1 and 6.2.8 give limits and alignment rules. The byte order, plain char sign, actual widths and alignments are target observations. |
+| Exact widths and maximum | 7.20.1.1 and 7.20.2.1. This target supplies uint64_t as unsigned long long and UINT64_MAX as its largest value. |
+| Rank and arithmetic type | 6.3.1.1 and 6.3.1.8. The profile records the rank order, typedef choices and promotion probes. Both arithmetic results use unsigned long long. |
+| Sum and difference | 6.5.6 and 6.2.5 paragraph 9. The unsigned result is reduced modulo 2^64. |
+| Comparison, conditional, return | 6.5.8, 6.5.15 and 6.8.6.4. Compare to produce int. Choose between unsigned int constants, then convert the result to the return type. |
+
+Restrict the measurement to the ASCII fixture and the indicated
+header. No general C evaluator, layout rule for aggregates, C import
+or carry theorem is admitted. Any disputed rule blocks its use.
+Changed target inputs or choices require a new identity, fresh
+preprocessing and fresh checking. Review semantic changes in the
+rule inventory as well.

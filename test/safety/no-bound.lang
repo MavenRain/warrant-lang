@@ -1,0 +1,1 @@
+def iterate : Nat -> Nat := fun n => fold (fun x => natSub x 1) 0 n

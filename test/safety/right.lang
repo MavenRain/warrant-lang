@@ -1,0 +1,2 @@
+def right : Nat -> Nat := fun n =>
+  elimBit (fun b => Nat) 3 (natMul n 2) (natLe 1 n)

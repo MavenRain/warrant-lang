@@ -1,0 +1,2 @@
+def bad : (f : (d : D 1) -> Nat) -> (d : D 1) -> Nat :=
+  fun f d => checkStep f (f t0) (f t1) d

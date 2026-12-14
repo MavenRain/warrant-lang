@@ -1,0 +1,9 @@
+def byEqual : Nat -> Nat -> Nat := fun a b =>
+  elimBit (fun q => Nat) (natSub a b) (natSub b a) (natEq a b)
+def nested : Nat -> Nat -> Nat := fun a b =>
+  elimBit (fun q => Nat) (natSub (natSub 20 b) (natSub 10 a)) 88
+    (elimBit (fun q => Bit) (natEq b 0) b0 (natLe a b))
+def maximum : Nat -> Nat := fun x => 18446744073709551615
+def maxProduct : Nat -> Nat := fun x => natMul 4294967295 4294967297
+def identity : Nat -> Nat := fun x => natMul x 1
+def zero : Nat -> Nat := fun x => natMul 0 x

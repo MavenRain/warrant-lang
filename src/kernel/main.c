@@ -1,0 +1,130 @@
+/* Internal proof terms and the bounded entry fragment share a checker. */
+#define _POSIX_C_SOURCE 200809L
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "front/front.h"
+#include "kernel/entry.h"
+#include "kernel/replay.h"
+
+static int aliases(const struct stat *out, const char *path) {
+  struct stat in;
+  return path && !stat(path,&in) && in.st_dev==out->st_dev && in.st_ino==out->st_ino;
+}
+
+/* Rename only a complete file. Preserve both inputs on success or failure. */
+void publish_file(Kernel *k, const char *path, const void *bytes, size_t n) {
+  struct stat out;
+  if (!stat(path,&out) && (!S_ISREG(out.st_mode) || aliases(&out,k->file) ||
+                            aliases(&out,k->goal_file)))
+    refuse(k,"IO","need a regular destination distinct from the inputs");
+  size_t len=strlen(path);
+  char *tmp=allocate(k,len+sizeof ".XXXXXX");
+  memcpy(tmp,path,len);
+  memcpy(tmp+len,".XXXXXX",sizeof ".XXXXXX");
+  int fd=mkstemp(tmp);
+  if (fd<0) refuse(k,"IO","cannot create result file");
+  ssize_t written=write(fd,bytes,n);
+  if (close(fd) || written<0 || (size_t)written!=n || rename(tmp,path)) {
+    unlink(tmp);
+    refuse(k,"IO","cannot finish result file");
+  }
+}
+
+static void read_program(Kernel *k, Replay *r) {
+  char *buf = allocate(k,SOURCE_MAX_BYTES+1);
+  FILE *f = fopen(k->file,"rb");
+  if (!f) refuse(k,"IO","cannot open program");
+  size_t n = fread(buf,1,SOURCE_MAX_BYTES+1,f);
+  int failed = ferror(f);
+  if (fclose(f) || failed) refuse(k,"IO","cannot read program");
+  if (n > SOURCE_MAX_BYTES) refuse(k,"IO_SIZE","file exceeds 1 MiB");
+  if (memchr(buf,0,n)) refuse(k,"LEX_CHAR","embedded NUL");
+  k->source = buf;
+  k->source_len = n;
+  if (r) preflight(k,r);
+  TokenList tokens;
+  const char *prelude = "kernel/prelude.lang";
+  if (!lex_source(&k->arena,prelude,(const char *)domain_source,domain_source_len,&tokens,&k->diag) ||
+      !parse_source(&k->arena,prelude,ORIGIN_DOMAIN,&tokens,&k->decls,&k->diag))
+    longjmp(*k->abort,1);
+  k->prelude_count = k->decls.count;
+  if (!lex_source(&k->arena,k->file,buf,n,&tokens,&k->diag) ||
+      !parse_source(&k->arena,k->file,ORIGIN_PROGRAM,&tokens,&k->decls,&k->diag))
+    longjmp(*k->abort,1);
+  if (k->decls.count == k->prelude_count) refuse(k,"EMPTY","no definitions");
+  if (k->decls.count > MAX_DECLS) refuse(k,"CHECK_LIMIT","too many definitions");
+  program(k);
+}
+
+static int run(Kernel *k, int argc, char **argv, Replay *r) {
+  jmp_buf failure;
+  k->abort = &failure;
+  if (setjmp(failure)) {
+    /* Lexer, parser and kernel share this arena. A configured ceiling
+       leaves a goal open. A host allocator failure invalidates the run. */
+    if (k->arena.host_failure) {
+      diag_init(&k->diag);
+      diag_fail(&k->diag,"HOST_MEMORY",k->name,"%s: host allocation failed",k->file);
+    }
+    if (r) return verdict(k);
+    int tool_error = k->arena.host_failure || !k->diag.set ||
+                     !strcmp(k->diag.code,"IO") || !strcmp(k->diag.code,"CHECK_INTERNAL");
+    return tool_error ? 2 : 1;
+  }
+  read_program(k,r);
+  if (r) certify(k,r);
+  else if (!strcmp(argv[1],"check")) puts("ok");
+  else scalar(k,argv[1],argc-3,argv+3);
+  return 0;
+}
+
+static int parse_fuel(unsigned *out, const char *s) {
+  unsigned n=0;
+  if (!*s) return 0;
+  while (*s) {
+    unsigned d=(unsigned)(*s++ - '0');
+    if (d>9 || n>(CHECK_FUEL-d)/10) return 0;
+    n=10*n+d;
+  }
+  *out=n;
+  return 1;
+}
+
+int main(int argc, char **argv) {
+  unsigned fuel=CHECK_FUEL, conversions=CHECK_FUEL;
+  Replay args={0}, *r=NULL;
+  if (argc==4 && !strcmp(argv[1],"goal")) {
+    args.name=argv[3];
+    r=&args;
+  } else if ((argc==7 || argc==9) && !strcmp(argv[3],"--expect") &&
+             ((!strcmp(argv[1],"prove") && !strcmp(argv[5],"-o")) ||
+              (!strcmp(argv[1],"replay") && !strcmp(argv[5],"--offline"))) &&
+             (argc==7 || (!strcmp(argv[7],"--fuel") && parse_fuel(&fuel,argv[8])) ||
+              (!strcmp(argv[7],"--conversion") && parse_fuel(&conversions,argv[8])))) {
+    args.offline=!strcmp(argv[1],"replay");
+    args.goal_file=argv[4];
+    args.record_file=argv[6];
+    r=&args;
+  } else if (!((argc==3 && (!strcmp(argv[1],"check") || !strcmp(argv[1],"bounds"))) ||
+               (argc>=4 && !strcmp(argv[1],"eval")) ||
+               (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")))) {
+    fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
+          "       langc goal FILE NAME\n"
+          "       langc prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
+          "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n",stderr);
+    return 2;
+  }
+  Kernel k = {0};
+  k.file = argv[2];
+  k.goal_file=args.goal_file;
+  k.conversion_limit=conversions;
+  k.fuel = k.budget = fuel;
+  arena_init(&k.arena,(size_t)ARENA_MB << 20);
+  int result = run(&k,argc,argv,r);
+  if (k.diag.set) diag_print(&k.diag,stderr);
+  if (fflush(stdout) || ferror(stdout)) result = 2;
+  arena_release(&k.arena);
+  return result;
+}

@@ -1,0 +1,2 @@
+axiom free : Nat
+def use : Nat -> Nat := fun n => free

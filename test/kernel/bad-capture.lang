@@ -1,0 +1,3 @@
+def keep : (A : Type 0) -> A -> A -> A := fun A x y => x
+def bad : (A : Type 0) -> (y : A) ->
+  Path (A -> A) (keep A y) (fun y => y) := fun A y => refl

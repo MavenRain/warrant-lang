@@ -1,0 +1,305 @@
+/* Rebuild all evidence locally from the checked definitions. The caller
+   supplies the expected goal independently of the replay record. */
+#include <errno.h>
+#include <stdarg.h>
+#include <string.h>
+#include "front/front.h"
+#include "kernel/digest.h"
+#include "kernel/entry.h"
+#include "kernel/replay.h"
+
+/* Generated with the same byte-preserving encoder as the prelude. */
+#define domain_source build_inputs
+#define domain_source_len build_inputs_len
+#include "../../build/inputs.c"
+#undef domain_source_len
+#undef domain_source
+
+extern int _NSGetExecutablePath(char *, uint32_t *);
+
+enum { RECORD_MAX=4*1024*1024, FIELD_MAX=4096 };
+typedef struct { Kernel *k; char *p; size_t n, cap; } Buffer;
+
+static Buffer buffer(Kernel *k, size_t capacity) {
+  return (Buffer){k,allocate(k,capacity+1),0,capacity};
+}
+
+static void format(Buffer *b, const char *fmt, ...) {
+  va_list ap;
+  va_start(ap,fmt);
+  int n=vsnprintf(b->p+b->n,b->cap+1-b->n,fmt,ap);
+  va_end(ap);
+  if (n<0) refuse(b->k,"IO","cannot encode replay record");
+  if ((size_t)n>b->cap-b->n) refuse(b->k,"CHECK_LIMIT","record too large");
+  b->n+=(size_t)n;
+}
+
+static void hash(Kernel *k, const void *data, size_t n, char h[65]) {
+  if (!digest(data,n,h)) refuse(k,"IO","host SHA-256 failed");
+}
+
+static void finish(Buffer *b, char h[65]) {
+  hash(b->k,b->p,b->n,h);
+  b->n=0;
+}
+
+static void stale(Kernel *k, const char *what) {
+  refuse(k,"STALE",what);
+}
+
+static void read_pin(Buffer *b, const char *path) {
+  Kernel *k=b->k;
+  FILE *f=fopen(path,"rb");
+  if (!f) {
+    if (errno==ENOENT) stale(k,path);
+    refuse(k,"IO","cannot open replay input");
+  }
+  b->n=fread(b->p,1,b->cap+1,f);
+  int failed=ferror(f);
+  if (fclose(f) || failed) refuse(k,"IO","cannot read replay input");
+  if (b->n>b->cap) stale(k,path);
+  b->p[b->n]=0;
+}
+
+static int equal(const Buffer *b, const char *s, size_t n) {
+  return b->n==n && !memcmp(b->p,s,n);
+}
+
+/* Check the release lock independently of the supplied record. Hash the
+   executable selected by dyld, even if argv[0] or PATH says otherwise. */
+static void release(Kernel *k, Replay *r, Buffer *tmp) {
+  char path[FIELD_MAX], h[65];
+  uint32_t n=sizeof path;
+  if (_NSGetExecutablePath(path,&n)) refuse(k,"IO","cannot locate local checker");
+  Buffer lock=buffer(k,FIELD_MAX);
+  read_pin(tmp,path);
+  finish(tmp,r->checker);
+  format(&lock,"%s  build/langc\n",r->checker);
+  read_pin(tmp,"build/langc");
+  finish(tmp,h);
+  if (strcmp(h,r->checker)) stale(k,"running checker differs from build/langc");
+  read_pin(tmp,"build/prelude.c");
+  finish(tmp,h);
+  format(&lock,"%s  build/prelude.c\n",h);
+  read_pin(tmp,"build/inputs.sha256");
+  if (!equal(tmp,(const char *)build_inputs,build_inputs_len)) stale(k,"build/inputs.sha256");
+  finish(tmp,r->inputs);
+  format(&lock,"%s  build/inputs.sha256\n",r->inputs);
+  read_pin(tmp,"build/inputs.c");
+  finish(tmp,h);
+  format(&lock,"%s  build/inputs.c\n",h);
+  read_pin(tmp,"kernel/LOCK.sha256");
+  if (!equal(tmp,lock.p,lock.n)) stale(k,"kernel/LOCK.sha256");
+}
+
+/* Only the embedded manifest determines relative paths. Check every file
+   against its compiled digest. Bind the generated prelude bytes as well. */
+static void inventory(Kernel *k, Replay *r) {
+  Buffer tmp=buffer(k,RECORD_MAX);
+  Buffer profile=buffer(k,FIELD_MAX);
+  unsigned parts=0;
+  release(k,r,&tmp);
+  const char *s=(const char *)build_inputs, *end=s+build_inputs_len;
+  while (s<end) {
+    const char *e=memchr(s,'\n',(size_t)(end-s));
+    if (!e || e-s<67 || e-s>=FIELD_MAX || s[64]!=' ' || s[65]!=' ')
+      refuse(k,"CHECK_INTERNAL","bad compiled inventory");
+    char path[FIELD_MAX], h[65];
+    size_t n=(size_t)(e-(s+66));
+    memcpy(path,s+66,n);
+    path[n]=0;
+    read_pin(&tmp,path);
+    if (!strcmp(path,"kernel/prelude.lang") && !equal(&tmp,(const char *)domain_source,domain_source_len))
+      stale(k,"kernel/prelude.lang");
+    finish(&tmp,h);
+    if (memcmp(s,h,64)) stale(k,path);
+    if (!strcmp(path,"docs/TRUST.md")) memcpy(r->rules,h,65);
+    if (!strncmp(path,"profiles/",9)) {
+      format(&profile,"%s  %s\n",h,path);
+      ++parts;
+    }
+    if (!strcmp(path,"kernel/prelude.lang")) memcpy(r->prelude,h,65);
+    s=e+1;
+  }
+  if (!*r->rules || parts!=7 || !*r->prelude)
+    refuse(k,"CHECK_INTERNAL","incomplete inventory");
+  finish(&profile,r->profile);
+}
+
+static void header(Buffer *b, const Replay *r) {
+  format(b,"warrant-m0 1\nsource %s\nstatement %s %s\n",r->source,r->name,r->expected);
+  format(b,"checker %s\ninputs %s\nrules %s\nprelude %s\n",r->checker,r->inputs,r->rules,r->prelude);
+  format(b,"profile darwin-arm64-c11 %s\n",r->profile);
+  format(b,"limits search=0 check=%u conversions=%u depth=%u arena_mb=%u source_bytes=%lu "
+           "record_bytes=%u declarations=%u spine=%u paths=%u directed=%u cover=%u\n",
+         CHECK_FUEL,CHECK_FUEL,MAX_DEPTH,ARENA_MB,(unsigned long)SOURCE_MAX_BYTES,RECORD_MAX,
+         MAX_DECLS,MAX_ARGS,P_MAX,D_MAX,COVER_MAX);
+}
+
+void preflight(Kernel *k, Replay *r) {
+  inventory(k,r);
+  hash(k,k->source,k->source_len,r->source);
+  if (!r->goal_file) return;
+  Buffer g=buffer(k,FIELD_MAX);
+  read_pin(&g,r->goal_file);
+  char *space=memchr(g.p,' ',g.n);
+  if (!space || space==g.p || memchr(g.p,0,g.n) || g.n-(size_t)(space-g.p)!=66 ||
+      g.p[g.n-1]!='\n' || strspn(space+1,"0123456789abcdef")!=64)
+    stale(k,"malformed expected goal");
+  *space=0;
+  r->name=g.p;
+  memcpy(r->expected,space+1,64);
+  r->expected[64]=0;
+  if (r->offline) {
+    Buffer record=buffer(k,RECORD_MAX), prefix=buffer(k,FIELD_MAX*2);
+    read_pin(&record,r->record_file);
+    header(&prefix,r);
+    if (record.n<prefix.n || memcmp(record.p,prefix.p,prefix.n))
+      stale(k,"source, goal, build or limits changed");
+    r->original=record.p;
+    r->length=record.n;
+  }
+}
+
+/* Prefix coding covers binding syntax without machine addresses, source
+   paths, timings or node sharing. Include null children and binder names.
+   Changing a binder spelling deliberately requires a new statement pin. */
+static void tree(Buffer *b, const Term *t) {
+  if (!t) { format(b,"."); return; }
+  enter_kernel(b->k);
+  const char *name=t->name ? t->name : "";
+  format(b,"(%d,%llu,%lu:%s",t->kind,(unsigned long long)t->nat,
+         (unsigned long)strlen(name),name);
+  tree(b,t->left);
+  tree(b,t->right);
+  format(b,")");
+  leave_kernel(b->k);
+}
+
+typedef struct {
+  char type[65], body[65];
+  int needed, statement;
+} Stamp;
+
+static Stamp *closure(Kernel *k, size_t root, int bare, Buffer *tmp) {
+  Stamp *v=allocate(k,(root+1)*sizeof *v);
+  v[root].needed=1;
+  for (size_t n=root+1; n>0; --n) {
+    size_t i=n-1;
+    if (!v[i].needed) continue;
+    Decl *d=&k->decls.items[i];
+    if (d->kind!=DECL_DEF || !d->body || d->is_rec || !k->defs[i].value.x)
+      stale(k,"unaudited dependency");
+    tree(tmp,d->type);
+    finish(tmp,v[i].type);
+    tree(tmp,d->body);
+    finish(tmp,v[i].body);
+    for (Dependency *a=k->defs[i].deps;a;a=a->prev) {
+      if (a->index>=i) stale(k,"dependency is not earlier");
+      v[a->index].needed=1;
+      if (i==root ? (a->in_type || bare) : v[i].statement)
+        v[a->index].statement=1;
+    }
+  }
+  return v;
+}
+
+static void dependency(Buffer *b, size_t i, const Stamp *v) {
+  format(b,"dependency %s %s %s %s\n",v[i].statement ? "statement" : "proof",
+         b->k->defs[i].name,v[i].type,v[i].body);
+}
+
+/* A declaration of a closed Bit equality in Type 0 supplies no
+   inhabitant. Only unequal canonical observations give a counterexample.
+   No other failure is treated as a witness. */
+static void observation(Kernel *k, N *t) {
+  N *a=whnf(k,t->a[1]), *b=whnf(k,t->a[2]);
+  if (a->tag==DIGIT && b->tag==DIGIT && a->val!=b->val)
+    refuse(k,"BIT_WITNESS",a->val ? "closed Bit observations b1 and b0"
+                                  : "closed Bit observations b0 and b1");
+  refuse(k,"MISSING_PROOF","a statement is not an inhabitant");
+}
+
+void certify(Kernel *k, Replay *r) {
+  k->name=r->name;
+  k->site=NULL;
+  size_t root=k->prelude_count;
+  while (root<k->done && strcmp(k->defs[root].name,r->name)) ++root;
+  if (root==k->done) stale(k,"expected theorem is missing");
+  Decl *d=&k->decls.items[root];
+  k->name=d->name;
+  k->site=d->type;
+  Judgement j=k->defs[root].value;
+  int bare=j.ty->tag==UNIV && j.ty->val==0 && j.x->tag==PATH &&
+           j.x->a[0]->tag==LAM && j.x->a[0]->a[2]->tag==BIT;
+  N *result=j.ty;
+  while (result->tag==PI) result=result->a[2];
+  if (!d->type || (!bare && result->tag!=PATH && result->tag!=SIG))
+    refuse(k,"REFUSE_CLAIM","need an explicit Path or Sigma statement");
+
+  Buffer tmp=buffer(k,RECORD_MAX);
+  Stamp *v=closure(k,root,bare,&tmp);
+  char goal[65], assumptions[65], deps[65], theorem[65];
+  format(&tmp,"statement-1 %s %s\n",d->name,bare ? v[root].body : v[root].type);
+  for (size_t i=0;i<root;i++) if (v[i].statement) dependency(&tmp,i,v);
+  finish(&tmp,goal);
+  if (!r->goal_file) {
+    printf("%s %s\n",d->name,goal);
+    return;
+  }
+  if (strcmp(goal,r->expected)) stale(k,"statement differs from the supplied goal");
+  if (bare) {
+    if (r->offline) stale(k,"bare claim has no replay record");
+    observation(k,j.x);
+  }
+  format(&tmp,"assumptions-1 none\n");
+  finish(&tmp,assumptions);
+  format(&tmp,"dependencies-1\n");
+  for (size_t i=0;i<root;i++) if (v[i].needed) dependency(&tmp,i,v);
+  finish(&tmp,deps);
+  format(&tmp,"theorem-1 %s %s %s %s\n",goal,assumptions,r->rules,r->profile);
+  finish(&tmp,theorem);
+
+  header(&tmp,r);
+  format(&tmp,"assumptions none %s\ntheorem %s\nproof %s\ndependencies %s\n",
+         assumptions,theorem,v[root].body,deps);
+  for (size_t i=0;i<root;i++) if (v[i].needed) dependency(&tmp,i,v);
+  format(&tmp,"trusted-inputs\n%send\n",(const char *)build_inputs);
+  if (r->offline) {
+    if (!equal(&tmp,r->original,r->length)) stale(k,"evidence differs from reconstruction");
+  } else {
+    publish_file(k,r->record_file,tmp.p,tmp.n);
+  }
+  fprintf(stderr,"measured name=%s span=%d:%d-%d:%d source_bytes=%lu proof_bytes=%lu "
+          "record_bytes=%lu steps=%u conversions=%u arena_bytes=%lu search=0\n",
+          d->name,d->line,d->col,d->end_line,d->end_col,(unsigned long)k->source_len,
+          (unsigned long)d->body_bytes,(unsigned long)tmp.n,k->budget-k->fuel,
+          k->conversions,(unsigned long)k->arena.used_bytes);
+  printf("PROVED %s theorem=%s goal=%s assumptions=%s dependencies=%s\n",
+         d->name,theorem,goal,assumptions,deps);
+}
+
+int verdict(const Kernel *k) {
+  const char *code=k->diag.set ? k->diag.code : "CHECK_INTERNAL";
+  const char *result="INVALID";
+  if (!strcmp(code,"IO") || !strcmp(code,"CHECK_INTERNAL") || !strcmp(code,"HOST_MEMORY"))
+    result="ERROR";
+  else if (!strcmp(code,"BIT_WITNESS"))
+    result="REFUTED";
+  else if (!strcmp(code,"MISSING_PROOF") || !strcmp(code,"CHECK_BUDGET") ||
+           !strcmp(code,"CONVERSION_LIMIT") ||
+           !strcmp(code,"CHECK_DEPTH") || !strcmp(code,"CHECK_MEMORY") ||
+           !strcmp(code,"OOM") || !strcmp(code,"PARSE_DEPTH") ||
+           !strcmp(code,"CHECK_LIMIT") || !strcmp(code,"FACE_LIMIT") ||
+           !strcmp(code,"DIM_LIMIT"))
+    result="OPEN";
+  else if (!strcmp(code,"REFUSE_CLAIM") || !strcmp(code,"REFUSE_DATA") ||
+           !strcmp(code,"REFUSE_PARTIAL") || !strcmp(code,"REFUSE_BOUND") ||
+           !strcmp(code,"REFUSE_PROOF") || !strcmp(code,"REFUSE_REC") ||
+           !strcmp(code,"CHECK_ARITY") || !strcmp(code,"IO_SIZE"))
+    result="UNSUPPORTED";
+  printf("%s %s\n",result,code);
+  fprintf(stderr,"measured steps=%u conversions=%u arena_bytes=%lu search=0\n",
+          k->budget-k->fuel,k->conversions,(unsigned long)k->arena.used_bytes);
+  return !strcmp(result,"ERROR") ? 2 : 1;
+}

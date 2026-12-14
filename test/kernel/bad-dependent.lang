@@ -1,0 +1,2 @@
+def wrong : (A B : Type 0) -> (p : Path (Type 0) A B) ->
+  (x : A) -> PathP (fun i => p @ i) x x := fun A B p x i => x

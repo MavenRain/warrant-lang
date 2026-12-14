@@ -1,0 +1,12 @@
+-- Abstract transition evidence from the environment, with both states pinned.
+def observeStep : (A : Type 0) -> (x y : A) -> Edge A x y -> (d : D 1) -> A :=
+  fun A x y write d => checkStep write x y (rev (rev d))
+def stepEnds : (A : Type 0) -> (x y : A) -> (write : Edge A x y) ->
+  Path (Prod A A) (pair (observeStep A x y write t0) (observeStep A x y write t1))
+    (pair x y) := fun A x y write => refl
+def reindex : (A : Type 0) -> (x y : A) -> Edge A x y -> (e f : D 1) -> A :=
+  fun A x y write e f => checkStep write x y (tmeet e f)
+def faces : (A : Type 0) -> (x y : A) -> (write : Edge A x y) -> (d : D 1) ->
+  Path (Prod A A)
+    (pair (reindex A x y write d t0) (reindex A x y write d t1))
+    (pair x (observeStep A x y write d)) := fun A x y write d => refl

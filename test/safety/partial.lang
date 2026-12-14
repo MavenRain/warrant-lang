@@ -1,0 +1,1 @@
+def partial : Nat -> Nat := fun n => natDiv 9 n

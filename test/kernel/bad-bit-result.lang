@@ -1,0 +1,1 @@
+def bad : Path Bit (elimBit (fun b => Bit) b0 b1 b1) b0 := refl

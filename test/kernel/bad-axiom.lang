@@ -1,0 +1,3 @@
+axiom hidden : Path Nat 0 1
+def use : Path Nat 0 1 := hidden
+def indirect : Path Nat 0 1 := use

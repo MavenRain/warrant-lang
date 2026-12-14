@@ -1,0 +1,2 @@
+def bad : (x y : Nat) -> Edge Nat x y -> (d : D 1) -> Nat :=
+  fun x y write d => checkStep write y x d

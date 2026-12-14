@@ -1,0 +1,37 @@
+-- Reindex any observer. Only the separate Edge premise can authorize a step.
+def mapEdge : (A : Type 0) -> (write : (d : D 1) -> A) -> (d : D 1) -> A :=
+  fun A write d => write (rev (rev d))
+def directedEnds : (A : Type 0) -> (write : (d : D 1) -> A) ->
+  Path (Prod A A) (pair (mapEdge A write t0) (mapEdge A write t1))
+    (pair (write t0) (write t1)) := fun A write => refl
+
+def latticeD : (A : Type 0) -> (v : (d : D 1) -> A) -> (d e : D 1) ->
+  Path (Prod (Prod A A) (Prod A A))
+    (pair (pair (v (rev (rev d))) (v (rev (tmeet (rev d) (rev e)))))
+          (pair (v (tmeet d (tjoin e d))) (v (tjoin (tmeet d e) t1))))
+    (pair (pair (v d) (v (tjoin d e))) (pair (v d) (v t1))) :=
+  fun A v d e => refl
+
+def swapArgs : (f : (i : I) -> (d : D 1) -> Nat) -> (d : D 1) -> (i : I) -> Nat :=
+  fun f d i => f i d
+def commute : (f : (i : I) -> (d : D 1) -> Nat) -> (d e : D 1) -> (i j : I) ->
+  Path Nat (swapArgs f (tmeet d e) (i \/ j)) (f (i \/ j) (tmeet d e)) :=
+  fun f d e i j => refl
+
+def mix : (d : D 1) -> (i : I) -> (p : Path Nat 0 0) -> Nat :=
+  fun d i p => hcomp Nat
+    (on (d1 d) (fun r => p @ r)
+      (on (at0 i) (fun r => p @ r) emptySys)) 0
+def mixEnds : (d : D 1) -> (i : I) -> (p : Path Nat 0 0) ->
+  Path (Prod Nat Nat) (pair (mix (tjoin t1 d) i p) (mix d (i /\ i0) p))
+    (pair 0 0) := fun d i p => refl
+
+def mixedG : (d : D 1) -> (i : I) -> Type 0 :=
+  fun d i => Glue Nat (on (union (d0 d) (at1 i)) (via Nat (idEquiv Nat)) emptySys)
+def sectionG : (d : D 1) -> (i : I) -> (n : Nat) -> mixedG d i :=
+  fun d i n => glue (mixedG d i) (on (d0 d) n (on (at1 i) n emptySys)) n
+def stable : (d e : D 1) -> (i : I) -> (n : Nat) ->
+  Path (Prod Nat Nat)
+    (pair (unglue (mixedG (tmeet d e) i) (sectionG (tmeet d e) i n))
+      (transp (fun j => mixedG (tmeet d t0) (i \/ j)) top n))
+    (pair n n) := fun d e i n => refl

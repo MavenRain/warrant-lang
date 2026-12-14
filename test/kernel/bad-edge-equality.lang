@@ -1,0 +1,4 @@
+def observeStep : (x y : Nat) -> Edge Nat x y -> (d : D 1) -> Nat :=
+  fun x y write d => checkStep write x y d
+def bad : (x y : Nat) -> (p : Path Nat x y) -> (d : D 1) -> Nat :=
+  fun x y p d => observeStep x y p d

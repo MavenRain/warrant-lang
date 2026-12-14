@@ -1,0 +1,1 @@
+def bad : (v : (d : D 1) -> Nat) -> (i : I) -> Nat := fun v i => v i

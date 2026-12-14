@@ -63,6 +63,10 @@ typedef struct {
   const char *name;
   const Term *type;
   const Term *body;
+#ifdef WARRANT_KERNEL
+  int end_line, end_col; /* exclusive, after the last token of the body */
+  size_t body_bytes;
+#endif
   const Field *params;
   size_t param_count;
   const Ctor *ctors;

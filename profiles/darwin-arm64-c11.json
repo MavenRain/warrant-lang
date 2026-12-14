@@ -1,0 +1,58 @@
+{
+  "schema": "warrant-c-profile-1",
+  "purpose": "M0 observations for the carry fixture only",
+  "target": "AArch64 Darwin",
+  "target_triple": "arm64-apple-darwin25.4.0",
+  "os": "macOS 26.4 25E246",
+  "compiler": "tcc version 0.9.28rc 2026-09-04 mob@0fb54300 (AArch64 Darwin)",
+  "compiler_and_libtcc1_in_order": "compiler.sha256",
+  "flags": ["-std=c11"],
+  "preprocess": ["-E", "evidence/profile/carry.c"],
+  "source_encoding": "ASCII",
+  "include": ["stdint.h"],
+  "ordered_header_hashes": "headers.sha256",
+  "macro_dump_and_line_marked_streams": "fixture.sha256",
+  "line_markers": "Keep the complete -E stream, including header transitions.",
+  "coverage": "Only the two unsigned functions in carry.c, for observation.",
+  "clauses_N1570": {
+    "sizes_and_alignment": ["5.2.4.2.1", "6.2.8"],
+    "widths_and_maxima": ["7.20.1.1", "7.20.2.1"],
+    "rank_and_conversions": ["6.3.1.1", "6.3.1.8"],
+    "unsigned_addition_and_subtraction": ["6.5.6", "6.2.5 p9"],
+    "comparison_choice_and_return": ["6.5.8", "6.5.15", "6.8.6.4"]
+  },
+  "include_search": ["TinyCC installation include", "CommandLineTools MacOSX.sdk/usr/include"],
+  "include_resolution": "All 20 headers resolve under the SDK. Pin the -vv traversal.",
+  "external_defines": [],
+  "stdc": 1,
+  "stdc_version": "201112L",
+  "char_bit": 8,
+  "char_signed": true,
+  "byte_order": "little",
+  "layout_columns": ["size_bytes", "alignment_bytes"],
+  "layout": {
+    "char": [1, 1], "short": [2, 2], "int": [4, 4], "long": [8, 8],
+    "long long": [8, 8], "void *": [8, 8], "size_t": [8, 8],
+    "uint8_t": [1, 1], "uint16_t": [2, 2], "uint32_t": [4, 4],
+    "uint64_t": [8, 8]
+  },
+  "increasing_integer_rank": ["signed char", "short", "int", "long", "long long"],
+  "unsigned_rank": "same as corresponding signed type",
+  "typedefs": {
+    "uint8_t": "unsigned char", "uint16_t": "unsigned short",
+    "uint32_t": "unsigned int", "uint64_t": "unsigned long long",
+    "size_t": "unsigned long"
+  },
+  "promotions": {
+    "uint8_t + uint8_t": "int", "uint16_t + uint16_t": "int",
+    "unsigned int + long": "long",
+    "unsigned long + long long": "unsigned long long"
+  },
+  "UINT64_MAX": "18446744073709551615ULL",
+  "carry_types": {
+    "sum": "unsigned long long", "difference": "unsigned long long",
+    "comparison": "int", "conditional": "unsigned int"
+  },
+  "unsigned_arithmetic": "modulo 2^width",
+  "import": false
+}

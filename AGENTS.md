@@ -1,15 +1,16 @@
-# Working on warrant-lang at S1
+# Working on warrant-lang at S2
 
-Only the arithmetic sample in [examples/entries.lang](examples/entries.lang)
-runs. Start with [when to use warrant-lang](README.md#when-to-use-warrant-lang).
+Start with the [M0 sample](README.md#try-the-sample). Check the
+[trust inventory](docs/TRUST.md) before changing a rule.
 Keep [the design](design/DESIGN.md) byte for byte. Use plain English
 and ASCII hyphens in the other files.
 
 Use the [S1 rulings](SPEC.md#9-open-items) when reading the plan.
-The [probe](probe/CAPABILITY.md) separates the kit's current limits
-from the requirements for M0.
+The [probe](probe/CAPABILITY.md) describes the original kit. Its
+comparison binary under `build/kit/` can trap. Keep it out of the M0
+checker and all proof or executable paths.
 
-## Kit commands
+## Commands and changes
 
 Work from the repository root. Use this checkout's `build/langc`.
 A bare `langc` may run a different language. See [PIN](PIN) for
@@ -18,17 +19,25 @@ versions and the [kit guide](docs/host/README.md) for background.
 | Command | Expected result |
 |---|---|
 | `make build` | TinyCC builds `build/langc` and `build/fronttool`. |
-| `build/langc check examples/entries.lang` | The checker prints `ok`. |
-| `build/langc eval examples/entries.lang addPrice 19 23` | The evaluator prints `42`. |
-| `build/langc build examples/entries.lang -o build/entries.wasm` | The compiler writes a Wasm module. |
-| `node test/run-wasm.mjs build/entries.wasm addPrice 19 23` | The Wasm export prints `42`. |
-| `make check` | The full kit gate exits with status 0. Run it before handoff. |
+| `build/langc check test/kernel/adder.lang` | The checker prints `ok`. |
+| `build/langc bounds proofs/safe.lang` | Print checked bounds and the module hash. |
+| `make check-profile` | Verify the C11 observations and complete header list. |
+| `make check-m0` | Verify the release pins, arithmetic, dimensions, diagnostics, safety and replay. |
+| `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
-Keep the trap cases in the comparison. Report any mismatch with the
-input, expected result and actual result. A matching overflow trap
-shows why the safety work is still needed. The examples under
-`examples/` belong to the kit. The C examples in the design describe
-future checks.
+Write paths and refusal cases first. Run the checker and verify the
+intended failure. Use one outer Path over a product for related
+observations with the same assumptions. Keep independent laws and
+diagnostics separate. Review the premises, reductions and trust cost
+of each rule before relying on it. Internal rules grant no public
+former. Keep the first-use gates in SPEC sections 5 and 6.
+
+Follow the [replay procedure](docs/REPLAY.md) for independent goals
+and release locks. Never refresh a goal to accept an unexpected
+statement. Review source changes and the input manifest before
+updating a lock. Compare clean builds and offline replays. Preserve
+the first failing input, code, span and actual result. Check that a
+refused build leaves new and existing output paths untouched.
 
 ## Slices
 

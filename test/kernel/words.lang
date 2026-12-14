@@ -1,0 +1,28 @@
+-- Little endian, without a variable length or a new type constructor.
+def W2 : Type 0 := Prod Bit Bit
+def W4 : Type 0 := Prod W2 W2
+def W8 : Type 0 := Prod W4 W4
+def W16 : Type 0 := Prod W8 W8
+def W32 : Type 0 := Prod W16 W16
+def W64 : Type 0 := Prod W32 W32
+def two : Bit -> Bit -> W2 := fun x y => pair x y
+def split2 : W2 -> W2 := fun w => two (first w) (second w)
+def split4 : W4 -> W4 := fun w => pair (split2 (first w)) (split2 (second w))
+def split8 : W8 -> W8 := fun w => pair (split4 (first w)) (split4 (second w))
+def split16 : W16 -> W16 := fun w => pair (split8 (first w)) (split8 (second w))
+def split32 : W32 -> W32 := fun w => pair (split16 (first w)) (split16 (second w))
+def rebuild : W64 -> W64 := fun w => pair (split32 (first w)) (split32 (second w))
+def lsb : W64 -> Bit := fun w => first (first (first (first (first (first w)))))
+def msb : W64 -> Bit := fun w => second (second (second (second (second (second w)))))
+def ends4 : Bit -> Bit -> W4 := fun x y => pair (two x b0) (two b0 y)
+def ends8 : Bit -> Bit -> W8 := fun x y => pair (ends4 x b0) (ends4 b0 y)
+def ends16 : Bit -> Bit -> W16 := fun x y => pair (ends8 x b0) (ends8 b0 y)
+def ends32 : Bit -> Bit -> W32 := fun x y => pair (ends16 x b0) (ends16 b0 y)
+def ends64 : Bit -> Bit -> W64 := fun x y => pair (ends32 x b0) (ends32 b0 y)
+
+def low : (x y : Bit) -> Path (Prod Bit Bit)
+  (pair (first (two x y)) (second (two x y))) (pair x y) := fun x y => refl
+def bits : (x : W64) -> (y : W64) ->
+  Path (Prod W64 W64) (pair (rebuild x) (rebuild y)) (pair x y) := fun x y => refl
+def outside : (lo hi : Bit) -> Path (Prod Bit Bit)
+  (pair (lsb (ends64 lo hi)) (msb (ends64 lo hi))) (pair lo hi) := fun lo hi => refl

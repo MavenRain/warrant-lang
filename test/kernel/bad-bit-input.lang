@@ -1,0 +1,1 @@
+def bad : Bit := elimBit (fun b => Bit) b0 b1 1

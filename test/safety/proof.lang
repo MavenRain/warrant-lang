@@ -1,0 +1,2 @@
+def hidden : (n : Nat) -> Path Nat (natAdd n 1) (natAdd n 1) := fun n => refl
+def always : Nat -> Nat := fun n => 7

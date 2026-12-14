@@ -1,0 +1,2 @@
+-- A statement without evidence, even when both observations agree.
+def claim : Type 0 := Path Bit b0 b0

@@ -1,0 +1,6 @@
+-- An equality path can fill a box. It grants no transition.
+def fake : (A : Type 0) -> (x y : A) -> Path A y x -> (d : D 1) -> A :=
+  fun A x y p d => hcomp A
+    (on (d1 d) (fun r => p @ r) (on (d0 d) (fun r => y) emptySys)) y
+def undo : (A : Type 0) -> (x y : A) -> Path A y x -> (d : D 1) -> A :=
+  fun A x y p d => checkStep (fake A x y p) y x d

@@ -5,3 +5,10 @@ wasm-validate --version: 1.0.39
 wasm-objdump --version: 1.0.39
 Use the tools on PATH. See docs/VALIDATION.md for the checks.
 S0 gate date: 2026-12-14
+S2 target arm64-apple-darwin25.4.0, macOS 26.4 build 25E246
+Host checker and test tools use TinyCC -std=c99. The target probe uses -std=c11.
+profiles/compiler.sha256 pins TinyCC and its libtcc1.a, in that order.
+profiles/darwin-arm64-c11.json names the C target and the other profile pins.
+kernel/LOCK.sha256 pins the built checker, prelude and generated inventory.
+kernel/PURVIEW.sha256 records the source of the port. See docs/TRUST.md.
+Proof runs use the local build and an independent goal under kernel/goals/.

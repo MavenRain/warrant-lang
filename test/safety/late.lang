@@ -1,0 +1,2 @@
+def safe : Nat -> Nat := fun x => x
+def unsafe : Nat -> Nat := fun x => natAdd x 1

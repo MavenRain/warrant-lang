@@ -1,0 +1,1 @@
+def proof : (x : Bit) -> Path Bit x x := fun x => _

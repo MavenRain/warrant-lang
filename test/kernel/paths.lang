@@ -1,0 +1,35 @@
+-- Observations at both ends share one dimension context.
+def ends : (A : Type 0) -> (x y : A) -> (p : Path A x y) ->
+  Path (Prod A A) (pair (p @ i0) (p @ i1)) (pair x y) :=
+  fun A x y p => refl
+
+def varying : (B : (i : I) -> Type 0) -> (x : B i0) -> (y : B i1) ->
+  (p : PathP (fun i => B i) x y) ->
+  Path (Prod (B i0) (B i1)) (pair (p @ i0) (p @ i1)) (pair x y) :=
+  fun B x y p => refl
+
+def composite : (A : Type 0) -> (x y z : A) ->
+  Path A x y -> Path A y z -> Path A x z :=
+  fun A x y z p q (i : I) => hcomp A
+    (on (at0 i) (fun r => x) (on (at1 i) (fun r => q @ r) emptySys)) (p @ i)
+def compositeEnds : (A : Type 0) -> (x y z : A) ->
+  (p : Path A x y) -> (q : Path A y z) ->
+  Path (Prod A A)
+    (pair (composite A x y z p q @ i0) (composite A x y z p q @ i1)) (pair x z) :=
+  fun A x y z p q => refl
+def congruence : (A B : Type 0) -> (f : A -> B) -> (x y : A) ->
+  Path A x y -> Path B (f x) (f y) := fun A B f x y p (i : I) => f (p @ i)
+def pointwise : (A : Type 0) -> (B : A -> Type 0) ->
+  (f g : (x : A) -> B x) -> ((x : A) -> Path (B x) (f x) (g x)) ->
+  Path ((x : A) -> B x) f g := fun A B f g H (i : I) x => H x @ i
+
+def sigmaEta : (A : Type 0) -> (B : A -> Type 0) ->
+  (u : Sigma (x : A) (B x)) ->
+  Path (Sigma (x : A) (B x)) (pack (witness u) (payload u)) u :=
+  fun A B u => refl
+def keep : (A : Type 0) -> A -> A -> A := fun A x y => x
+def capture : (A : Type 0) -> (x y : A) ->
+  Path (Prod A A) (pair (keep A y x) (keep A x y)) (pair y x) := fun A x y => refl
+def lattice : (A : Type 0) -> (v : (i : I) -> A) -> (i j k : I) ->
+  Path (Prod A A) (pair (v (i /\ (j \/ k))) (v (i \/ (i /\ j))))
+    (pair (v ((i /\ j) \/ (i /\ k))) (v i)) := fun A v i j k => refl

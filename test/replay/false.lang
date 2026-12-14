@@ -1,0 +1,3 @@
+-- Closed carrier and unequal, independently normalizing observations.
+def flip : Bit -> Bit := fun b => elimBit (fun q => Bit) b1 b0 b
+def claim : Type 0 := Path Bit (flip b1) (flip b0)

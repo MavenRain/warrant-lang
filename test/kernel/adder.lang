@@ -1,0 +1,70 @@
+def W2 : Type 0 := Prod Bit Bit
+def W4 : Type 0 := Prod W2 W2
+def W8 : Type 0 := Prod W4 W4
+def Rows : Type 0 := Prod W8 W8
+
+-- Order 000, 001, 010, 011, 100, 101, 110, 111. Low bit first.
+def rows : Path Rows
+  (pair
+    (pair (pair (fullAdd b0 b0 b0) (fullAdd b0 b0 b1))
+          (pair (fullAdd b0 b1 b0) (fullAdd b0 b1 b1)))
+    (pair (pair (fullAdd b1 b0 b0) (fullAdd b1 b0 b1))
+          (pair (fullAdd b1 b1 b0) (fullAdd b1 b1 b1))))
+  (pair
+    (pair (pair (pair b0 b0) (pair b1 b0))
+          (pair (pair b1 b0) (pair b0 b1)))
+    (pair (pair (pair b1 b0) (pair b0 b1))
+          (pair (pair b0 b1) (pair b1 b1)))) := refl
+
+-- An independent counter, starting from zero and taking at most three steps.
+def nextPair : W2 -> W2 :=
+  fun w => elimBit (fun b => W2)
+    (pair b1 (second w)) (pair b0 b1) (first w)
+def plusOneIf : Bit -> W2 -> W2 :=
+  fun b w => elimBit (fun a => W2) w (nextPair w) b
+def count : Bit -> Bit -> Bit -> W2 :=
+  fun x y c => plusOneIf c (plusOneIf y (pair x b0))
+
+-- Every action of successor on a point, with no wrap or saturation.
+def tick : (A : Type 0) -> (A -> A) -> Bit -> A -> A :=
+  fun A s b z => elimBit (fun a => A) z (s z) b
+def decode : (A : Type 0) -> (A -> A) -> W2 -> A -> A :=
+  fun A s w z => tick A s (first w) (tick A s (second w) (tick A s (second w) z))
+def bitValue : Bit -> Nat := fun b => elimBit (fun a => Nat) 0 1 b
+def values : Path (Prod Nat Nat) (pair (bitValue b0) (bitValue b1)) (pair 0 1) := refl
+
+-- Both numeric observations are bounded by three.
+def stepLaw : (A : Type 0) -> (A -> A) -> A -> Bit -> Bit -> Bit -> Type 0 :=
+  fun A s z x y c => Path (Prod W2 (Prod A Nat))
+    (pair (fullAdd x y c)
+      (pair (tick A s x (tick A s y (tick A s c z)))
+            (natAdd (natAdd (bitValue x) (bitValue y)) (bitValue c))))
+    (pair (count x y c)
+      (pair (decode A s (fullAdd x y c) z)
+            (natAdd (bitValue (first (fullAdd x y c)))
+                    (natMul 2 (bitValue (second (fullAdd x y c)))))))
+
+-- The motive at each split still mentions every remaining variable.
+def byCases : (A : Type 0) -> (s : A -> A) -> (z : A) -> (x y c : Bit) ->
+  stepLaw A s z x y c :=
+  fun A s z x y c => elimBit (fun a => stepLaw A s z a y c)
+    (elimBit (fun b => stepLaw A s z b0 b c)
+      (elimBit (fun d => stepLaw A s z b0 b0 d) refl refl c)
+      (elimBit (fun d => stepLaw A s z b0 b1 d) refl refl c)
+      y)
+    (elimBit (fun b => stepLaw A s z b1 b c)
+      (elimBit (fun d => stepLaw A s z b1 b0 d) refl refl c)
+      (elimBit (fun d => stepLaw A s z b1 b1 d) refl refl c)
+      y)
+    x
+
+def fullAdderStep : (x y c : Bit) -> (A : Type 0) -> (s : A -> A) -> (z : A) ->
+  Path (Prod (Prod Bit Bit) (Prod A Nat))
+    (pair (fullAdd x y c)
+      (pair (tick A s x (tick A s y (tick A s c z)))
+            (natAdd (natAdd (bitValue x) (bitValue y)) (bitValue c))))
+    (pair (count x y c)
+      (pair (decode A s (fullAdd x y c) z)
+            (natAdd (bitValue (first (fullAdd x y c)))
+                    (natMul 2 (bitValue (second (fullAdd x y c))))))) :=
+  fun x y c A s z => byCases A s z x y c
