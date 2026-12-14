@@ -9,9 +9,10 @@ ties both results to the same carry bit. Change `<` to `<=` and the
 inputs `(0, 0)` distinguish the functions. A checker should explain
 that failure and let a reader replay it against the same C source.
 
-**S0 seed.** Only the TinyCC Wasm kit's arithmetic sample runs today.
-It can trap on overflow. This checkout cannot import C or check the
-carry proof yet.
+**S1.** The [specification](SPEC.md) records the decisions and the
+[host probe](probe/CAPABILITY.md) records what the kit can do. Only
+the arithmetic sample runs. It can trap on overflow. This checkout
+cannot import C or check the carry proof yet.
 
 warrant-lang will check proofs about a documented subset of C11.
 The [plan](docs/PLAN.md) requires the compiler to reject every
@@ -48,9 +49,9 @@ that gate leaves the run-time safety requirement open.
 ## Files
 
 - [AGENTS.md](AGENTS.md) lists working commands and planned slices.
-- [The plan](docs/PLAN.md) records requirements and questions for S1.
+- [The plan](docs/PLAN.md) records requirements and milestones.
 - [The design](design/DESIGN.md) gives the proof contract and C rules.
-- [SPEC.md](SPEC.md) and [the host probe](probe/CAPABILITY.md) are S1 templates.
+- [S1 decisions](SPEC.md#9-open-items) distinguish rulings from open proofs.
 - [The kit guide](docs/host/README.md), [type formers](formers/FORMERS.md)
   and [Wasm support](formers/tcc-wasm.md) describe the starting kit.
 - [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) record

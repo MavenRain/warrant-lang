@@ -13,7 +13,7 @@ on 2026-10-08 on AArch64 Darwin.
   sources (`make check-clang`, `Makefile:5`). Each switch on an enum names
   every case and has no default arm.
 - `tcc -run gen/embed.c` turns `domain/domain.lang` into `build/domain.c`
-  at build time (`Makefile:17`). The domain is part of the executable.
+  at build time (`Makefile:18`). The domain is part of the executable.
 - The kit uses the C99 `uint64_t` type for `Nat`. Unsigned arithmetic in
   C wraps modulo 2^64, so the evaluator and the IR use explicit carry
   tests to find an overflow.
@@ -28,7 +28,7 @@ on 2026-10-08 on AArch64 Darwin.
   than 18446744073709551615 (`test/parse/nat-range.lang`).
 - `natAdd` and `natMul` trap on overflow. `natSub` stops at 0. A trap is
   lazy: it stops a computation only when the computation needs it.
-  `README.md` gives the rule and the reason.
+  `docs/host/README.md#lazy-traps` gives the rule and the reason.
 - There is no text type. The lexer refuses `"` (`test/parse/string.lang`).
 - On Wasm, each value is a word and a trap flag. Only the entry result
   is strict.
@@ -65,8 +65,9 @@ on 2026-10-08 on AArch64 Darwin.
   (`src/wasm.c:27`). The allocator traps when `memory.grow` fails.
 - The Wasm writer stops at a statement nesting of 2000 (`src/wasm.c:28`).
   The IR printer stops at 4000 (`src/front/lower.c:17`).
-- A loop over a list spine has a fuel of 2^63 steps
-  (`src/front/lower.c:688`). The heap limit stops the loop first.
+- A loop over a list or linear family spine has a fuel of 2^63 steps
+  (`SPINE_FUEL`, `src/front/lower.c:761`). The heap limit stops the loop
+  first.
 - Source files are at most 1 MiB (`src/front/front.h:7`).
 
 ## Measured numbers
@@ -83,10 +84,10 @@ counted loops and bounded loops. It has no calls, no function values and
 no stack of its own. Two programs need more than that. The lowering
 refuses them with a HOST-LIMIT code. These are not defects.
 
-- `REFUSE_RUNTIME_CLOSURE` (`src/front/lower.c:503`): a function value
+- `REFUSE_RUNTIME_CLOSURE` (`closure`, `src/front/lower.c:576`): a function value
   must exist at run time, for example as the result of a `fold`. The IR
   has no closures. `test/ir/closure.lang` is the gate case.
-- `REFUSE_RUNTIME_TREE` (`src/front/lower.c:990`): a `fold` walks a value
+- `REFUSE_RUNTIME_TREE` (`family_fold`, `src/front/lower.c:1063`): a `fold` walks a value
   of a family with two or more recursive fields, and the value exists
   only at run time. A loop walks one spine. A tree needs recursion or an
   explicit stack. `test/ir/tree.lang` is the gate case.

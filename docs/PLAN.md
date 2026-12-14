@@ -5,10 +5,11 @@ which assumptions it needs and how to replay it. Start with the two
 [carry tests](../design/DESIGN.md#the-carry-proof). A fresh checker
 must recover the claim from the source and reject a changed comparison.
 
-**S0 is a seed.** Only the arithmetic kit runs. [Status](STATUS.md)
-and [validation](VALIDATION.md) describe it. Everything below the fixed
-requirements is a proposal unless marked USER. The S numbers track
-warrant-lang work. The M numbers refer to the [C design](../design/DESIGN.md).
+**S1 update.** Only the arithmetic kit runs. [Status](STATUS.md)
+and [validation](VALIDATION.md) describe it. The [S1 rulings](../SPEC.md#9-open-items)
+settle section 12 and take precedence over the seed proposals below.
+The S numbers track warrant-lang work. The M numbers refer to the
+[C design](../design/DESIGN.md).
 
 ## 1. Requirements and fixed choices
 
@@ -32,21 +33,21 @@ and enable the Sponsor button. That approval ends with the seed.
 
 ## 2. Readings for S1
 
-The first eight decisions in section 12 correspond to these readings.
-Record the answers in [SPEC.md](../SPEC.md) before implementing them.
+These readings reflect the first eight decisions in section 12.
+[SPEC.md](../SPEC.md#9-open-items) records all 13 rulings and their effects.
 
 ### 2.1 Equality and execution
 
 R3 asks for twisted intervals as the computational interval. The
 [design](../design/DESIGN.md#cubical-design) uses Dedekind dimensions
 for equality and separate twisted dimensions for directed steps.
-The proposed split gives the two roles distinct substitution rules.
-It needs a ruling. It would be wrong to silently replace one reading
-with the other.
+The user approved this split (1A). Give the two roles distinct
+substitution rules. A directed step between states does not give
+an equality of those states.
 
 For equality, start with 0, 1, names, meet and join. Compute `Path`
 and dependent `PathP` along these dimensions. Derive path inversion
-by filling. For a twisted dimension try the independent pair from
+by filling. For a twisted dimension use the independent pair from
 purview-lang's seed plan, section 2.2.
 
 ```text
@@ -62,35 +63,36 @@ no complement law for the coordinates. A coordinate swap gives no
 permission to reverse a write. Require the separate directed rule
 at each step. Specify allowed maps and face restrictions. Check
 mixed substitution, endpoints, composition, transport and Glue before
-relying on this split. If twists also compute equality, first give
-replacement rules and repeat those checks.
+relying on this split. Reject an invalid face or a reversed step.
+The exact face rules and computation tests remain open at M0.
 
-### 2.2 Other defaults
+### 2.2 Other S1 readings
 
-| Decision | Proposed reading |
+| Decision | Ruling and scope |
 |---|---|
-| 2. Minimum base | Stop at the needs of M0 through M7. Require a design citation for every item in section 3. |
-| 3. Safety | All warrant-lang programs are total. Treat imported C as data and never execute it during checking. S0 can trap and fails R1. |
+| 2. Minimum base | Section 3 sets the C-claim ceiling through M7. Admit each item to C claims at its first gate with a design citation; S4 checks R3 structures earlier. |
+| 3. Safety | Require total programs and checked bounds. The loader may refuse insufficient resources before entry. Treat imported C as data and never execute it during checking. |
 | 4. Executions | Cover all warrant-lang runs, including checker replay, with one machine trace format. Require a proof before claiming quantum soundness. |
-| 5. Database | Probe SQLite under TinyCC. Deliver one portable file. Test what happens to committed data in a live write-ahead log (WAL). |
+| 5. Database | Deliver one portable SQLite snapshot. Allow a temporary write-ahead log (WAL) and shared memory while open. Include committed log pages on export. |
 | 6. Contracts | Check definition specifications and the C proof contract `(P,H,E,O)`. Blockchain contracts are outside this reading. |
 | 7. Scope | End at checked source claims. M8, correspondence to generated C machine code, is outside the plan. |
-| 8. Agent use | S0 offers no endpoint, registry entry, price or payment. Consider USD 0.01 to 0.20 per use later. |
+| 8. Agent use | After local tools work, the first priced job checks a proposed proof against a pinned claim. Prices and publication remain open. |
 
 ## 3. Minimum base types and operations (R4)
 
 Use this inventory to decide what a proof needs, then derive what can
 be derived. A row can describe kernel structure, a checked definition
 or data in a replay bundle. It does not grant a new primitive or a
-general type former. The last column gives the first design gate that
-needs the item. Require a computation rule and refusal cases for any
+general type former. The last column gives the first C design gate
+that uses the item in C claims; S4 checks section 4 R3 structures
+before M1. Require a computation rule and refusal cases for any
 trusted primitive.
 
 | Item and operation | Design section | First milestone |
 |---|---|---|
 | Universes, dependent functions, application, pairs and projections for proof terms and joint checks | [M0.2](../design/DESIGN.md#m0-pin-the-kernel) | M0 |
 | Dimensions, faces, substitution, path abstraction and application, `Path`, `PathP`, `hcomp`, `transp` and inversion by filling | [Cubical design](../design/DESIGN.md#cubical-design), M0.2 | M0 |
-| Equivalences, Glue, univalence and local truncation where a proof needs irrelevance | [Cubical design](../design/DESIGN.md#cubical-design), M0.2 | M0 |
+| Equivalences, Glue and univalence | [Cubical design](../design/DESIGN.md#cubical-design), M0.2 | M0 |
 | Directed steps and their boundaries. Check allowed dimension maps. | [Cubical design](../design/DESIGN.md#cubical-design), M0 exit evidence | M0 |
 | A bit with two constructors, case analysis, words, full-adder sum and carry | [M0.2 and M0.3](../design/DESIGN.md#m0-pin-the-kernel) | M0 |
 | Profile, rule and prelude identities, assumption list, expected goal, replay limits and result codes | [M0.1 and M0.4](../design/DESIGN.md#m0-pin-the-kernel), [Evidence](../design/DESIGN.md#evidence-and-result-codes) | M0 |
@@ -103,6 +105,7 @@ trusted primitive.
 | Null, allocation identities, offsets, regions, ownership, read sharing, separation and framing. Allocate, copy, release and handle failure. | [M5.1 to M5.4](../design/DESIGN.md#m5-prove-heap-safety) | M5 |
 | Finite commands, return, bind, responses, environment strategies, failure, traces, observable state, refinement and progress | [M6.1 to M6.4](../design/DESIGN.md#m6-compare-observable-effects) | M6 |
 | History classes and dual observations when justified. Factor updates and queries through a finite observer. | [Richer structures](../design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](../design/DESIGN.md#m6-compare-observable-effects) | M6 |
+| Local truncation where a proof needs irrelevance, checking the target level and identifying paths | [Richer structures](../design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](../design/DESIGN.md#m6-compare-observable-effects) | M6 |
 | Limited signed words with range proofs, constant expressions, `_Static_assert`, restricted `_Generic`, `_Alignof`, checked certificates and corpus replay | [M7.1 to M7.4](../design/DESIGN.md#m7-publish-the-checked-profile) | M7 |
 
 Use the [feature ledger](../design/DESIGN.md#c-feature-ledger) to
@@ -114,9 +117,9 @@ translation rule and the reconstructed statement independently.
 
 ## 4. Type formers (R3)
 
-S1 must explain how each familiar form in section 3 fits R3. Treat
-functions, pairs and universes needed by the checker as proof
-structure provisionally. At the surface, require a derivation through
+The [S1 inventory](../SPEC.md#3-type-formers) records the gaps.
+Keep the checker's functions, pairs and universes internal as proof
+structure (9A). At the surface, require a derivation through
 the allowed formers or leave the form open. For example, a finite
 signature alone cannot justify a quotient of all integer values.
 The [kit catalogue](../formers/FORMERS.md) grants no exceptions.
@@ -139,7 +142,7 @@ propositional truncation only where the particular witness may be
 hidden. Keep paths elsewhere. Transport with Glue needs an equivalence
 and separate proofs that the relevant operations commute with it.
 
-For a finite monoid `M`, try `Tw M = M x M^op`. A pair supplies a
+For a finite monoid `M`, use `Tw M = M x M^op` (11A). A pair supplies a
 prefix and a suffix around the history summary `x`.
 
 ```text
@@ -167,7 +170,7 @@ budget cannot authorize code generation.
 
 Check bounds for steps, stack, allocation, addresses, input decoding and
 output space through lowering and Wasm emission. Use checked entry
-arguments. Decide in S1 how resources are guaranteed before execution.
+arguments. Refuse entry if the checked bound cannot be met (3A).
 No accepted run may depend on a trap for control flow. Today the kit
 can accept `addPrice` and trap when adding one to the largest word.
 
@@ -248,12 +251,13 @@ fault, with a span and a key for details. Let an agent fetch the type,
 callers, dependents, matching signatures and failed obligation without
 reading the source again.
 
-Probe SQLite 3.54.1 with TinyCC as in the local purview-lang S3 work.
-Test transactions with WAL and a consistent single-file export. Reopen
-that file alone in a new directory and compare the checked root and
-queries. Test an export while a committed change is still in the log.
-S1 must settle whether auxiliary files are allowed while the store is
-open.
+The [SQLite 3.54.1 probe](../probe/CAPABILITY.md#sqlite-under-tinycc)
+used TinyCC `-std=c11` and the five compile flags recorded there. A
+copy of the main file missed a commit in the WAL. A standalone backup
+kept it.
+Repeat with checked definitions at S3. Reopen the snapshot alone in
+a fresh directory and compare the complete root and queries. Temporary
+WAL and shared memory files are allowed while open (5A).
 
 ## 7. Targets (R2, R5)
 
@@ -263,8 +267,8 @@ uses TinyCC `-std=c11` on AArch64 Darwin with one translation unit,
 frozen headers and an explicit list of supported features.
 
 **Wasm only for now (USER).** The kit emits modules with callable
-exports. S9 must specify the executable entry, input and result
-encoding, memory and stack limits and behavior on invalid input.
+exports. Use a small launcher with a checked export and input format
+(13A). At S9 pin the encoding, resource limits and refusal behavior.
 Compare the evaluator, the common machine and a validated executable
 on the same cases. Show that lowering and emission preserve results,
 resource bounds and freedom from traps. Node runs the sample module.
@@ -301,14 +305,14 @@ Test changes to the program, memory, steps, public result and padding
 with both verifiers. Require explicit soundness and zero-knowledge
 arguments for a quantum adversary, including the challenge transform,
 opened values and leakage from public data. Exclude lattice assumptions.
-Passing tests cannot establish those properties. S0 has no prover,
-verifier or security claim.
+Passing tests cannot establish those properties. Neither S0 nor S1 has a
+prover, verifier or security claim.
 
 ## 9. Agent adoption, discovery and funding (R9)
 
-Start with a concrete job. Given a C source digest, profile and carry
-claim, replay the warrant and explain the first unmet obligation.
-Preserve a local offline route.
+Start with a concrete job. Given a pinned C source digest, profile and
+carry claim, check a proposed proof against that claim and explain the
+first unmet obligation. Keep local offline replay of warrants.
 
 - Give each operation one canonical form. Check `langc fmt` for
   idempotence and round trips. Have `langc check --json` report spans,
@@ -317,10 +321,12 @@ Preserve a local offline route.
   five graded examples. Keep the README use table and agent guide
   current. Compare tokens, retries and correct results for the same
   tasks in warrant-lang, Python and Rust with a named tokenizer.
-- Write `langc mcp` in TinyCC-compatible C. Expose replay, explanation
-  and lookup. Prepare an entry for public MCP registries, publish the
-  Skill, and describe any HTTP interface in OpenAPI.
-- Propose one x402 endpoint for checked replay. State the unit, amount
+- Write `langc mcp` in TinyCC-compatible C. Expose proof checking
+  against a pinned claim, local replay, explanation and lookup. Prepare
+  an entry for public MCP registries, publish the Skill, and describe
+  any HTTP interface in OpenAPI.
+- For the first priced job, check a proposed proof against a pinned
+  claim (USER 8B). Keep local replay. State the x402 unit, amount
   and terms in discovery data and in the HTTP 402 response. Consider
   USD 0.01 to 0.20 per use, with heavier work quoted separately.
 - Keep human sponsorship primary. Prepare `.github/FUNDING.yml` and
@@ -330,9 +336,9 @@ Preserve a local offline route.
   without collecting private source or witnesses. Review the results
   before proposing an escrow milestone on AgentFund or a similar service.
 
-S0 has a Sponsors link. No service, registry listing, price, charge or
-campaign is live as part of this seed. Any later publication or payment
-setup needs its own approval.
+This checkout keeps the Sponsors link from S0. No service, registry
+listing, price, charge or campaign is live in S0 or S1. Any later
+publication or payment setup needs its own approval.
 
 ## 10. Slices
 
@@ -346,10 +352,10 @@ match. Preserve every assertion. Keep independent proofs separate.
 |---|---|---|
 | S0 | Seed kit, design and plan | Reproduce the sample and the full kit gate. |
 | S1 | Rulings, specification and host probes | Record section 12 decisions, probe results, unsupported features and their consequences. |
-| S2 | Cubical kernel and unsafe-program refusal (M0) | Pin inputs, rebuild, replay path endpoints, Glue, univalence and a symbolic full-adder step. Refuse invalid faces, reversed directed edges, stale evidence and reachable traps. |
+| S2 | Cubical kernel, target C profile and unsafe-program refusal (M0) | Pin kernel and C profile inputs, rebuild, replay path endpoints, Glue, univalence and a symbolic full-adder step. Refuse invalid faces, reversed directed edges, stale evidence and reachable traps. |
 | S3 | Codebase database and transactions | Exercise rename, the same-type route, inferred type changes, proof invalidation, rollback, readers and portable reopen. |
 | S4 | Cell monads, duals, finite observational quotients and twisted finite monoids | Check laws, finite bounds and both contexts. Reject the exact-count query on parity. |
-| S5 | C profile, importer, unsigned functions and carry warrant (M1) | Replay the source-bound 64-bit theorem offline. Check 65,536 narrowed 8-bit pairs and distinguish the mutant, missing narrowing and stale source. |
+| S5 | Source binding, importer, unsigned functions and carry warrant (M1) | Replay the source-bound 64-bit theorem offline against the pinned C profile. Check 65,536 narrowed 8-bit pairs and distinguish the mutant, missing narrowing and stale source. |
 | S6 | Branches and calls (M2), loops (M3) | Check guarded division and loop induction. Expose an early division and a missing descent step. |
 | S7 | Arrays and structs (M4), heap (M5) | Check read after write, disjoint frames, copying and both allocation outcomes. Refuse invalid reads and double release. |
 | S8 | Effects, traces and refinement (M6), checked profile and corpus (M7) | Distinguish reordered events and failures. Replay offline in another clean checkout and compare theorems and assumptions. |
@@ -357,7 +363,7 @@ match. Preserve every assertion. Keep independent proofs separate.
 | S10 | STARK with FRI | Check traces including replay, reject mutations and review the security arguments. |
 | S11 | Ligero | Check the same statements and traces with the second prover and review its arguments. |
 | S12 | Formatter, JSON checks, Skill, TinyCC MCP server and token study | Reproduce examples, counts, tool calls and the Python and Rust comparison. |
-| S13 | Discovery, pricing, funding and one paid endpoint | Verify published metadata, 402 terms, replay result and traffic measurements after approval. |
+| S13 | Discovery, pricing, funding and one paid endpoint | Verify published metadata, 402 terms, proof check and traffic measurements after approval. |
 
 ## 11. Risks and release checks
 
@@ -381,8 +387,8 @@ blocks release. Publish the supported profile and unresolved cases.
 
 ## 12. Questions for S1
 
-Ask these together. A is the proposed default in each row. The choices
-do not reopen the fixed decisions in section 1.
+These are the original questions. The user selected A except for
+8B on 2026-12-14. See [the consequences](../SPEC.md#9-open-items).
 
 | # | Decision | A | B |
 |---|---|---|---|
@@ -403,7 +409,7 @@ do not reopen the fixed decisions in section 1.
 ## 13. Sources
 
 - The user request and four answers of 2026-12-14 supply section 1.
-  The open readings in sections 2 and 12 are proposals.
+  Section 2 reflects the rulings. Section 12 preserves the options.
 - [Proving paths of C programs](../design/DESIGN.md#proving-paths-of-c-programs),
   revision 1, supplies the proof contract, M0 to M7 gates and
   [technical references](../design/DESIGN.md#technical-references).
@@ -411,8 +417,11 @@ do not reopen the fixed decisions in section 1.
   gate does not run those checks.
 - The [purview-lang seed plan](https://github.com/MavenRain/purview-lang/blob/a3988180d451502c5bbe33b0b31c6570b6569b86/docs/PLAN.md)
   gives the pair construction in section 2.2 and proposes the
-  two-sided monoid action in section 2.3. The later local S3 store
-  and export code inform the SQLite probe. Recheck both proposals
+  two-sided monoid action in section 2.3. Recheck both proposals
   here before adoption.
+- The [SQLite 3.54.1 probe](../probe/CAPABILITY.md#sqlite-under-tinycc)
+  records the verified `sqlite3.c` and `sqlite3.h` SHA-256 hashes and
+  the five TinyCC `-std=c11` compile flags used for the storage check.
 - The [TinyCC Wasm kit](host/README.md) from `lang-template` supplies
-  the sample. See the [tool versions](../PIN) and [S0 results](VALIDATION.md).
+  the sample. See the [tool versions](../PIN) and
+  [validation results](VALIDATION.md).

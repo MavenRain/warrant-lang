@@ -1,50 +1,66 @@
 # TinyCC Wasm realization
 
-Paths below are relative to this host kit, or to the root of a generated
-language. The template's `formers/FORMERS.md` gives the host-neutral laws.
-`src/front/check.c` lines are rows of the builtin table. `src/front/lower.c`
-lines are the lowering to the IR.
+The [catalogue](FORMERS.md) names the kit formers. DONE covers
+checking, evaluation and lowering when the remaining run-time value
+fits the first-order target. Types and universes erase. Proof contents
+erase but their trap flags remain. These labels give no R3 admission
+or safety guarantee. See the [S1 observations](../probe/CAPABILITY.md)
+and [R3 obligations](../SPEC.md#3-type-formers).
 
-DONE means: `langc check` accepts the former, `langc eval` computes it,
-and `langc build` lowers it to Wasm when its value is first-order at run
-time. Types and universes erase on Wasm. Proof contents erase, while their trap flags remain.
+The source names below refer to the [checker](../src/front/check.c),
+[evaluator](../src/front/eval.c) and [lowering](../src/front/lower.c).
+The checker lists primitive names in `BUILTINS`. The files in the
+last column are relative to the repository root.
 
-| ID | Former | Status | Where | Evidence |
+| ID | Former | Kit status | Source names | Evidence |
 |---|---|---|---|---|
-| F1 | Product | DONE | `src/front/check.c:94`, `src/front/lower.c:571`, `src/front/lower.c:1125` | `examples/formers.lang:3`, `examples/laws.lang:12` |
-| F2 | Coproduct | DONE | `src/front/check.c:95`, `src/front/check.c:107`, `src/front/lower.c:1133` | `examples/formers.lang:8`, `examples/laws.lang:13` |
-| F3 | Option | DONE | `src/front/check.c:99`, `src/front/check.c:108`, `src/front/lower.c:1135` | `examples/formers.lang:11`, `examples/formers.lang:12` |
-| F4 | List | DONE | `src/front/check.c:100`, `src/front/lower.c:796` | `examples/formers.lang:13`, `examples/inventory.lang:4`, `test/ir/spine.lang:8` |
-| F5 | Monad pure/map/bind | DONE over Option, Sum E and List | `src/front/check.c:109`, `src/front/lower.c:1014`, `src/front/lower.c:1029`, `src/front/lower.c:811`, `src/front/lower.c:826` | `examples/monad.lang:2`, `examples/monad.lang:6`, `examples/monad.lang:8`, `examples/laws.lang:8`, `test/ir/spine.lang:10` |
-| F6 | Algebra fold | DONE over Nat, List and domain families. HOST-LIMIT: a run-time tree | `src/front/check.c:113`, `src/front/lower.c:1064`, `src/front/lower.c:796`, `src/front/lower.c:970`, `src/front/lower.c:990` | `examples/algebra.lang:4`, `examples/algebra.lang:3`, `examples/algebra.lang:6`, `test/ir/spine.lang:18`, `test/ir/tree.lang:3` |
-| F7 | Algebra unfold | DONE into List with a Nat step limit | `src/front/check.c:114`, `src/front/lower.c:898` | `examples/algebra.lang:7`, `examples/algebra.lang:8`, `test/ir/spine.lang:5` |
-| F8 | Filter | DONE over Option and List | `src/front/check.c:112`, `src/front/lower.c:1040`, `src/front/lower.c:848` | `examples/monad.lang:9`, `test/ir/spine.lang:11` |
-| F9 | Non-dependent Pi | DONE. HOST-LIMIT: a function value at run time | `src/front/check.c:410`, `src/front/lower.c:1185`, `src/front/lower.c:503` | `examples/functions.lang:2`, `examples/functions.lang:4`, `examples/laws.lang:5`, `test/ir/closure.lang:3` |
-| F10 | Dependent Pi | DONE over `Type 0` and over Nat | `src/front/check.c:410`, `src/front/lower.c:1182` | `examples/functions.lang:8`, `examples/equality.lang:7` |
-| F11 | Sigma | DONE | `src/front/check.c:101`, `src/front/check.c:105`, `src/front/lower.c:1126`, `src/front/lower.c:1129` | `examples/sigma.lang:3`, `examples/sigma.lang:5`, `examples/sigma.lang:6` |
-| F12 | Eq refl/symm/trans | DONE | `src/front/check.c:102`, `src/front/check.c:115`, `src/front/check.c:116`, `src/front/lower.c:1121` | `examples/equality.lang:4`, `examples/equality.lang:5`, `examples/equality.lang:6`, `test/check/bad-refl.lang:1` |
-| F13 | Eq transport/cong | DONE | `src/front/check.c:117`, `src/front/check.c:118`, `src/front/lower.c:1155`, `src/front/lower.c:1157` | `examples/equality.lang:8`, `examples/equality.lang:9` |
-| F14 | Universes | DONE for Type 0 and Type 1, without cumulativity | `src/front/lower.c:1181` | `examples/universes.lang:4`, `test/check/universe.lang:1`, `test/check/universe-range.lang:1` |
-| F15 | Generic indexed family | PARTIAL: only the domain file declares an indexed family | `domain/domain.lang:10` | `examples/inventory.lang:9`, `examples/laws.lang:16` |
+| F1 | Product | DONE | `rule_part`, `field_of` | `examples/formers.lang`, `examples/laws.lang` |
+| F2 | Coproduct | DONE | `either`, `two_cases` | `examples/formers.lang`, `examples/laws.lang` |
+| F3 | Option | DONE | `option`, `two_cases` | `examples/formers.lang` |
+| F4 | List | DONE | `cons`, `fold_list` | `examples/formers.lang`, `examples/inventory.lang`, `test/ir/spine.lang` |
+| F5 | Monad pure/map/bind | DONE over Option, Sum E and List | `carrier_map`, `carrier_bind`, `list_map`, `list_bind` | `examples/monad.lang`, `examples/laws.lang`, `test/ir/spine.lang` |
+| F6 | Algebra fold | DONE over Nat, List and domain families. HOST-LIMIT for a run-time branching tree. | `rule_fold`, `fold_nat`, `fold_list`, `family_fold` | `examples/algebra.lang`, `test/ir/spine.lang`, `test/ir/tree.lang` |
+| F7 | Algebra unfold | DONE into List with a Nat step limit | `rule_unfold`, `unfold` | `examples/algebra.lang`, `test/ir/spine.lang` |
+| F8 | Filter | DONE over Option and List | `carrier_filter`, `list_filter` | `examples/monad.lang`, `test/ir/spine.lang` |
+| F9 | Non-dependent Pi | DONE. HOST-LIMIT for a run-time function value. | `VAL_PI`, `lower_value`, `closure` | `examples/functions.lang`, `examples/laws.lang`, `test/ir/closure.lang` |
+| F10 | Dependent Pi | DONE over Type 0 and Nat | `VAL_PI`, `closure_apply` | `examples/functions.lang`, `examples/equality.lang` |
+| F11 | Sigma | DONE for pack, projections and eta | `rule_sigma_part`, `conv_pair`, `field_of` | `examples/sigma.lang`, [probe 8](../probe/CAPABILITY.md#8-sigma-projection-and-eta) |
+| F12 | Eq refl/symm/trans | DONE | `refl`, `proof_op` | `examples/equality.lang`, `test/check/bad-refl.lang` |
+| F13 | Eq transport/cong | DONE | `transport`, `proof_op` | `examples/equality.lang`, `test/ir/proof-trap.lang`, [probe 9](../probe/CAPABILITY.md#9-equality) |
+| F14 | Universes | DONE for Type 0 and Type 1, without cumulativity | `TYPE_UNIVERSE`, `VAL_UNIV` | `examples/universes.lang`, `test/check/universe.lang`, `test/check/universe-range.lang` |
+| F15 | Generic indexed family | PARTIAL. Only the embedded domain declares families; parameters are uniform across constructors (no constructor-refined indices) and parameterized families cannot have recursive fields (`DOMAIN_FAMILY`). | `check_family`, `check_field`, `ctor_app`, `domain/domain.lang` | `examples/inventory.lang`, `examples/laws.lang`, `test/fronttool.c`, [probe 7](../probe/CAPABILITY.md#7-parametric-families) |
 
-F6: a fold over a family with one recursive field (for example `Stack`)
-lowers to a loop over the spine. A constructor with two or more recursive
-fields (for example `Tree`) needs a tree at run time. The lowering refuses
-it with `REFUSE_RUNTIME_TREE` when the tree exists only at run time.
-A fold over a closed tree works, because normalization folds it at
-compile time.
+A fold over a family with one recursive field, such as Stack, lowers
+to a loop over the spine. A closed tree can normalize at compile time.
+A branching tree needed at run time gives `REFUSE_RUNTIME_TREE`.
+A function may be applied during lowering. If it must remain as a
+value at run time the compiler gives `REFUSE_RUNTIME_CLOSURE`. Both
+programs can pass `check`. See the [host limits](../docs/host/CAPABILITY.md#host-limit-reasons).
 
-F9: a lambda stays only as the direct function argument of an eliminator.
-When a function value must exist at run time, the lowering refuses it
-with `REFUSE_RUNTIME_CLOSURE`. Both refusals are HOST-LIMIT reasons, not
-defects. `docs/CAPABILITY.md` gives the reasons.
+The kit differs from the catalogue on four forms. `bind m f` takes the
+carrier first and the function second, unlike `bind f t` in the
+catalogue. `filter p m` takes `p : A -> Flag`, where `flagYes` keeps,
+rather than `Option Unit`. `refl` takes no argument and requires an
+expected `Eq A x y` type. `rule_eq` accepts `A` at `Type 0` or `Type 1`
+and places `Eq A x y` in `Type 0` regardless of `A`'s level.
 
-F15: a domain family can take index parameters, for example
-`family Lot (size : Nat)`. A constructor takes the indices first
-(`makeLot 3 250 : Lot 3`). The checker keeps `Lot 3` and `Lot 4` apart.
-A program cannot declare a family (rule R1). No test has a field type
-that refers to an index. The index erases on Wasm.
+The checker accepts Sigma eta on an open pair. The tested pack pattern
+failed to parse. Use `witness` and `payload`. The kit's Eq computes
+with reflexivity and transport. It supplies no cubical Path or PathP.
 
-The refusal mutants are in `test/check/`: R1 `data.lang`, R2 `axiom.lang`,
-R3 `rec.lang`, R4 `core-name.lang`. `test/check/expect.txt` gives the code
-for each mutant.
+The domain declares `family Lot (size : Nat)`. Every constructor of a
+parameterized domain family takes all family parameters first, as in
+`makeLot 3 250 : Lot 3`, with no syntax or typing to fix or refine an
+index per constructor (`src/front/parser.c`, `ctor_app`). The checker
+keeps `Lot 3` and `Lot 4` apart, and the index erases on Wasm. A
+parameterized domain family cannot declare a recursive field
+(`DOMAIN_FAMILY` in `check_field`). A type function can use Option at a
+parameter. The checker regression `test/fronttool.c` checks a
+non-recursive type-parameterized domain family (`Box`) whose field
+refers to its parameter, without evaluation or lowering. No S1 probe
+established support for a new domain family whose field type refers to a
+value index through evaluation and Wasm lowering.
+
+The [kit refusal cases](../test/check/expect.txt) include R1
+`data.lang`, R2 `axiom.lang`, R3 `rec.lang` and R4 `core-name.lang`.
+These rule numbers are local to the kit.
