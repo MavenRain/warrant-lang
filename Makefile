@@ -8,22 +8,31 @@ TARGET = src/wasm.c
 SRC = src/main.c $(FRONT) $(TARGET)
 FRONT_TOOL = test/fronttool.c $(filter-out src/front/front.c src/front/lower.c,$(FRONT))
 HEADERS = $(wildcard src/*.h src/front/*.h)
+STORE = src/store/sql.c src/store/history.c src/store/codec.c src/store/check.c \
+        src/store/query.c src/store/cli.c
+SQLITE = build/sqlite/sqlite3.o
+SQLITE_INPUTS = vendor/sqlite/README.md vendor/sqlite/SHA256SUMS \
+                vendor/sqlite/sqlite3.c.gz.b64 vendor/sqlite/sqlite3.h.gz.b64
+SQLITE_FLAGS = -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 \
+               -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DISABLE_INTRINSIC
 KERNEL = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c
+         src/kernel/replay.c $(STORE)
 KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/front/parser.h src/kernel/digest.h src/kernel/dim.h src/kernel/entry.h \
-     src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h
+     src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
+     src/store/store.h src/store/internal.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
-KFLAGS = -DWARRANT_KERNEL
+KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
 PROFILE = profiles/darwin-arm64-c11.json profiles/compiler.sha256 profiles/headers.sha256 \
           profiles/fixture.sha256 profiles/carry.c profiles/words.c profiles/macros.c
-INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md docs/SAFETY.md gen/embed.c \
-         kernel/prelude.lang $(PROFILE) $(KH) $(DRIVER)
+INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md docs/SAFETY.md docs/STORE.md gen/embed.c \
+         kernel/prelude.lang $(PROFILE) $(KH) $(DRIVER) $(SQLITE_INPUTS)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
+.PHONY: check-sqlite check-store
 
 build: build/langc build/fronttool
 
@@ -56,8 +65,19 @@ build/inputs.sha256: $(INPUTS)
 build/inputs.c: build/inputs.sha256 gen/embed.c
 	$(TCC) -run gen/embed.c $< $@
 
-build/langc: $(DRIVER) $(KH) build/inputs.c Makefile
-	$(TCC) $(CFLAGS) $(KFLAGS) -o $@ $(DRIVER)
+build/sqlite/sqlite3.c build/sqlite/sqlite3.h: build/sqlite/%: vendor/sqlite/%.gz.b64 | check-host
+	mkdir -p build/sqlite
+	base64 -D -i $< | gzip -dc > $@.new
+	mv $@.new $@
+
+check-sqlite: build/sqlite/sqlite3.c build/sqlite/sqlite3.h
+	shasum -a 256 -c vendor/sqlite/SHA256SUMS
+
+$(SQLITE): build/sqlite/sqlite3.c build/sqlite/sqlite3.h Makefile vendor/sqlite/SHA256SUMS | check-sqlite
+	$(TCC) -std=c11 $(SQLITE_FLAGS) -c $< -o $@
+
+build/langc: $(DRIVER) $(KH) build/inputs.c Makefile $(SQLITE)
+	$(TCC) $(CFLAGS) $(KFLAGS) -o $@ $(DRIVER) $(SQLITE)
 
 build/kit/build/langc: $(SRC) $(HEADERS) build/domain.c Makefile
 	mkdir -p build/kit/build
@@ -71,8 +91,9 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS) | check-host
 	mkdir -p build
 	$(TCC) $(CFLAGS) -o build/fronttool $(FRONT_TOOL)
 
-check-clang: build/domain.c build/prelude.c build/inputs.c
+check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
+	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
 	$(CC) $(CLANG_FLAGS) test/m0-limits.c test/m0-digest.c test/m0.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/m0-dim.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/m0-memory.c
@@ -89,7 +110,7 @@ kit-run:
 	sh test/review.sh
 
 # Relative names and line markers are part of the observed C11 stream.
-# Keep these probes separate from both C99 builds.
+# Keep these target probes separate from the host builds.
 check-profile: check-host
 	mkdir -p build/c11/evidence/profile build/c11/evidence/logs build/c11/scratch
 	cp profiles/carry.c profiles/words.c profiles/macros.c build/c11/evidence/profile/
@@ -121,8 +142,8 @@ check-dim: check-host
 		src/kernel/core.c src/kernel/eval.c src/kernel/kan.c src/kernel/dim.c
 	build/m0-dim
 
-check-memory: build/inputs.c build/prelude.c
-	$(TCC) $(CFLAGS) $(KFLAGS) -o build/m0-memory $(MEMORY_TEST)
+check-memory: build/inputs.c build/prelude.c $(SQLITE)
+	$(TCC) $(CFLAGS) $(KFLAGS) -o build/m0-memory $(MEMORY_TEST) $(SQLITE)
 	build/m0-memory > build/m0-memory.log 2>&1
 
 check-m0: check-pins check-dim check-memory
@@ -132,7 +153,12 @@ check-m0: check-pins check-dim check-memory
 	$(TCC) $(CFLAGS) -o build/m0-tests test/m0.c
 	build/m0-tests
 
-check: check-clang check-profile check-m0 kit
+check-store: check-pins
+	$(TCC) $(CFLAGS) $(KFLAGS) -o build/s3-crash test/s3-crash.c $(KERNEL) build/prelude.c $(SQLITE)
+	$(TCC) $(CFLAGS) $(KFLAGS) -o build/s3-tests test/s3.c $(SQLITE)
+	build/s3-tests
+
+check: check-clang check-profile check-m0 check-store kit
 
 clean:
 	rm -rf build

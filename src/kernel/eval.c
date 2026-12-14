@@ -3,6 +3,37 @@
 #include <string.h>
 #include "kernel/kernel.h"
 
+/* Capture only the outer judgement. Recursive reductions, including
+   speculative comparisons inside Kan reduction, belong to its read set. */
+static Premise *watch(Kernel *k, int kind, const char *code, N *a) {
+  Trace *t=k->trace;
+  if (!t || t->active) return NULL;
+  t->pending=(Premise){.kind=kind,.code=code,.site=k->site,.ctx=k->ctx,.a=a};
+  return t->active=&t->pending;
+}
+
+static void finish_watch(Kernel *k, Premise *p) {
+  if (!p) return;
+  Trace *t=k->trace;
+  t->active=NULL;
+  if (!p->reads && p->kind!=CONVERT) return;
+  Premise *item=allocate(k,sizeof *item);
+  *item=*p;
+  if (t->last) t->last->next=item;
+  else t->first=item;
+  t->last=item;
+}
+
+static void read_reference(Kernel *k, size_t index) {
+  if (!k->trace) return;
+  Premise *p=k->trace->active;
+  if (!p) refuse(k,"CHECK_INTERNAL","untracked reduction");
+  for (ReadRef *r=p->reads;r;r=r->next) if (r->index==index) return;
+  ReadRef *r=allocate(k,sizeof *r);
+  *r=(ReadRef){index,p->reads};
+  p->reads=r;
+}
+
 const char *tag_name(int tag) {
   static const char *const names[] = {
     "var","path-name","directed-name","ref","Type","Pi","Sigma","fun","app",
@@ -88,6 +119,7 @@ static N *beta(Kernel *k, N *x) {
 /* Ranges are conservative over all substitutions. An unknown Nat can
    use the entire word. Never wrap during analysis or conversion. */
 uint64_t upper_bound(Kernel *k, N *x) {
+  Premise *premise=watch(k,WORD_BOUND,"REFUSE_TRAP",x);
   enter_kernel(k);
   x = whnf(k,x);
   uint64_t r = UINT64_MAX;
@@ -105,7 +137,17 @@ uint64_t upper_bound(Kernel *k, N *x) {
     r = a > b ? a : b;
   }
   leave_kernel(k);
+  finish_watch(k,premise);
   return r;
+}
+
+void check_index(Kernel *k, N *size, uint64_t i) {
+  Premise *p=watch(k,INDEX_BOUND,"REFUSE_INDEX",size);
+  if (p) p->index=i;
+  N *bound=whnf(k,size);
+  if (bound->tag!=NUM || i>=bound->val)
+    refuse(k,"REFUSE_INDEX","index is not below a known bound");
+  finish_watch(k,p);
 }
 
 static N *arithmetic(Kernel *k, N *x) {
@@ -125,7 +167,9 @@ static N *step(Kernel *k, N *x) {
   switch (x->tag) {
   case GLUE: case INTRO: case UNGLUE:
   case HCOMP: case TRANSP: return kan_step(k,x);
-  case REF: return k->defs[x->val].value.x;
+  case REF:
+    read_reference(k,x->val);
+    return k->defs[x->val].value.x;
   case APP: return beta(k,x);
   case OBSERVE:
     for (int i=0;i<2;i++) {
@@ -155,6 +199,7 @@ static N *step(Kernel *k, N *x) {
 }
 
 static N *head(Kernel *k, N *x, int stop_at_glue) {
+  Premise *p=watch(k,stop_at_glue ? GLUE_FORM : HEAD_FORM,"REUSE_SHAPE",x);
   enter_kernel(k);
   for (;;) {
     if (stop_at_glue && x->tag == GLUE) break;
@@ -165,6 +210,8 @@ static N *head(Kernel *k, N *x, int stop_at_glue) {
     x = r;
   }
   leave_kernel(k);
+  if (p) p->b=x;
+  finish_watch(k,p);
   return x;
 }
 
@@ -313,6 +360,8 @@ static void describe(N *x, char buf[40]) {
 }
 
 int same(Kernel *k, N *ty, N *a, N *b) {
+  Premise *p=watch(k,CONVERT,"FACE_OVERLAP",a);
+  if (p) { p->type=ty; p->b=b; }
   if (k->conversions>=k->conversion_limit)
     refuse(k,"CONVERSION_LIMIT","conversion budget exhausted");
   ++k->conversions;
@@ -325,10 +374,13 @@ int same(Kernel *k, N *ty, N *a, N *b) {
     snprintf(k->different,sizeof k->different,"%s vs %s",l,h);
   }
   leave_kernel(k);
+  finish_watch(k,p);
   return r;
 }
 
 void demand(Kernel *k, N *ty, N *a, N *b, const char *code) {
+  Premise *p=watch(k,CONVERT,code,a);
+  if (p) { p->type=ty; p->b=b; }
   k->different[0] = 0;
   if (!same(k,ty,a,b)) {
     char msg[180];
@@ -336,4 +388,5 @@ void demand(Kernel *k, N *ty, N *a, N *b, const char *code) {
              tag_name(whnf(k,a)->tag),tag_name(whnf(k,b)->tag),k->different);
     refuse(k,code,msg);
   }
+  finish_watch(k,p);
 }

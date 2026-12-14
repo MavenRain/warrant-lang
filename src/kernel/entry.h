@@ -21,6 +21,7 @@ struct Instruction {
 };
 typedef struct {
   const char *name;
+  size_t definition;
   N *params[MAX_ARGS];
   unsigned arity;
   Instruction *first, *last;
@@ -32,6 +33,7 @@ typedef struct {
   Kernel *k;
   Entry *entries;
   size_t count;
+  size_t *positions;
 } Plan;
 typedef struct {
   const unsigned char *bytes;
@@ -40,6 +42,7 @@ typedef struct {
 } Module;
 
 void scalar(Kernel *k, const char *command, int argc, char **argv);
+void check_entries(Kernel *k, const unsigned char *selected);
 Module encode(Plan *p);
 void publish_file(Kernel *k, const char *path, const void *data, size_t length);
 

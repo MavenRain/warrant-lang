@@ -6,6 +6,19 @@ stable directory. Preserve the source, record and expected goal as
 separate files. The proof term lives in the source. The record is
 a reproducible description of what to check.
 
+## Stored objects and proof goals
+
+The [store](STORE.md) uses a separate identity. Its object digest
+omits names and spans and includes the complete resolved type. The
+M0 declaration and statement digests keep names. A store root, object
+hash, test result or saved conversion cannot stand in for a goal or
+proof record. Store operations check the local release pins before
+opening SQLite. Offline proof replay reads no database.
+
+The S3 release changes the checker, rule inventory and input digest.
+Use fresh records with the unchanged independent goals. A record from
+another release is stale even if the intended statement still agrees.
+
 ## Select the statement
 
 For the [adder](../test/kernel/adder.lang), read `fullAdderStep`

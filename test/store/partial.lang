@@ -1,0 +1,2 @@
+def seed := fun (x : Nat) => b0
+def forward := fun (x : Nat) => seed x

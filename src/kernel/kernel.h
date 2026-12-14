@@ -35,6 +35,26 @@ typedef struct {
   int paths, directed;
 } Context;
 typedef struct { N *x, *ty; } Judgement;
+/* The store replays computational premises of a checked derivation.
+   Ordinary checks and independent proof replay leave trace null. */
+enum { CONVERT, HEAD_FORM, GLUE_FORM, WORD_BOUND, INDEX_BOUND };
+typedef struct ReadRef ReadRef;
+struct ReadRef { size_t index; ReadRef *next; };
+typedef struct Premise Premise;
+struct Premise {
+  int kind;
+  const char *code;
+  const Term *site;
+  Context ctx;
+  N *type, *a, *b;
+  uint64_t index;
+  ReadRef *reads;
+  Premise *next;
+};
+typedef struct {
+  Premise *first, *last, *active;
+  Premise pending;
+} Trace;
 typedef struct Dependency Dependency;
 struct Dependency { size_t index; Dependency *prev; int in_type; };
 typedef struct {
@@ -48,6 +68,7 @@ typedef struct {
   Diag diag;
   jmp_buf *abort;
   const char *file, *name;
+  const char **entry_sources;
   const Term *site;
   Context ctx;
   char different[100];
@@ -62,6 +83,7 @@ typedef struct {
   int reading_type;
   const char *source;
   size_t source_len;
+  Trace *trace;
 } Kernel;
 
 /* The upper sort classifies external judgements over dimensions.
@@ -113,5 +135,6 @@ void program(Kernel *k);
 void check_declaration(Kernel *k, size_t index);
 int protected_name(const char *name);
 uint64_t upper_bound(Kernel *k, N *x);
+void check_index(Kernel *k, N *size, uint64_t i);
 
 #endif

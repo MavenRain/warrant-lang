@@ -1,0 +1,7 @@
+def n := 0
+def middle := n
+def leaf : Nat := middle
+def steady : Nat := 7
+def limitSpec : Bit := natLe leaf 2
+def bumpTest : Bit := natLe n 3
+def agrees : Path (Prod Nat Nat) (pair leaf middle) (pair n n) := refl

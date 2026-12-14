@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S2, 2026-12-14. M0.** The [rulings](../SPEC.md#9-open-items) stand.
+**S3, 2026-12-14.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -21,22 +21,25 @@ as a comparison in the tests. No R3 library is exposed.
 The [C11 profile](../profiles/darwin-arm64-c11.json) pins the measured
 target and fixture bytes. The [S1 probe](../probe/CAPABILITY.md)
 checked eight carry examples.
-No C theorem has been proved. The SQLite test recovered a committed
-change from a live WAL in a standalone snapshot. A copy of the live
-main file alone was stale. The test used sample rows. There is no
-checked definition store yet.
+No C theorem has been proved.
+
+The [definition store](STORE.md) checks real M0 submissions. Rename
+changes one binding. Updates reuse unchanged interfaces and replay
+affected computations. A changed interface requires fresh checks of
+the whole affected set. Tests, specifications, proofs and the scalar
+gate can each block publication. Old roots and their queries remain
+available. The process tests exercise interruption, a competing writer,
+a pinned reader and a standalone snapshot with committed WAL pages.
 
 ## Next gate
 
-S3 must check definition transactions, invalidate dependents on
-changes and support typed queries and portable snapshots. Preserve
-the [trust boundary](../SPEC.md#8-host-and-target) and the M0 gate.
+S4 must justify proposed surface forms through finite observations
+and their duals. Internal proof structure grants no surface constructors.
+Preserve the [trust boundary](../SPEC.md#8-host-and-target), the M0
+gate and the checked transactions.
 
 ## Later work
 
-- S4 must justify each exposed former through a finite observational
-  quotient or its dual. Internal proof structure grants no surface
-  constructors.
 - S5 starts source verification with the unsigned carry proof. S6 to
   S8 end at the M7 source profile. C machine code is outside this plan.
 - S9 must check a Wasm export, inputs and resources before entry.

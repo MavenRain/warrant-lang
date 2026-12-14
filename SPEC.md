@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S2, 2026-12-14. M0. The S1 decisions stand. Statements about the kit
+S3, 2026-12-14. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [M0 trust inventory](docs/TRUST.md) for the current checker.
 
@@ -402,8 +402,9 @@ memory may exist while open. Export one consistent read transaction,
 including committed log pages. Close and verify the standalone copy
 in a fresh directory. Check integrity and compare the root and queries.
 The [SQLite probe](probe/CAPABILITY.md#sqlite-under-tinycc) found an
-intact but stale root in a copy of the live main file alone. S3 still
-has to check these invariants on real definitions.
+intact but stale root in a copy of the live main file alone.
+[S3](docs/STORE.md) reproduces the control with checked M0 definitions.
+See the [process tests](docs/VALIDATION.md#s3-2026-12-14).
 
 ### One trace for all executions (R6, 4A)
 
@@ -518,6 +519,12 @@ They leave section 1 of the plan intact.
 | O12 | RULED 2026-12-14 (USER) 12A | Compose checked bit and full-adder lemmas for the first carry proof. |
 | O13 | RULED 2026-12-14 (USER) 13A | Start Wasm through a small launcher with a checked export and input format. |
 
+### Evidence for O19
+
+S3 checks typed transactions, conversion reuse, concurrency, recovery
+and export on the [definition store](docs/STORE.md). The tests cover
+the current M0 language. C claims start at M1.
+
 ### Evidence still owed
 
 - O14. Derive each proposed surface constructor and eliminator through
@@ -534,8 +541,6 @@ They leave section 1 of the plan intact.
 - O18. M0 pins the [C11 profile](profiles/darwin-arm64-c11.json).
   Establish source binding and the carry proof at M1. Publish no
   claim beyond the active ledger.
-- O19. Check typed transactions, conversion reuse, concurrency, recovery
-  and export on the actual definition store.
 - O20. Define the trace machine and discharge the obligations of both
   proof systems. Agent tools and any paid service remain later work.
 
@@ -571,6 +576,6 @@ retries and correct results on the same tasks in warrant-lang,
 Python and Rust.
 Keep local checking available. O8 selects a later job only.
 
-**2026-12-14, S2.** M0 covers the internal kernel and scalar gate.
+**2026-12-14, S3.** The store uses the M0 kernel and scalar gate.
 [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) describe
-the checks. S3 is next.
+the checks. S4 is next.

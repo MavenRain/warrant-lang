@@ -1,4 +1,4 @@
-# Working on warrant-lang at S2
+# Working on warrant-lang at S3
 
 Start with the [M0 sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -23,6 +23,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `build/langc bounds proofs/safe.lang` | Print checked bounds and the module hash. |
 | `make check-profile` | Verify the C11 observations and complete header list. |
 | `make check-m0` | Verify the release pins, arithmetic, dimensions, diagnostics, safety and replay. |
+| `make check-sqlite` | Verify both decoded SQLite sources against the S1 hashes. |
+| `make check-store` | Check reuse, obligations, queries, rollback, concurrent access and standalone export. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -38,6 +40,14 @@ statement. Review source changes and the input manifest before
 updating a lock. Compare clean builds and offline replays. Preserve
 the first failing input, code, span and actual result. Check that a
 refused build leaves new and existing output paths untouched.
+
+Use [the store guide](docs/STORE.md) for `build/langc --db FILE`.
+Keep a specific root for reads and edits. Inspect changes before
+retrying a stale edit. Never use a copy of the live main file as a
+snapshot. Keep store fixtures under `build/`. Do not stage databases,
+sidecars or generated files. Use one thread per SQLite process.
+Keep source checking and the frozen C11 profile independent of the
+host SQLite build.
 
 ## Slices
 

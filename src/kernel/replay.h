@@ -13,6 +13,7 @@ typedef struct {
 } Replay;
 
 void preflight(Kernel *k, Replay *r);
+void compiled_identity(Kernel *k, char out[65]);
 void certify(Kernel *k, Replay *r);
 int verdict(const Kernel *k);
 

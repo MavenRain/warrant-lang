@@ -47,9 +47,9 @@ static uint64_t call(Plan *p, N *f) {
     args[n++]=f->a[1];
     f=f->a[0];
   }
-  if (f->tag != REF || f->val < k->prelude_count ||
-      f->val-k->prelude_count >= p->count) unsupported(k);
-  size_t index=(size_t)f->val-k->prelude_count;
+  if (f->tag != REF || f->val>=k->done || !p->positions[f->val]) unsupported(k);
+  size_t index=p->positions[f->val]-1;
+  if (index>=p->count) unsupported(k);
   Entry *callee=&p->entries[index];
   if (n != callee->arity) unsupported(k);
   while (n) (void)expression(p,args[--n],NAT);
@@ -224,23 +224,32 @@ static void analyze(Plan *p) {
   e->total_bytes=plus(k,e->allocated,io);
 }
 
-static Plan checked_plan(Kernel *k) {
-  Plan p={k,allocate(k,(k->done-k->prelude_count)*sizeof(Entry)),0};
+static void entry_site(Kernel *k, size_t i) {
+  k->name=k->defs[i].name;
+  k->site=k->decls.items[i].body;
+  if (k->entry_sources) k->file=k->entry_sources[i];
+}
+
+static Plan checked_plan(Kernel *k, const unsigned char *selected) {
+  const char *file=k->file;
+  Plan p={k,allocate(k,(k->done-k->prelude_count)*sizeof(Entry)),0,
+          allocate(k,k->done*sizeof(size_t))};
   for (size_t i=k->prelude_count; i<k->done; i++) {
-    k->name=k->defs[i].name;
-    k->site=k->decls.items[i].body;
+    if (selected && !selected[i]) continue;
+    entry_site(k,i);
     if (!k->decls.items[i].type) unsupported(k);
+    p.entries[p.count].definition=i;
     lower(&p,&k->defs[i]);
     analyze(&p);
-    ++p.count;
+    p.positions[i]=++p.count;
   }
   for (size_t i=0; i<p.count; i++) {
     Entry *e=&p.entries[i];
-    k->name=e->name;
-    k->site=k->decls.items[i+k->prelude_count].body;
+    entry_site(k,e->definition);
     if (e->total>STEPS_MAX || e->slots>SLOTS_MAX || e->frames>FRAMES_MAX)
       refuse(k,"REFUSE_BOUND","entry exceeds the M0 resource profile");
   }
+  k->file=file;
   k->name=NULL;
   k->site=NULL;
   return p;
@@ -290,18 +299,38 @@ static void evaluate(Plan *p, int argc, char **argv) {
   printf("%llu\n",(unsigned long long)v->val);
 }
 
-void scalar(Kernel *k, const char *command, int argc, char **argv) {
-  Plan p=checked_plan(k);
+static Module checked_module(Plan *plan) {
+  Plan p=*plan;
+  Kernel *k=p.k;
+  const char *file=k->file;
   Module m=encode(&p);
   for (size_t i=0; i<p.count; i++) {
     Entry *e=&p.entries[i];
-    k->name=e->name;
-    k->site=k->decls.items[i+k->prelude_count].body;
+    entry_site(k,e->definition);
     invariant(k,e->input>=8);
     e->resident=plus(k,e->live,m.size);
   }
+  k->file=file;
   k->name=NULL;
   k->site=NULL;
+  return m;
+}
+
+void check_entries(Kernel *k, const unsigned char *selected) {
+  Plan p=checked_plan(k,selected);
+  /* Reserve the full store identifier width. A pure rename cannot
+     invalidate this size check. No module is exported by the store. */
+  for (size_t i=0;i<p.count;i++) {
+    char *name=allocate(k,64);
+    snprintf(name,64,"e%062lu",(unsigned long)i);
+    p.entries[i].name=name;
+  }
+  (void)checked_module(&p);
+}
+
+void scalar(Kernel *k, const char *command, int argc, char **argv) {
+  Plan p=checked_plan(k,NULL);
+  Module m=checked_module(&p);
   if (!strcmp(command,"build")) publish_file(k,argv[1],m.bytes,m.size);
   else if (!strcmp(command,"eval")) evaluate(&p,argc,argv);
   else for (size_t i=0; i<p.count; i++) report(&p.entries[i],&m);

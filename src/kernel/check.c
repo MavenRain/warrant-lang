@@ -586,9 +586,7 @@ static Judgement elaborate(Kernel *k, T *t, N *want) {
     return (Judgement){universe(k,(int)t->nat),universe(k,(int)t->nat+1)};
   case TERM_NAT:
     if (want && want->tag == FIN) {
-      N *bound = whnf(k,want->a[0]);
-      if (bound->tag != NUM || t->nat >= bound->val)
-        refuse(k,"REFUSE_INDEX","index is not below a known bound");
+      check_index(k,want->a[0],t->nat);
       N *literal_index = literal(k,FIN_LIT,t->nat);
       return (Judgement){literal_index,want};
     }
@@ -617,10 +615,19 @@ static Judgement typed(Kernel *k, T *t, N *hint) {
   return j;
 }
 
+static const Term *decl_site(Kernel *k, const Decl *d) {
+  if (d->body) return d->body;
+  if (d->type) return d->type;
+  Term *site=allocate(k,sizeof *site);
+  site->line=d->line;
+  site->col=d->col;
+  return site;
+}
+
 void check_declaration(Kernel *k, size_t index) {
   Decl *d=&k->decls.items[index];
   k->name=d->name;
-  k->site=d->body ? d->body : d->type;
+  k->site=decl_site(k,d);
   if (d->kind==DECL_AXIOM) refuse(k,"REFUSE_AXIOM","a declaration needs a proof");
   if (d->kind==DECL_FAMILY) refuse(k,"REFUSE_DATA","unchecked families are not admitted");
   if (d->is_rec) refuse(k,"REFUSE_REC","use a checked eliminator");
@@ -641,7 +648,7 @@ void program(Kernel *k) {
     Decl *d = &k->decls.items[k->done];
     k->file = d->origin == ORIGIN_DOMAIN ? "kernel/prelude.lang" : input;
     k->name=d->name;
-    k->site=d->body ? d->body : d->type;
+    k->site=decl_site(k,d);
     for (size_t i = 0; i < k->done; i++)
       if (!strcmp(k->defs[i].name,d->name)) refuse(k,"REFUSE_NAME","duplicate definition");
     check_declaration(k,k->done);

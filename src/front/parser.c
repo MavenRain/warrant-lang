@@ -447,6 +447,13 @@ static int parse_axiom(Parser *p, Decl *d) {
   p->def = d->name;
   if (!expect(p, TOK_COLON, "':'")) return 0;
   d->type = parse_term(p);
+#ifdef WARRANT_KERNEL
+  if (d->type) {
+    const Token *last=p->toks+p->pos-1;
+    d->end_line=last->line;
+    d->end_col=last->col+(int)last->len;
+  }
+#endif
   return d->type != NULL;
 }
 
@@ -472,6 +479,13 @@ static int parse_family(Parser *p, Decl *d) {
   } while (eat(p, TOK_BAR));
   d->ctors = ctors;
   d->ctor_count = count;
+#ifdef WARRANT_KERNEL
+  {
+    const Token *last=p->toks+p->pos-1;
+    d->end_line=last->line;
+    d->end_col=last->col+(int)last->len;
+  }
+#endif
   return 1;
 }
 

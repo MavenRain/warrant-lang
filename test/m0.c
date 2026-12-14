@@ -474,7 +474,7 @@ static void mutations(void) {
   RUN(0,"PROVED ",NULL,REPLAY(CHAIN));
 }
 
-/* Use a private root. Only the prelude is changed, never a tracked file. */
+/* Only alter the temporary prelude and a private vendor link. */
 static void stale_prelude(void) {
   char dir[]="build/check.XXXXXX", path[300], target[300];
   require(mkdtemp(dir)!=NULL,"mkdtemp");
@@ -495,12 +495,16 @@ static void stale_prelude(void) {
   snprintf(path,sizeof path,"%s/kernel/prelude.lang",dir);
   size_t n=load("kernel/prelude.lang",original,sizeof original);
   store(path,original,n);
+  execute(dir,1,"INVALID STALE","vendor/sqlite/README.md",args);
+  snprintf(target,sizeof target,"%s/vendor",dir);
+  require(!symlink("../../vendor",target),target);
   execute(dir,0,"PROVED ",NULL,args);
   original[n]='\n';
   store(path,original,n+1);
   execute(dir,1,"INVALID STALE","kernel/prelude.lang",args);
   require(!unlink(path),path);
   execute(dir,1,"INVALID STALE","kernel/prelude.lang",args);
+  require(!unlink(target),target);
   for (size_t i=0;i<COUNT(files);i++) {
     snprintf(path,sizeof path,"%s/%s",dir,files[i]);
     require(!unlink(path),path);

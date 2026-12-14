@@ -1,0 +1,1 @@
+def staysZero : Path Nat n 0 := refl

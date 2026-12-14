@@ -1,0 +1,2 @@
+def indirect : (x : Bit) -> Path (Prod Nat Bit) (pair leaf x) (pair 0 x) :=
+  fun x => refl

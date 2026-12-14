@@ -1,0 +1,251 @@
+# Checked definitions
+
+Work at the repository root with `make build` and `make check-pins`.
+Use `build/langc --db FILE` for every store operation. Use a new path
+in a local directory you control. A database belongs to one release.
+The [trust inventory](TRUST.md#checked-transactions) explains the
+assumptions. The [process tests](VALIDATION.md#s3-2026-12-14) run
+with `make check-store`.
+
+## Try an edit
+
+Replace each capitalized argument below with the indicated 64-digit
+hexadecimal value. The first command creates a database with only
+the fixed prelude. Use the hash after `root` as EMPTY.
+
+```text
+build/langc --db build/work.db init
+build/langc --db build/work.db add EMPTY test/store/base.lang --test bumpTest --spec limitSpec
+```
+
+Call the second root BASE. The [input](../test/store/base.lang) defines
+`n`, two indirect uses, an independent constant, a test, a specification
+and a path comparing two observations together. Save this state before
+editing it.
+
+```text
+build/langc --db build/work.db query BASE callers n
+build/langc --db build/work.db query BASE dependents n
+build/langc --db build/work.db query BASE signature Nat
+build/langc --db build/work.db export BASE build/frozen.db
+build/langc --db build/work.db update BASE test/store/one.lang
+```
+
+Call the new root NEXT. The checker reports `typed=1 reused=5 rehashed=5`.
+The independent constant stays untouched. The test and specification
+still reduce to `b1`. The path holds after the substitution. Use the
+first query below to get OLD, the original object hash of `n`. The
+second query returns its old bytes at the new root. The rename changes
+one binding and none of the callers' hashes.
+
+```text
+build/langc --db build/work.db query BASE name n
+build/langc --db build/work.db query NEXT hash OLD
+build/langc --db build/work.db rename NEXT n count
+```
+
+Open the exported database at BASE. Give `staysZero` a proof by
+reflexivity. Use the returned root as FIXED. Inspect the recorded
+unfolding of `n`, then try the same change.
+
+```text
+build/langc --db build/frozen.db add BASE test/store/zero-law.lang
+build/langc --db build/frozen.db query FIXED evidence staysZero
+build/langc --db build/frozen.db update FIXED test/store/one.lang
+```
+
+Expect exit 1 and `TYPE_REFL` at `staysZero`. Copy KEY from `detail=`.
+The proof still belongs to the old source. Its declaration occupies
+`1:1-1:37`. The failing `refl` starts at `1:33`. The diagnostic records
+both source digests and the failed comparison of one with zero.
+
+```text
+build/langc --db build/frozen.db query FIXED obligation KEY
+build/langc --db build/frozen.db root
+build/langc --db build/frozen.db query FIXED name n
+```
+
+Expect FIXED and OLD. The rejected edit has no root. These queries
+work after deleting the submission files. Leave the release inputs
+in place.
+
+## Command reference
+
+Supply a full lowercase SHA-256 value for each root and key.
+A successful edit prints the new root and work counters. `root`
+verifies the current view and prints its hash alone. A read can name
+any retained root. An edit and an export require the current one.
+On `STALE_ROOT`, read the intervening changes before resubmitting.
+On `BUSY`, another process holds the writer slot.
+
+| After `--db FILE` | Effect |
+|---|---|
+| `init` | Create an unused file with the 16 read-only prelude objects. |
+| `add ROOT SOURCE` | Append one or more fresh definitions from an M0 source file. |
+| `update ROOT SOURCE` | Replace existing definitions together. Roles follow their bindings. |
+| `rename ROOT OLD NEW` | Give one user binding a free identifier. Existing references follow the binding. |
+| `query ROOT FORM` | Read one checked view. Choose a form below. |
+| `export ROOT DEST` | Write one standalone file to an unused path. |
+
+Each submission is in declaration order. Earlier checked definitions
+are in scope. Reject duplicates, forward references within the file,
+cycles, axioms, recursive definitions and unchecked data. Identifiers
+for stored definitions have a 63-byte limit. Keep prelude names and
+kernel operations reserved.
+
+An add may end in any number of `--test NAME` and `--spec NAME`
+pairs, one role per new binding. A test is a closed Bit that must
+reduce to `b1`. A specification may use the same convention or give
+an explicit Path or PathP type, including function binders and named
+type aliases. Its proof must check. Every definition must check even
+without a role. A proof can block an edit without a flag. An explicit
+edit to a specification can change the statement. Review that change.
+Use an [independent expected goal](REPLAY.md) for a fixed claim.
+
+Use `--entries` alone on an add to designate all definitions in that
+file as scalar exports. The [scalar gate](SAFETY.md#stored-entries)
+checks the whole export set at every add or update. The store never
+runs code or writes a module. C claims and their source, profile,
+assumptions and observation checks start at M1.
+
+| FORM | Result |
+|---|---|
+| `name NAME` | Current object hash at this root. |
+| `hash ID` | Canonical syntax, resolved type and elaborated body of an object born by this root, even if superseded. |
+| `type NAME` | Complete resolved core type, including inferred results. |
+| `refs NAME` | Direct names used in submitted type and value syntax. |
+| `callers NAME` | Direct users of that binding. |
+| `dependents NAME` | Transitive users, including inferred references and unfolding dependencies. |
+| `signature TYPE` | Names and hashes with exactly that resolved type. Quote a type with spaces, such as `'Nat -> Bit'`. |
+| `evidence NAME` | Source digest and span, role, dependencies and saved checks. Prelude rows identify the release instead. |
+| `obligation KEY` | One diagnostic for a refused edit at this root. |
+| `dump` | Root, release and every user binding with its type and evidence in slot order. |
+
+A signature is a single M0 type expression. It is checked against
+the decoded environment. Matching uses canonical bytes, including
+reference hashes and binder distances. It performs no search for
+equivalent types. The `type` and `hash` answers use the core encoding
+below. A `#` followed by 64 hex digits is another queryable object.
+Locations use one-based lines and byte columns with an exclusive end.
+A failed edit prints the code, definition and failing site. When no
+declaration exists, the span can be a point. After rollback the writer
+can save a diagnostic in a separate table keyed by the base root and
+the digest of the detail. It prints the key only after reading back
+identical bytes. Conflicts, damaged databases and I/O failures can
+prevent a diagnostic write. Exit 0 means success, 1 refusal and 2 a
+usage or host error. If output or a process fails, reopen and inspect
+the root before retrying.
+
+## Identity and history
+
+The [codec](../src/store/codec.c) hashes the following byte sequence
+with SHA-256. The first line ends in one LF. Replace each length by
+the decimal byte count of its field. Use no leading zeros. The last
+field has no trailing newline.
+
+```text
+warrant-object-1 syntax-1 core-1 db0-1 sha256-1
+LENGTH:SYNTAXLENGTH:TYPELENGTH:BODY
+```
+
+- Syntax contains the annotation or `_`, a space and the parsed value.
+  The tree uses prefix application, lambda, Pi and Sigma nodes with
+  tags 2 to 5 in [AST order](../src/front/ast.h). Numerals use `N`
+  and universe levels use `U`. Primitive tokens start with a quote.
+  Table codes in the last position of `dtable` are literals.
+- Both trees use de Bruijn distances. `$0;` is the innermost binder.
+  A global occurrence uses its target hash. Losing a name or changing
+  whitespace, comments or binder spelling cannot alter the object.
+  An explicit annotation is part of the submitted syntax.
+- TYPE and BODY are the checked core. The codec preserves the tag,
+  external classifier, numeric payload and arity. Binders include the
+  variable sort, domain and scoped body. A leading `!` marks an
+  external reference. Nat and Bit have short encodings. The type is
+  complete even when the input omitted it. On a hash hit compare all
+  three fields byte for byte. Refuse any disagreement.
+
+A binding keeps its slot when renamed. A new edition stores the
+object key, source digest, span, roles, dependencies, relocatable
+trees and check evidence. Private trees use `@slot;` before expansion
+to target hashes. A reference inherited from a type has a provider
+slot and occurrence number as well. This distinction matters when
+two bindings share one object, a function switches between them,
+then one changes. Only users of that binding should follow the edit.
+
+The [history](../src/store/history.c) commits to the previous root,
+sequence number, release inventory digest and ordered binding changes.
+Each change gives a slot, name, edition and seal. The seal binds the
+edition contents and edge kinds. Prior records remain queryable.
+The live table accelerates name lookup. A rename uses indexed lookups
+of the two names and their last bindings. It writes one binding, one
+history row and the new root. It visits zero callers. Database index
+cost still depends on table size. Full reads and edits check the
+history and selected records. They can cost more than a rename.
+
+## Reuse and repair
+
+1. Check the release. Begin a write transaction, then compare the
+   base. Resolve the submission against the current names. Mark the
+   entire old reverse closure and order the candidate by dependencies.
+   Edges account for source types and bodies, inferred terms and
+   actual unfolding. Tests, specifications and proofs use this graph.
+2. Check each submitted declaration once. If an input's resolved type
+   stays byte-identical, rebase an affected dependent's saved result.
+   Substitute the new targets and compute its new object hash. Check
+   every changed interface again, including a dependent's inferred
+   result. A type such as `Fin n` contains the object hash of `n`.
+3. A change of interface requires explicit replacements for the entire
+   affected set, even if an intermediate declaration hides the change.
+   [This example](../test/store/inferred.lang) infers a Nat result.
+   The [partial repair](../test/store/partial.lang) changes it to Bit
+   and fails at `last`. The [complete repair](../test/store/repair.lang)
+   checks all four definitions including the updated statement.
+4. For reuse, restore saved computational premises in their original
+   scopes and faces. Replay those with dirty reads or moved operands.
+   Replay all saved conversions for affected path and Sigma proofs.
+   A changed reduction that invalidates the stored elaboration gives
+   `REUSE_SHAPE`. Resubmit that dependent. Missing or damaged evidence
+   cannot authorize reuse. Run affected tests and specifications and
+   check all entries before publication.
+5. Publish records, indexes, bindings and root together. A stale base
+   or a failed check leaves the old checked view intact. Readers keep
+   a single snapshot. A later read can still select the earlier root.
+
+In a success report, `bindings` counts changed bindings. `typed`
+counts submitted declarations. `reused` and `rehashed` count affected
+dependents processed without a new type check. `replayed` counts
+computational premises. `tests`, `specs` and `proofs` count affected
+obligations. A Path specification counts in both specs and proofs.
+The proof counter recognizes terminal Path and Sigma types through
+function binders and named aliases. Every term is checked independently
+of that classification. `entries` counts the full scalar set checked.
+Work steps, conversions and checker arena bytes include prelude work.
+
+Evidence starts with `checks-1` and a count. Each line gives the kind
+(0 conversion, 1 head, 2 Glue presentation, 3 word bound, 4 index),
+diagnostic code, site, face masks, index, local sorts, read set and
+three scoped core fields. They encode the comparison type, input and
+second operand or recorded head. A missing operand uses `_`. Use
+`unfold` lines for the union of the recorded reads.
+
+## Limits and portability
+
+Use the [M0 limits](REPLAY.md#limits-and-verdicts). They include
+4,096 declarations with the prelude, a 1 MiB submission and a 256 MiB
+checker arena. Text fields must fit in 4 MiB including the terminator.
+The SQLite value and row limit is 32 MiB. The history sequence limit
+is 1,000,000. Work or memory can run out earlier. The history grows
+with edits. This version has no pruning or release migration.
+
+SQLite uses one connection per command, with a second destination
+connection during backup. Keep calls single-threaded. Use separate
+processes for concurrency. Writers use WAL, full synchronization and
+an immediate transaction. Temporary log and shared memory files may
+exist. Copying a live main file can silently miss committed work.
+
+Use `export` at a current root. It copies a pinned read transaction
+with the SQLite backup API, changes the destination to DELETE journal
+mode, checks integrity, foreign keys and the root, then closes it
+and links it into place without replacement. The destination needs a
+local filesystem that supports hard links. Reopen just that file with
+the same release. A subsequent edit can create sidecars again.

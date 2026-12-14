@@ -38,6 +38,10 @@ static void hash(Kernel *k, const void *data, size_t n, char h[65]) {
   if (!digest(data,n,h)) refuse(k,"IO","host SHA-256 failed");
 }
 
+void compiled_identity(Kernel *k, char out[65]) {
+  hash(k,build_inputs,build_inputs_len,out);
+}
+
 static void finish(Buffer *b, char h[65]) {
   hash(b->k,b->p,b->n,h);
   b->n=0;

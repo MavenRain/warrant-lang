@@ -1,0 +1,4 @@
+def seed := fun (x : Nat) => b0
+def forward := fun (x : Nat) => seed x
+def last := forward 0
+def result : Path Bit last b0 := refl

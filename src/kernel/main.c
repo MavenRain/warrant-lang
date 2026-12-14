@@ -7,6 +7,7 @@
 #include "front/front.h"
 #include "kernel/entry.h"
 #include "kernel/replay.h"
+#include "store/store.h"
 
 static int aliases(const struct stat *out, const char *path) {
   struct stat in;
@@ -92,7 +93,33 @@ static int parse_fuel(unsigned *out, const char *s) {
   return 1;
 }
 
+static int verify_store_host(Kernel *k) {
+  jmp_buf failure;
+  k->abort=&failure;
+  if (setjmp(failure)) {
+    if (k->arena.host_failure || !k->diag.set) {
+      diag_init(&k->diag);
+      diag_fail(&k->diag,"HOST_MEMORY",k->name,"%s: host allocation failed",k->file);
+    }
+    diag_print(&k->diag,stderr);
+    return k->arena.host_failure || !strcmp(k->diag.code,"HOST_MEMORY") ||
+           !strcmp(k->diag.code,"IO") || !strcmp(k->diag.code,"CHECK_INTERNAL") ? 2 : 1;
+  }
+  Replay r={0};
+  k->source="";
+  preflight(k,&r);
+  return 0;
+}
+
 int main(int argc, char **argv) {
+  if (argc>=2 && !strcmp(argv[1],"--db")) {
+    Kernel host={0};
+    host.file="store";
+    arena_init(&host.arena,(size_t)ARENA_MB<<20);
+    int rc=verify_store_host(&host);
+    arena_release(&host.arena);
+    return rc ? rc : store_run(argc,argv,NULL);
+  }
   unsigned fuel=CHECK_FUEL, conversions=CHECK_FUEL;
   Replay args={0}, *r=NULL;
   if (argc==4 && !strcmp(argv[1],"goal")) {
@@ -113,7 +140,8 @@ int main(int argc, char **argv) {
     fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
           "       langc goal FILE NAME\n"
           "       langc prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
-          "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n",stderr);
+          "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
+          "       langc --db FILE init | root | add | update | rename | query | export\n",stderr);
     return 2;
   }
   Kernel k = {0};

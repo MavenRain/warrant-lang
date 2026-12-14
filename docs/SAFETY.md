@@ -109,6 +109,23 @@ resident sizes before publishing output. The [example](../proofs/safe.lang)
 entry `choose` has result bound 300, 92 Wasm steps, 193 total steps,
 3 frames, 328 peak bytes and 520 allocated bytes.
 
+## Stored entries
+
+An ordinary [store](STORE.md) submission uses the M0 proof checker,
+including arithmetic and index checks. A stored definition has no
+execution authority. No separate resource annotation is required.
+The `--entries` add option marks a complete file of explicitly typed
+exports. Their bindings keep that role across updates and renames.
+Run the scalar analysis over all designated entries in dependency
+order before publishing an add or update. A call must resolve to a
+previously checked entry. Other definitions cannot supply unchecked
+callees. An unused entry can still block the transaction.
+
+The checker reserves 63 bytes for every export identifier during its
+module size check. Any valid rename fits. The store emits no module
+and offers no execution command. Use the file commands above to
+check an actual program and its exact module bytes.
+
 ## Loader obligation under 3A
 
 These are logical costs. The [gate](VALIDATION.md) compares the rows

@@ -1,5 +1,29 @@
 # Validation
 
+## S3, 2026-12-14
+
+S3 starts at `11f0af43c9c9c0bf5c8d127dbe9ab4eeb7e4926d`.
+The S2 review changes and independent M0 goals are retained. Run
+`make check-sqlite` to compare both decoded upstream sources with
+the S1 hashes. Use `make check-store` to run the
+[C driver](../test/s3.c) and the [interruption writer](../test/s3-crash.c).
+The driver uses a new process for every CLI command. It logs arguments,
+exit status, byte count and diagnostics in `build/s3-tests.log`.
+Keep temporary databases under `build/`. The full gate includes this
+test. See [the store guide](STORE.md) for the commands and limits.
+
+| Check | Required observation |
+|---|---|
+| Identity | Alpha-renamed functions, local shadowing and equal callees share the expected object bytes. Distinct bindings keep their own callers. Reject a forced digest hit with different bytes. |
+| Queries | Reopen all 12 positive kernel files and decode them for signature matching. Follow a prelude reference by hash. Remove scratch submissions before later queries. |
+| Rename | With one and 512 callers, add one history row, zero editions, zero objects and zero edges. Retain prior roots and allow a vacated name to be reused. Reject a redirected or missing live binding. |
+| Reuse | In the [base example](../test/store/base.lang), type one declaration and rehash five dependents. An unrelated binding stays unchanged. Switch an inferred type provider or a proof read between equal aliases, then change only one alias. |
+| Refusals | Reject direct and indirect false reflexivity, a changed type head, a failed Bit test or specification, a broken universal specification, unsafe arithmetic, an invalid index and unsupported lowering. Check the site, details and old view. |
+| Repair | An inferred result changes from Nat to Bit. Refuse a partial repair and a false proof. Accept all four replacements. Also check a changed `Fin` interface, a type hidden by an intermediate and persistent roles during repair. |
+| Integrity | Full reads and edits detect changed source, release, object bytes, history and live names, missing edges and truncated evidence, and never publish from these damaged views. Rename checks the tip root and both named live and history bindings without walking unrelated records. |
+| Concurrency | Pause a separate writer after private rows and root have reached the WAL. Reject a rival writer. Kill the first writer. Reopen and verify integrity, counts and the original view. Pin a reader across the successful edit. Reject a stale edit. |
+| Export | An intact main-file copy misses a committed WAL change. Export the pinned view. Copy only that file into an empty directory. Compare current and historical queries, object contents, evidence, signatures and a saved refusal. Check integrity, DELETE journal mode and file count. Preserve occupied paths and sidecars. |
+
 ## S2, 2026-12-14
 
 Start with the [README commands](../README.md#try-the-sample) on
@@ -19,12 +43,13 @@ S1 controls, including the 646-row grid, a Unicode hit and rejection
 of mismatches. The adapters are local test tools and supply no proof
 rules. On other hosts the original scripts require their usual tools.
 
-### Current gate
+### Cumulative gate
 
 `make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
-the M0 gate and the original kit in separate build paths. Use
+the M0 and S3 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
-The [C driver](../test/m0.c) checks 390 assertions. The arithmetic,
+The [C driver](../test/m0.c) checks 391 assertions including stale
+vendor inputs. The arithmetic,
 digest, dimension and allocation tests also run as separate native binaries.
 
 | Gate | Checks |

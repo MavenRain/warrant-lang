@@ -1,6 +1,6 @@
 # M0 trust inventory
 
-This is the rule inventory for the local S2 checker. Its exact bytes
+This is the rule inventory for the local S3 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
@@ -28,10 +28,11 @@ Copyright (c) 2026 Onyeka Obi under [MIT](../LICENSE-MIT) OR
 [Apache-2.0](../LICENSE-APACHE). The license files match byte for byte.
 
 The [Makefile](../Makefile) lists the complete local closure in
-`INPUTS`. The M0 binary uses the C99 host mode in [PIN](../PIN),
-`-DWARRANT_KERNEL`, the local lexer, parser and arena, and
-[src/kernel](../src/kernel). It omits the other project's storage,
-SQLite, evidence format and unrelated rules. It has its own driver,
+`INPUTS`. The M0 host uses C99 as specified in [PIN](../PIN),
+`-DWARRANT_KERNEL`, the local lexer, parser and arena,
+[src/kernel](../src/kernel) and [src/store](../src/store).
+SQLite is compiled separately. The port omits the other project's
+storage, evidence format and unrelated rules. It has its own driver,
 Bit eliminator, direction checks, bounded arithmetic, lowering and
 replay. These changes require a different binary lock. The S1
 evaluator, equality rule, domain and Wasm backend stay outside M0.
@@ -53,6 +54,57 @@ and instruction analyses and the encoder. See [safety](SAFETY.md).
 The examples, test driver, host probes, disassembler, Wasm validator
 and Node calls are checks on this code. They cannot prove a goal.
 The compiler and metatheory have no machine-checked soundness proof.
+
+## Checked transactions
+
+The [store format and procedure](STORE.md) are release inputs.
+Every store command first checks the same local pins as proof replay.
+The SHA-256 of the embedded input manifest binds each root to the
+implementation, rules, prelude, compiler pins and C11 profile.
+Object hashes preserve syntax and complete resolved types across
+renames. Root hashes also cover the name history, source digests,
+spans, roles, relocation data, obligations and dependency indexes.
+Prior editions stay immutable. A root is local evidence. Trust the
+initial database, the directory, the writer and the chain of checked
+updates. Hashes detect drift relative to that history. They cannot
+authenticate a replacement database and a replacement root together.
+
+For an unchanged interface the checker trusts the previous typing
+derivation under substitution of references of that type. It must
+repeat every affected computational premise. This adds the following
+code to the boundary for stored results.
+
+- [Evaluation](../src/kernel/eval.c) records conversions, weak heads,
+  Glue views and bounds. The outer premise collects all nested reads.
+  This includes speculative reductions. A read outside a premise
+  during recording is an internal error.
+- [Encoding](../src/store/codec.c) preserves binder distances, sorts,
+  ambient faces, type providers, operands and actual body reads.
+  Local domains are already instantiated in the operands. Replay uses
+  the local sorts to recover the dimension indices. Compare a repeated
+  head structurally. A changed shape requires fresh elaboration.
+- [Candidate checking](../src/store/check.c) follows the whole old
+  reverse closure and orders the new graph. Changes of resolved type
+  force fresh checks through that closure. Enforce roles, conversions
+  and [scalar bounds](SAFETY.md#stored-entries) before commit.
+  No new type former, C claim or execution path is admitted here.
+- [Publication](../src/store/history.c) and [queries](../src/store/query.c)
+  rely on the seals and indexes. A full read verifies the ordered
+  root history, selected editions and resolved objects. The current
+  view must agree with the live table. Rename checks the two indexed
+  names against their latest history without rereading caller evidence.
+  A refusal can append a diagnostic outside the checked state.
+
+The [SQLite layer](../src/store/sql.c) relies on the pinned
+[3.54.1 sources and flags](../vendor/sqlite/README.md), base64, gzip,
+the TinyCC C11 host build of that library and local filesystem locking
+and durability. This use of C11 is separate from the target fixture.
+SQLite runs with THREADSAFE=0 and extension loading omitted. Never
+share it between threads. The crash and snapshot tests exercise
+process interruption and committed WAL recovery on the pinned host.
+They supply no proof about power loss, hostile database files, network
+filesystems or the SQLite implementation. The release links SQLite.
+The ordinary M0 proof path never consults a database.
 
 ## Internal types and conversion
 
@@ -234,8 +286,11 @@ a path as evidence, changed boundary, collapsed map and swapped map.
 
 The [profile](../profiles/darwin-arm64-c11.json) records the measured
 choices for [carry.c](../profiles/carry.c). The target name matches
-the host triple and TinyCC's reported AArch64 Darwin target. The host
-build uses C99. Only the target probes use explicit `-std=c11`.
+the host triple and TinyCC's reported AArch64 Darwin target. Warrant's
+own host sources use C99. The vendored SQLite object is compiled
+separately with `-std=c11` as a host dependency (see
+[Checked transactions](#checked-transactions)). Only the target probes
+use `-std=c11` on the C11 fixture.
 There are no added defines or include flags. Search the compiler
 installation's include directory first, then the Command Line Tools
 SDK. The 20 actual headers all resolve in the SDK.

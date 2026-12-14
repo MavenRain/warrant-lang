@@ -7,6 +7,9 @@ Use the tools on PATH. See docs/VALIDATION.md for the checks.
 S0 gate date: 2026-12-14
 S2 target arm64-apple-darwin25.4.0, macOS 26.4 build 25E246
 Host checker and test tools use TinyCC -std=c99. The target probe uses -std=c11.
+S3 links SQLite 3.54.1 built separately by TinyCC -std=c11 on this host.
+vendor/sqlite/README.md and SHA256SUMS pin the offline sources and five flags.
+Apple base64 and gzip expand the source files. Never use a system SQLite.
 profiles/compiler.sha256 pins TinyCC and its libtcc1.a, in that order.
 profiles/darwin-arm64-c11.json names the C target and the other profile pins.
 kernel/LOCK.sha256 pins the built checker, prelude and generated inventory.
