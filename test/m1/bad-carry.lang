@@ -1,0 +1,3 @@
+def wrongCarry : (a b : U64) -> Path (Prod U64 U64)
+  (pair (eval after a b) (eval before a b))
+  (pair (carryBit a b) zero64) := fun a b => carryLaw a b

@@ -1,0 +1,2 @@
+def wrongPick : Total Bit b1 :=
+  select Bit b0 b1 b0 (leaf Bit b0) (leaf Bit b1) (leaf Bit b0)

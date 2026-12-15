@@ -56,7 +56,7 @@ static void name_row(Binding *b) {
 }
 
 static void evidence(Store *s, Binding *b) {
-  static const char *const role[]={"definition","test","spec","entry"};
+  static const char *const role[]={"definition","test","spec","entry","c-member","c-root"};
   if (b->slot<=s->prelude)
     printf("%s %s role=prelude source=%s span=%d:%d-%d:%d release=%s\n",
            b->name,b->hash,b->source,b->line,b->col,b->end_line,b->end_col,s->release);
@@ -72,7 +72,8 @@ static void evidence(Store *s, Binding *b) {
     if (flags&CORE_EDGE) printf("core %s %s\n",dep->name,dep->hash);
     if (flags&READ_EDGE) printf("unfold %s %s\n",dep->name,dep->hash);
   }
-  if (b->slot>s->prelude) print_expanded(s,b->evidence);
+  if (b->role>=C_MEMBER) printf("C record %s\n",b->source);
+  else if (b->slot>s->prelude) print_expanded(s,b->evidence);
 }
 
 static void reverse(Store *s, int slot, int transitive) {
@@ -105,6 +106,11 @@ void serve_query(Store *s, const char *form, const char *arg) {
       evidence(s,b);
     }
   } else if (!strcmp(form,"hash")) record(s,arg);
+  else if (!strcmp(form,"c-record")) {
+    int slot=lookup_slot(s,arg);
+    if (!slot) missing(s);
+    fputs(claim_record(s,&s->rows[slot]),stdout);
+  }
   else if (!strcmp(form,"signature")) signature_query(s,arg);
   else if (!strcmp(form,"obligation")) fault(s,arg);
   else {

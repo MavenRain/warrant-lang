@@ -817,6 +817,96 @@ static void corruption(void) {
   RUN(1,"update",root_h,FIX "one.lang");
   HAS("STORE_INVALID");
   HAS("invalid saved face");
+  /* Crafted self-consistent DBs with omitted dependency edge or invalid C
+     edition payloads must fail load_edition/validate_object with STORE_INVALID. */
+  start("bad-edge");
+  strcpy(r0,root);
+  submit("add","def n := 0\ndef m : Nat := n\n");
+  editor=connect_db();
+  CHECK(sqlite3_prepare_v2(editor,"SELECT hash,source,line,col,end_line,end_col,role,proof,annotated,"
+                           "syntax,type,body,evidence FROM editions WHERE slot=18 AND seq=1",
+                           -1,&rq,NULL)==SQLITE_OK && sqlite3_step(rq)==SQLITE_ROW);
+  get_key(obj_h,(const char *)sqlite3_column_text(rq,0));
+  get_key(src,(const char *)sqlite3_column_text(rq,1));
+  el=sqlite3_column_int(rq,2); ec=sqlite3_column_int(rq,3);
+  eel=sqlite3_column_int(rq,4); eec=sqlite3_column_int(rq,5);
+  erole=sqlite3_column_int(rq,6); eproof=sqlite3_column_int(rq,7); eann=sqlite3_column_int(rq,8);
+  syn=strdup((const char *)sqlite3_column_text(rq,9));
+  typ=strdup((const char *)sqlite3_column_text(rq,10));
+  bod=strdup((const char *)sqlite3_column_text(rq,11));
+  ev=strdup((const char *)sqlite3_column_text(rq,12));
+  CHECK(syn && typ && bod && ev && sqlite3_finalize(rq)==SQLITE_OK);
+  CHECK(sqlite3_prepare_v2(editor,"SELECT seal FROM history WHERE seq=1 AND slot=17",-1,&rq,NULL)==SQLITE_OK &&
+        sqlite3_step(rq)==SQLITE_ROW);
+  get_key(s17,(const char *)sqlite3_column_text(rq,0));
+  CHECK(sqlite3_finalize(rq)==SQLITE_OK);
+  CHECK(digest(syn,strlen(syn),h_syn) && digest(typ,strlen(typ),h_typ) &&
+        digest(bod,strlen(bod),h_bod) && digest(ev,strlen(ev),h_ev));
+  blen=snprintf(buf,sizeof buf,"edition-1 18 1 %s %s %d %d %d %d %d %d %d\n%s %s %s %s\n",
+                obj_h,src,el,ec,eel,eec,erole,eproof,eann,h_syn,h_typ,h_bod,h_ev);
+  CHECK(blen>0 && (size_t)blen<sizeof buf && digest(buf,(size_t)blen,seal_h));
+  blen=snprintf(buf,sizeof buf,"warrant-root-1 %s 1 %s\n17 1:n 1 %s\n18 1:m 1 %s\n",rel,r0,s17,seal_h);
+  CHECK(blen>0 && (size_t)blen<sizeof buf && digest(buf,(size_t)blen,root_h));
+  sql(editor,"PRAGMA foreign_keys=OFF");
+  sql(editor,"DELETE FROM edges WHERE slot=18 AND seq=1");
+  snprintf(buf,sizeof buf,"UPDATE history SET seal='%s' WHERE seq=1 AND slot=18",seal_h);
+  sql(editor,buf);
+  snprintf(buf,sizeof buf,"UPDATE live SET seal='%s' WHERE slot=18",seal_h);
+  sql(editor,buf);
+  snprintf(buf,sizeof buf,"UPDATE roots SET hash='%s' WHERE seq=1",root_h);
+  sql(editor,buf);
+  CHECK(!sqlite3_close(editor));
+  free(syn); free(typ); free(bod); free(ev);
+  RUN(1,"query",root_h,"signature","Nat");
+  HAS("STORE_INVALID");
+  HAS("missing dependency edge");
+
+  static const struct { const char *name, *ev, *why; int role; } cbad[]={
+    {"bad-c-root","m1-member-1 croot\nwarrant-m1 1\n","incomplete C record",5},
+    {"bad-c-tail","m1-member-1 cmem\ntrailing","unexpected C member payload",4},
+    {"bad-c-name","m1-member-1 bad name!\n","invalid C member label",4}
+  };
+  for (size_t ci=0;ci<sizeof cbad/sizeof *cbad;ci++) {
+    start(cbad[ci].name);
+    strcpy(r0,root);
+    submit("add","def n := 0\n");
+    editor=connect_db();
+    CHECK(sqlite3_prepare_v2(editor,"SELECT hash,line,col,end_line,end_col,proof,annotated,syntax,type,body "
+                             "FROM editions WHERE slot=17 AND seq=1",-1,&rq,NULL)==SQLITE_OK &&
+          sqlite3_step(rq)==SQLITE_ROW);
+    get_key(obj_h,(const char *)sqlite3_column_text(rq,0));
+    el=sqlite3_column_int(rq,1); ec=sqlite3_column_int(rq,2);
+    eel=sqlite3_column_int(rq,3); eec=sqlite3_column_int(rq,4);
+    eproof=sqlite3_column_int(rq,5); eann=sqlite3_column_int(rq,6);
+    syn=strdup((const char *)sqlite3_column_text(rq,7));
+    typ=strdup((const char *)sqlite3_column_text(rq,8));
+    bod=strdup((const char *)sqlite3_column_text(rq,9));
+    CHECK(syn && typ && bod && sqlite3_finalize(rq)==SQLITE_OK);
+    const char *rec_body=strchr(cbad[ci].ev,'\n')+1;
+    CHECK(digest(rec_body,strlen(rec_body),src));
+    CHECK(digest(syn,strlen(syn),h_syn) && digest(typ,strlen(typ),h_typ) &&
+          digest(bod,strlen(bod),h_bod) && digest(cbad[ci].ev,strlen(cbad[ci].ev),h_ev));
+    blen=snprintf(buf,sizeof buf,"edition-1 17 1 %s %s %d %d %d %d %d %d %d\n%s %s %s %s\n",
+                  obj_h,src,el,ec,eel,eec,cbad[ci].role,eproof,eann,h_syn,h_typ,h_bod,h_ev);
+    CHECK(blen>0 && (size_t)blen<sizeof buf && digest(buf,(size_t)blen,seal_h));
+    blen=snprintf(buf,sizeof buf,"warrant-root-1 %s 1 %s\n17 1:n 1 %s\n",rel,r0,seal_h);
+    CHECK(blen>0 && (size_t)blen<sizeof buf && digest(buf,(size_t)blen,root_h));
+    sql(editor,"PRAGMA foreign_keys=OFF");
+    snprintf(buf,sizeof buf,"UPDATE editions SET role=%d,source='%s',evidence='%s' WHERE slot=17 AND seq=1",
+             cbad[ci].role,src,cbad[ci].ev);
+    sql(editor,buf);
+    snprintf(buf,sizeof buf,"UPDATE history SET seal='%s' WHERE seq=1 AND slot=17",seal_h);
+    sql(editor,buf);
+    snprintf(buf,sizeof buf,"UPDATE live SET seal='%s' WHERE slot=17",seal_h);
+    sql(editor,buf);
+    snprintf(buf,sizeof buf,"UPDATE roots SET hash='%s' WHERE seq=1",root_h);
+    sql(editor,buf);
+    CHECK(!sqlite3_close(editor));
+    free(syn); free(typ); free(bod);
+    RUN(1,"query",root_h,"dump");
+    HAS("STORE_INVALID");
+    HAS(cbad[ci].why);
+  }
   static const char *damage[]={
     "UPDATE editions SET evidence='' WHERE slot=(SELECT slot FROM live WHERE name='agrees')",
     "DELETE FROM edges WHERE slot=(SELECT slot FROM live WHERE name='middle')",

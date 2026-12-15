@@ -1,5 +1,10 @@
 # M0 scalar safety
 
+The [M1 C model](M1.md#execution-and-safety) has its own source
+rules. Its modular word operations add no wrapping arithmetic to
+Warrant scalar entries. The checker never runs submitted C or emits
+it as an executable entry.
+
 Run `build/langc bounds proofs/safe.lang` from the root. One row
 describes one export on **every** admitted input. All rows name the
 same module by byte length and SHA-256. Recompute them from the

@@ -1,0 +1,16 @@
+-- A tie in the high digits propagates the comparison from the low ones.
+def comparisons : (a b : U64) -> (c : Bit) ->
+  Path (Prod Bit Bit)
+    (pair (lessWith U64 (witness block64) (lowSum U64 (witness block64) a b c) a c)
+          (lessWith U64 (witness block64) (sub64 max64 b) a c))
+    (pair (outgoing U64 (witness block64) a b c) (outgoing U64 (witness block64) a b c)) :=
+  fun a b c => comparePrefix U64 (witness block64) checked64 a b c
+
+def noBorrow : (b : U64) -> Path Bit (less64 max64 b) b0 :=
+  fun b => maxBound U64 (witness block64) checked64 b
+
+def both64 : (a b : U64) -> Path (Prod U64 U64)
+  (pair (flag (less64 (add64 a b) a)) (flag (less64 (sub64 max64 b) a)))
+  (pair (carryBit a b) (carryBit a b)) :=
+  fun a b (i : I) => pair (flag (first (comparisons a b b0 @ i)))
+    (flag (second (comparisons a b b0 @ i)))

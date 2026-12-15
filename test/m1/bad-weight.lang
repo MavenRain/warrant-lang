@@ -1,0 +1,4 @@
+def wrongWeight : (a b : U64) -> (A : Type 0) -> (s : A -> A) -> (z : A) ->
+  Path A (decode64 A s a (decode64 A s b z))
+    (decode64 A s (add64 a b) (tick A (base32 A s) (overflow a b) z)) :=
+  fun a b A s z => exactSum a b A s z

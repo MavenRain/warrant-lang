@@ -1,0 +1,5 @@
+-- Matching schedules and domains are insufficient. The evaluation
+-- proof for and cannot be used for the execution of or.
+def differentOperator : Total Bit b0 :=
+  pack (binaryPlan Bit Bit Bit bitOr (constantPlan Bit b0) (constantPlan Bit b1))
+    (payload (combine Bit Bit Bit bitAnd b0 b1 (leaf Bit b0) (leaf Bit b1)))

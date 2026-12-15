@@ -1,10 +1,11 @@
-# M0 trust inventory
+# Warrant trust inventory
 
-This is the rule inventory for the local S4 checker. Its exact bytes
+This is the rule inventory for the local S5 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
-has passed the R3 gate. No theorem about C follows from M0.
+has passed the R3 gate. A C theorem also depends on the
+[M1 source boundary](#m1-source-boundary) and [admission ledger](M1.md).
 
 ## Provenance and build
 
@@ -30,7 +31,8 @@ Copyright (c) 2026 Onyeka Obi under [MIT](../LICENSE-MIT) OR
 The [Makefile](../Makefile) lists the complete local closure in
 `INPUTS`. The M0 host uses C99 as specified in [PIN](../PIN),
 `-DWARRANT_KERNEL`, the local lexer, parser and arena,
-[src/kernel](../src/kernel) and [src/store](../src/store).
+[src/kernel](../src/kernel), [src/store](../src/store) and
+[src/m1](../src/m1). The last directory translates C source.
 SQLite is compiled separately. The port omits the other project's
 storage, evidence format and unrelated rules. It has its own driver,
 Bit eliminator, direction checks, bounded arithmetic, lowering and
@@ -123,11 +125,12 @@ code to the boundary for stored results.
   Local domains are already instantiated in the operands. Replay uses
   the local sorts to recover the dimension indices. Compare a repeated
   head structurally. A changed shape requires fresh elaboration.
-- [Candidate checking](../src/store/check.c) follows the whole old
-  reverse closure and orders the new graph. Changes of resolved type
-  force fresh checks through that closure. Enforce roles, conversions
-  and [scalar bounds](SAFETY.md#stored-entries) before commit.
-  No new type former, C claim or execution path is admitted here.
+- [Candidate checking](../src/store/check.c) and [C claims](../src/store/claim.c)
+  follow the whole old reverse closure and order the new graph. Changes
+  of resolved type force fresh checks through that closure. Enforce roles,
+  conversions and [scalar bounds](SAFETY.md#stored-entries) before commit.
+  No new type former or execution path is admitted here; C claims follow
+  the closed-group rules in [the M1 source boundary](#m1-source-boundary).
 - [Publication](../src/store/history.c) and [queries](../src/store/query.c)
   rely on the seals and indexes. A full read verifies the ordered
   root history, selected editions and resolved objects. The current
@@ -174,6 +177,20 @@ extend this environment. Missing proof evidence cannot produce success.
   A structural fingerprint only filters candidates. Equality still
   needs identity or binder-aware comparison. The checker is bounded
   and can leave terms neutral.
+* S5 first tries up to 64 bounded single-step reductions (within a 4,096
+  work-step cap) in a shared conversion attempt, never calling unbounded
+  weak-head reduction on speculative arguments. Unfold aliases, substitute lambda arguments
+  and reduce projections, known bit eliminations and endpoints by the
+  existing rules while recording every unfolded reference under store
+  tracing. Stop when the two terms agree structurally (keeping bare
+  top-level reference chains unfolding while recording store traces so
+  substitution certificates retain the head alias read). For
+  applications of the same definition require matching arity, node
+  shape, external flags, domains and every argument by structure or
+  the same reductions. This is congruence. No injectivity of the
+  definition is assumed. Skip the shortcut near depth or fuel limits
+  and resume ordinary conversion on the original terms on a miss.
+  Kernel costs still apply.
 * Nat is the discrete interval of integers from 0 to 2^64 - 1.
   `Fin n` is an indexed discrete type for checking transport. No
   general finite enumeration or natural-number recursor is assumed.
@@ -329,8 +346,8 @@ choices for [carry.c](../profiles/carry.c). The target name matches
 the host triple and TinyCC's reported AArch64 Darwin target. Warrant's
 own host sources use C99. The vendored SQLite object is compiled
 separately with `-std=c11` as a host dependency (see
-[Checked transactions](#checked-transactions)). Only the target probes
-use `-std=c11` on the C11 fixture.
+[Checked transactions](#checked-transactions)). The C profile,
+preprocessing and fixed differential models also use `-std=c11`.
 There are no added defines or include flags. Search the compiler
 installation's include directory first, then the Command Line Tools
 SDK. The 20 actual headers all resolve in the SDK.
@@ -342,8 +359,8 @@ copies of the exact preprocessed byte stream with line markers against
 [the pins](../profiles/fixture.sha256). The paths in these digests
 are relative to `build/c11`. The SDK link only locates the files to
 hash. The preprocessor uses its own search order. The stream and
-line markers are evidence for the fixture. Reconstructing a C source
-map and checking imported bindings belong to M1.
+line markers are evidence for the fixture. M1 repeats the checks
+below before relying on a C binding.
 
 Use [C11 draft N1570](https://www.open-std.org/jtc1/sc22/wg14/www/docs/n1570.pdf)
 to distinguish the language rules from the observations.
@@ -356,9 +373,59 @@ to distinguish the language rules from the observations.
 | Sum and difference | 6.5.6 and 6.2.5 paragraph 9. The unsigned result is reduced modulo 2^64. |
 | Comparison, conditional, return | 6.5.8, 6.5.15 and 6.8.6.4. Compare to produce int. Choose between unsigned int constants, then convert the result to the return type. |
 
-Restrict the measurement to the ASCII fixture and the indicated
-header. No general C evaluator, layout rule for aggregates, C import
-or carry theorem is admitted. Any disputed rule blocks its use.
+The M0 measurement covers the ASCII fixture and the indicated
+header. It supplies no general C evaluator or aggregate layout rule.
 Changed target inputs or choices require a new identity, fresh
-preprocessing and fresh checking. Review semantic changes in the
-rule inventory as well.
+preprocessing and fresh checking. A disputed rule blocks its use.
+
+## M1 source boundary
+
+The [ledger](M1.md) fixes the grammar, C clauses, arithmetic and
+observation. It is a release input. Trust the following connections.
+
+1. [Profile checking](../src/m1/profile.c) binds the installed TinyCC
+   and support archive, OS, SDK, header bytes and frozen measurements.
+   It finds TinyCC on an absolute search path, hashes the executable
+   and uses its absolute name. It calls the pinned preprocessor with
+   an empty environment in a private directory. The source has one
+   literal include. Compare both header traversals and expansions,
+   the macro dump and the complete expanded body. Trust the target
+   measurements, host utilities, compiler installation, file stability
+   and preprocessor's implementation of this profile. No user-supplied
+   command, option, include directory or macro is executed.
+2. The [lexer](../src/m1/tokens.c) and [parser](../src/m1/parser.c)
+   check the original file, a token-by-token source map, scopes,
+   widths, ranks, literal selection and explicit and implicit conversions.
+   Trust their correspondence to C. The interval checker must reject
+   every possibly negative or overflowing signed operation. M1 uses
+   signed int only in its proven nonnegative range. Unsigned results
+   use reduction modulo the base at their own width.
+3. Trust the [translation](../src/m1/terms.c) to state the right
+   execution plan for each node. Check the term that satisfies it.
+   A bit selects the evaluation order of two operands. The two local
+   schedules cover all interleavings because parameters are immutable
+   and no operation has an effect. Typing both arms and requiring
+   both safe permits conditional evaluation of just the chosen one.
+   A new effect, call or partial operator must reopen this argument.
+   The kernel checks the schedule witness, definedness and equality
+   of observations in the submitted model. The model's correspondence
+   with C and the mathematical reading of iterated successors are
+   reviewed arguments. There is no machine-checked C metatheory.
+4. Trust [claim selection](../src/m1/claim.c), independent goal review,
+   the returned-word observation and the association of the checked
+   proof with the original source. A changed body, file name, profile,
+   translation rule or contract cannot reuse a warrant. The generated
+   terms and [library](../proofs/m1) have no proof authority. The M0
+   checker checks them in full. A concrete interpreter can report a
+   discrepancy. A recorded refutation also needs a checked joint
+   witness of distinct canonical results. Host examples, the byte
+   table and an external verdict cannot establish a universal law.
+5. The [store](STORE.md#source-claims) rechecks the whole C group on
+   replacement. It trusts the group membership and name-to-slot map,
+   dependency closure, record seal and transaction checks. Ordinary
+   callers still need their conversion premises or explicit repairs.
+   A database never supplies an expected statement to offline replay.
+
+The result concerns source execution under the stated P, H, E and O.
+No claim extends to compiled machine code, other targets or later
+milestones.

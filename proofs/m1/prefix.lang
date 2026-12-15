@@ -1,0 +1,53 @@
+-- One equation handles addition and subtraction. For subtraction take
+-- x to be the difference, r the minuend, and c,d the two borrows.
+def Column : (W : Type 0) -> Numeral W -> W -> W -> Bit -> W -> Bit -> Type 1 :=
+  fun W n x y c r d => (A : Type 0) -> (s : End A) -> (z : A) ->
+    Path A (digits W n A s x (digits W n A s y (tick A s c z)))
+      (digits W n A s r (tick A (radix W n A s) d z))
+
+-- f,h are the two low digits, g,k the high digits. Bring the incoming
+-- tick to the low column and move its outgoing tick into the high column.
+def lowColumn : (A : Type 0) -> (f g h k j r m : End A) ->
+  Comm A g h -> Prod (Comm A (nest A g k) j) (Comm A m (nest A g k)) ->
+  ((z : A) -> Path A (f (h (j z))) (r (m z))) ->
+  (z : A) -> Path A (f (g (h (k (j z))))) (r (g (k (m z)))) :=
+  fun A f g h k j r m exch moves low z => compose A
+    (f (g (h (k (j z))))) (f (h (g (k (j z))))) (r (g (k (m z))))
+    (fun i => f (exch (k (j z)) @ i))
+    (compose A (f (h (g (k (j z))))) (f (h (j (g (k z))))) (r (g (k (m z))))
+      (fun i => f (h (first moves z @ i)))
+      (compose A (f (h (j (g (k z))))) (r (m (g (k z)))) (r (g (k (m z))))
+        (low (g (k z))) (fun i => r (second moves z @ i))))
+
+def upper : (W : Type 0) -> Numeral W -> (A : Type 0) -> End A -> Prod W W -> End A :=
+  fun W n A s x => digits W n A (radix W n A s) (second x)
+def highPair : (W : Type 0) -> Numeral W -> (A : Type 0) -> End A ->
+  Prod W W -> Prod W W -> End A :=
+  fun W n A s x y => nest A (upper W n A s x) (upper W n A s y)
+def movePair : (W : Type 0) -> (n : Numeral W) -> Moves W n ->
+  (A : Type 0) -> (s : End A) -> (x y : Prod W W) -> Comm A s (highPair W n A s x y) :=
+  fun W n p A s x y => swapComm A (highPair W n A s x y) s
+    (nestComm A (upper W n A s x) (upper W n A s y) s
+      (highMoves W n p A s (second x)) (highMoves W n p A s (second y)))
+
+def mergeColumns : (W : Type 0) -> (n : Numeral W) -> Moves W n ->
+  (x y : Prod W W) -> (c : Bit) -> (r : Prod W W) -> (m d : Bit) ->
+  Column W n (first x) (first y) c (first r) m ->
+  Column W n (second x) (second y) m (second r) d ->
+  Column (Prod W W) (extend W n) x y c r d :=
+  fun W n move x y c r m d low high A s z => compose A
+    (digits (Prod W W) (extend W n) A s x
+      (digits (Prod W W) (extend W n) A s y (tick A s c z)))
+    (digits W n A s (first r) (highPair W n A s x y (tick A (radix W n A s) m z)))
+    (digits (Prod W W) (extend W n) A s r
+      (tick A (radix (Prod W W) (extend W n) A s) d z))
+    (lowColumn A (digits W n A s (first x)) (upper W n A s x)
+      (digits W n A s (first y)) (upper W n A s y) (tick A s c)
+      (digits W n A s (first r)) (tick A (radix W n A s) m)
+      (exchange W n move A s (second x) (first y))
+      (pair (swapComm A (tick A s c) (highPair W n A s x y)
+          (tickComm A s (highPair W n A s x y) (movePair W n move A s x y) c))
+        (tickComm A (radix W n A s) (highPair W n A s x y)
+          (first (move A s (highPair W n A s x y) (movePair W n move A s x y))) m))
+      (low A s) z)
+    (fun i => digits W n A s (first r) (high A (radix W n A s) z @ i))

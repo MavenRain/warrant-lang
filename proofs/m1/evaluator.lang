@@ -1,0 +1,29 @@
+-- A schedule describes all local order choices for a finite tree.
+-- This fragment has no store or events. The only observation is the return.
+def Execution : Type 0 -> Type 1 :=
+  fun A => Sigma (S : Type 0) (Prod (S -> A) (S -> Type 0))
+def Schedule : (A : Type 0) -> Execution A -> Type 0 :=
+  fun A p => witness p
+def run : (A : Type 0) -> (p : Execution A) -> Schedule A p -> A :=
+  fun A p => first (payload p)
+def Defined : (A : Type 0) -> (p : Execution A) -> Schedule A p -> Type 0 :=
+  fun A p => second (payload p)
+def Guarantee : (A : Type 0) -> Execution A -> A -> Type 0 :=
+  fun A p x => Prod (Schedule A p) ((q : Schedule A p) ->
+    Prod (Defined A p q) (Path A (run A p q) x))
+def Total : (A : Type 0) -> A -> Type 1 :=
+  fun A x => Sigma (p : Execution A) (Guarantee A p x)
+def execution : (A : Type 0) -> (x : A) -> Total A x -> Execution A :=
+  fun A x p => witness p
+def resultAt : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  (q : Schedule A (execution A x p)) -> Path A (run A (execution A x p) q) x :=
+  fun A x p q => second (second (payload p) q)
+def Result : Type 0 -> Type 1 := fun A => Sigma (x : A) (Total A x)
+def eval : (U64 -> U64 -> Result U64) -> U64 -> U64 -> U64 :=
+  fun f a b => witness (f a b)
+
+-- The right-first branch applies a reversed argument list to the
+-- reversed operator. The two positions of subtraction stay distinct.
+def ordered : (A B C : Type 0) -> (A -> B -> C) -> A -> B -> Bit -> C :=
+  fun A B C op x y d => elimBit (fun t => C) (op x y)
+    ((fun (r : B) (l : A) => op l r) y x) d

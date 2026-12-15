@@ -1,0 +1,4 @@
+-- Separate positive proof of the two different observations.
+def zeroWitness : Path (Prod U64 U64)
+  (pair (eval after zero64 zero64) (eval before zero64 zero64))
+  (pair one64 zero64) := mutatedZero

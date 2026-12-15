@@ -1,0 +1,17 @@
+-- after and before are elaborated from the two returned expressions.
+def carryLaw : (a b : U64) ->
+  Path (Prod U64 U64)
+    (pair (eval after a b) (eval before a b))
+    (pair (carryBit a b) (carryBit a b)) :=
+  fun a b => both64 a b
+
+def canonicalFlags : (a b : U64) -> Sigma (k : Bit)
+  (Path (Prod U64 U64)
+    (pair (eval after a b) (eval before a b))
+    (pair (flag k) (flag k))) :=
+  fun a b => pack (overflow a b) (carryLaw a b)
+
+def carryEquivalent : Path (U64 -> U64 -> U64) (eval after) (eval before) :=
+  functionPath2 U64 U64 (eval after) (eval before)
+    (fun a b => joinProjections U64 (eval after a b) (eval before a b)
+      (carryBit a b) (carryLaw a b))

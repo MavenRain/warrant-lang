@@ -1,0 +1,51 @@
+-- test/kernel/adder.lang provides W2, W4, W8, tick and fullAdderStep.
+-- The low half is always first. A word never uses bounded Nat as a sum.
+def U8 : Type 0 := W8
+def U16 : Type 0 := Prod U8 U8
+def U32 : Type 0 := Prod U16 U16
+def U64 : Type 0 := Prod U32 U32
+
+def compose : (A : Type 0) -> (x y z : A) ->
+  Path A x y -> Path A y z -> Path A x z :=
+  fun A x y z p q (i : I) =>
+    hcomp A (on (at0 i) (fun j => x) (on (at1 i) (fun j => q @ j) emptySys)) (p @ i)
+def invert : (A : Type 0) -> (x y : A) -> Path A x y -> Path A y x :=
+  fun A x y p (i : I) =>
+    hcomp A (on (at0 i) (fun j => p @ j) (on (at1 i) (fun j => x) emptySys)) x
+def joinProjections : (A : Type 0) -> (x y z : A) ->
+  Path (Prod A A) (pair x y) (pair z z) -> Path A x y :=
+  fun A x y z p => compose A x z y (fun i => first (p @ i))
+    (invert A y z (fun i => second (p @ i)))
+def functionPath2 : (A B : Type 0) -> (f g : A -> A -> B) ->
+  ((x y : A) -> Path B (f x y) (g x y)) -> Path (A -> A -> B) f g :=
+  fun A B f g p (i : I) x y => p x y @ i
+
+-- A step returns its low digits and a single carry or borrow.
+def Step : Type 0 -> Type 0 := fun W => W -> W -> Bit -> Prod W Bit
+def Ops : Type 0 -> Type 0 := fun W => Prod (Step W) (Prod (Step W) W)
+def plus : (W : Type 0) -> Ops W -> Step W := fun W o => first o
+def minus : (W : Type 0) -> Ops W -> Step W := fun W o => first (second o)
+def ones : (W : Type 0) -> Ops W -> W := fun W o => second (second o)
+def lowSum : (W : Type 0) -> Ops W -> W -> W -> Bit -> W :=
+  fun W o a b c => first (plus W o a b c)
+def outgoing : (W : Type 0) -> Ops W -> W -> W -> Bit -> Bit :=
+  fun W o a b c => second (plus W o a b c)
+def lowDiff : (W : Type 0) -> Ops W -> W -> W -> Bit -> W :=
+  fun W o a b c => first (minus W o a b c)
+def lessWith : (W : Type 0) -> Ops W -> W -> W -> Bit -> Bit :=
+  fun W o a b c => second (minus W o a b c)
+def complement : (W : Type 0) -> Ops W -> W -> W :=
+  fun W o y => lowDiff W o (ones W o) y b0
+
+def subtractBit : Step Bit :=
+  fun x y c => pair (bitXor (bitXor x y) c)
+    (bitOr (bitAnd (bitNot x) y) (bitAnd (bitNot (bitXor x y)) c))
+def digitOps : Ops Bit := pair fullAdd (pair subtractBit b1)
+def stitch : (W : Type 0) -> Prod W Bit -> Prod W Bit -> Prod (Prod W W) Bit :=
+  fun W l h => pair (pair (first l) (first h)) (second h)
+def ripple : (W : Type 0) -> Step W -> Step (Prod W W) :=
+  fun W f a b c => stitch W (f (first a) (first b) c)
+    (f (second a) (second b) (second (f (first a) (first b) c)))
+def twice : (W : Type 0) -> Ops W -> Ops (Prod W W) :=
+  fun W o => pair (ripple W (plus W o))
+    (pair (ripple W (minus W o)) (pair (ones W o) (ones W o)))

@@ -1,0 +1,6 @@
+-- Either order of operand evaluation keeps both values in their slots.
+def orderLaw : (A B C : Type 0) -> (op : A -> B -> C) ->
+  (x : A) -> (y : B) -> (d : Bit) ->
+  Path C (ordered A B C op x y d) (op x y) :=
+  fun A B C op x y d =>
+    elimBit (fun t => Path C (ordered A B C op x y t) (op x y)) refl refl d

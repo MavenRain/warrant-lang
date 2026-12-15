@@ -1,0 +1,2 @@
+def after : U64 -> U64 -> Result U64 :=
+  fun x y => pack zero64 (leaf U64 zero64)

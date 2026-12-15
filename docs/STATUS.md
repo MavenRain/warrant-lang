@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S4, 2026-12-14.** The [rulings](../SPEC.md#9-open-items) stand.
+**S5, 2026-12-14.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -27,12 +27,16 @@ wrong suffix order and refutes the exact-count claim on parity.
 Each package passes through a function, a store edit and a snapshot.
 No public constructor, new kernel rule or ongoing process is claimed.
 
-The [C11 profile](../profiles/darwin-arm64-c11.json) pins the measured
-target and fixture bytes. The [S1 probe](../probe/CAPABILITY.md)
-checked eight carry examples.
-No C theorem has been proved.
+The [M1 importer](M1.md) rechecks the [target measurements](../profiles/darwin-arm64-c11.json)
+and source closure. The checker proves that both carry functions
+return the same canonical word on all pairs of 64-bit inputs. It
+also proves the results of the three extracted Errand helpers. A
+changed comparison has a replayable counterexample at zero. Omitting
+the byte cast changes the promoted comparison. An old record for
+changed source is invalid even if the old proof still typechecks.
 
-The [definition store](STORE.md) checks real M0 submissions. Rename
+The [definition store](STORE.md) checks Warrant submissions and closed
+C proof groups. It can export the same C record as the file checker. Rename
 changes one binding. Updates reuse unchanged interfaces and replay
 affected computations. A changed interface requires fresh checks of
 the whole affected set. Tests, specifications, proofs and the scalar
@@ -42,9 +46,9 @@ a pinned reader and a standalone snapshot with committed WAL pages.
 
 ## Next gate
 
-S5 starts source verification with the unsigned carry proof at M1.
-Preserve the [trust boundary](../SPEC.md#8-host-and-target), the M0
-gate, the checked transactions and the R3 checks. Each proposed
+S6 covers branches and calls at M2, then loops at M3. Preserve the
+[trust boundary](../SPEC.md#8-host-and-target), M0, the checked
+transactions, the R3 checks and the M1 replay gate. Each proposed
 surface form or new observer still needs its own derivation.
 
 ## Later work
@@ -55,4 +59,4 @@ surface form or new observer still needs its own derivation.
   Neither prover exists here. There is no zero-knowledge claim.
 - Local agent tools come first. Ruling 8B selects checking a proposed
   proof against a pinned claim as the first later priced job. No
-  service, publication or payment is part of M0.
+  service, publication or payment is part of this release.

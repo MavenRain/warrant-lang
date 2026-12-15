@@ -1,0 +1,2 @@
+def flagCases : Path (Prod U64 U64)
+  (pair (flag b0) (flag b1)) (pair zero64 one64) := refl

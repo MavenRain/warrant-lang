@@ -1,9 +1,10 @@
-# Offline replay at M0
+# Offline replay
 
 Use an independently reviewed checkout, the [pinned build](../PIN)
 and a goal obtained from the party stating the claim. Work in a
 stable directory. Preserve the source, record and expected goal as
-separate files. The proof term lives in the source. The record is
+separate files. The proof term lives in Warrant source. M1 rebuilds
+that source from the C input and its checked library. The record is
 a reproducible description of what to check.
 
 ## Stored objects and proof goals
@@ -15,8 +16,8 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S4 changes the inventory and embedded input digest. The M0 goals are
-unchanged. Use fresh records with those independent goals. A record from
+S5 changes the rule inventory and embedded input digest. The M0 and R3
+goals are unchanged. Use fresh records with those independent goals. A record from
 another release is stale even if the intended statement still agrees.
 
 ## Select the statement
@@ -120,11 +121,14 @@ field buffer is 4,096 bytes. These local limits are independent of
 | INVALID | Stale, missing or malformed evidence, mismatched expectation, unchecked axiom or failed proof check. |
 | ERROR | Tool failure, including input/output failure or a failed host allocation below the configured arena limit. Discard this run. |
 
-Only the narrow closed Bit check produces a counterexample. Its goal
-binds the body that states the equality. All ordinary proof premises
-must typecheck. A failed proof does not establish its negation.
-Non-success verdicts exit 1 except tool errors, which exit 2. Invalid
-command lines print usage and exit 2. Discard interrupted runs.
+At M0, only the narrow closed Bit check produces a counterexample. Its
+goal binds the body that states the equality. Checked M1 refutation
+witnesses are inhabited Path theorems whose goals bind their declared
+type and emit replayable `warrant-m1 1` records (see [M1 records](#m1-records)).
+All ordinary proof premises must typecheck. A failed proof does not
+establish its negation. Non-success verdicts exit 1 except tool errors,
+which exit 2. Invalid command lines print usage and exit 2. Discard
+interrupted runs.
 
 ## R3 records
 
@@ -148,6 +152,54 @@ It compares all four identities with the local results and checks the
 records byte for byte. It never uses the other checkout's checker,
 goals or database. Do this in both directions for M0 as well, using
 the individual commands under [Select the statement](#select-the-statement).
+
+## M1 records
+
+Run `make build` and `make check-profile` in each checkout. Use
+the [source ledger](M1.md) to review the input spelling, signature,
+conversions, proofs and [pins](../kernel/goals/m1). For example,
+run these commands with the local executable and a stable relative
+source name.
+
+```text
+build/langc c-import profiles/carry.c
+build/langc c-terms profiles/carry.c carryLaw
+build/langc c-goal profiles/carry.c carryLaw
+build/langc c-prove profiles/carry.c --expect kernel/goals/m1/carryLaw.goal -o build/carry.record
+build/langc c-replay profiles/carry.c --expect kernel/goals/m1/carryLaw.goal --offline build/carry.record
+```
+
+The first three commands require no record. The goal commits to the
+C binding, semantic profile, contract, checked type and all statement
+dependencies. The binding includes the name of the submitted file,
+its contents, profile evidence, raw and expanded tokens, typed nodes
+and the source map. The semantic profile combines the original profile,
+the importer and ledger digest, and the ordered proof library. A new
+spelling or changed implicit conversion therefore needs fresh review.
+Review the proposed statement and its dependencies before accepting
+its digest. A record or a bare name cannot authorize a goal.
+
+The `warrant-m1 1` header binds the raw file digest and the independent
+statement to the release and limits. Replay checks this prefix first.
+It then preprocesses again locally, reconstructs the submission and
+checks the binding, semantic profile, contract, translation and
+program digests before proof checking. It reads no instructions from
+the record. It checks every declaration and recomputes the same
+identities as for M0, with the explicit contract for assumptions
+and the program and translation digests in the dependencies. It
+compares the entire record, including the full translated Warrant
+program, proof modules and trusted inputs, byte for byte.
+
+Use `make check-m1` to create eight records and their identities.
+Repeat `c-replay` with only the last path changed to the matching
+record in the other checkout. Use `profiles/carry.c` for the four
+main goals, `test/m1/helpers.c` for `helperLaw` and `test/m1/bad-source.c`
+for `zeroWitness`. Use `test/m1/rebound.c` and `test/m1/respelled.c`
+for the two corresponding `carryLaw` pins. The witness replay prints
+`REFUTED` and exits 1. Its theorem identifies the checked witness.
+The seven proofs print `PROVED` and exit 0. Compare the complete
+identity lines in both directions. A stale record, unsupported
+operation or exhausted budget supplies no counterexample.
 
 ## Changing the release
 

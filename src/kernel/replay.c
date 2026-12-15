@@ -101,6 +101,7 @@ static void release(Kernel *k, Replay *r, Buffer *tmp) {
 static void inventory(Kernel *k, Replay *r) {
   Buffer tmp=buffer(k,RECORD_MAX);
   Buffer profile=buffer(k,FIELD_MAX);
+  Buffer fragment=buffer(k,FIELD_MAX);
   unsigned parts=0;
   release(k,r,&tmp);
   const char *s=(const char *)build_inputs, *end=s+build_inputs_len;
@@ -118,6 +119,8 @@ static void inventory(Kernel *k, Replay *r) {
     finish(&tmp,h);
     if (memcmp(s,h,64)) stale(k,path);
     if (!strcmp(path,"docs/TRUST.md")) memcpy(r->rules,h,65);
+    if (!strncmp(path,"src/m1/",7) || !strcmp(path,"docs/M1.md"))
+      format(&fragment,"%s  %s\n",h,path);
     if (!strncmp(path,"profiles/",9)) {
       format(&profile,"%s  %s\n",h,path);
       ++parts;
@@ -128,10 +131,13 @@ static void inventory(Kernel *k, Replay *r) {
   if (!*r->rules || parts!=7 || !*r->prelude)
     refuse(k,"CHECK_INTERNAL","incomplete inventory");
   finish(&profile,r->profile);
+  if (r->m1 && !fragment.n) refuse(k,"CHECK_INTERNAL","missing M1 inventory");
+  finish(&fragment,r->m1_rules);
 }
 
 static void header(Buffer *b, const Replay *r) {
-  format(b,"warrant-m0 1\nsource %s\nstatement %s %s\n",r->source,r->name,r->expected);
+  format(b,"warrant-%s 1\nsource %s\nstatement %s %s\n",r->m1 ? "m1" : "m0",
+         r->source,r->name,r->expected);
   format(b,"checker %s\ninputs %s\nrules %s\nprelude %s\n",r->checker,r->inputs,r->rules,r->prelude);
   format(b,"profile darwin-arm64-c11 %s\n",r->profile);
   format(b,"limits search=0 check=%u conversions=%u depth=%u arena_mb=%u source_bytes=%lu "
@@ -163,6 +169,25 @@ void preflight(Kernel *k, Replay *r) {
     r->original=record.p;
     r->length=record.n;
   }
+}
+
+static void submission(Kernel *k, Buffer *b, const Replay *r) {
+  char contract[65], translation[65], program[65];
+  hash(k,r->contract,strlen(r->contract),contract);
+  hash(k,r->translation,strlen(r->translation),translation);
+  hash(k,k->source,k->source_len,program);
+  format(b,"submission %s %s %s %s %s\n",r->binding,r->semantics,contract,translation,program);
+}
+
+/* The file identity and typed graph are available after translation.
+   Reject a stale submission before any Warrant checking. The entire
+   record is still compared after checking the proof. */
+void check_submission(Kernel *k, const Replay *r) {
+  Buffer b=buffer(k,FIELD_MAX*2);
+  header(&b,r);
+  submission(k,&b,r);
+  if (r->length<b.n || memcmp(r->original,b.p,b.n))
+    stale(k,"C file, translation or contract changed");
 }
 
 /* Prefix coding covers binding syntax without machine addresses, source
@@ -244,6 +269,8 @@ void certify(Kernel *k, Replay *r) {
   Buffer tmp=buffer(k,RECORD_MAX);
   Stamp *v=closure(k,root,bare,&tmp);
   char goal[65], assumptions[65], deps[65], theorem[65];
+  if (r->m1)
+    format(&tmp,"source-claim-1 %s %s\n%s",r->binding,r->semantics,r->contract);
   format(&tmp,"statement-1 %s %s\n",d->name,bare ? v[root].body : v[root].type);
   for (size_t i=0;i<root;i++) if (v[i].statement) dependency(&tmp,i,v);
   finish(&tmp,goal);
@@ -256,19 +283,36 @@ void certify(Kernel *k, Replay *r) {
     if (r->offline) stale(k,"bare claim has no replay record");
     observation(k,j.x);
   }
-  format(&tmp,"assumptions-1 none\n");
+  if (r->m1) format(&tmp,"closed-M1-1\n%s",r->contract);
+  else format(&tmp,"assumptions-1 none\n");
   finish(&tmp,assumptions);
   format(&tmp,"dependencies-1\n");
+  char program[65]={0};
+  if (r->m1) {
+    hash(k,k->source,k->source_len,program);
+    format(&tmp,"checked-program %s\ntranslation %s\n",program,r->binding);
+  }
   for (size_t i=0;i<root;i++) if (v[i].needed) dependency(&tmp,i,v);
   finish(&tmp,deps);
   format(&tmp,"theorem-1 %s %s %s %s\n",goal,assumptions,r->rules,r->profile);
   finish(&tmp,theorem);
 
   header(&tmp,r);
-  format(&tmp,"assumptions none %s\ntheorem %s\nproof %s\ndependencies %s\n",
-         assumptions,theorem,v[root].body,deps);
+  if (r->m1) submission(k,&tmp,r);
+  format(&tmp,"assumptions %s %s\ntheorem %s\nproof %s\ndependencies %s\n",
+         r->m1 ? "closed-M1" : "none",assumptions,theorem,v[root].body,deps);
   for (size_t i=0;i<root;i++) if (v[i].needed) dependency(&tmp,i,v);
+  if (r->m1) {
+    format(&tmp,"binding %s\nsemantic-rules %s\n%s",r->binding,r->m1_rules,r->contract);
+    format(&tmp,"translation-bytes %lu\n%s",(unsigned long)strlen(r->translation),r->translation);
+    format(&tmp,"checked-program %s %lu\n%s",program,(unsigned long)k->source_len,k->source);
+  }
   format(&tmp,"trusted-inputs\n%send\n",(const char *)build_inputs);
+  if (r->to_store) {
+    if (r->counterexample) refuse(k,"C_CLAIM","cannot publish a refuted claim");
+    r->saved=tmp.p;
+    return;
+  }
   if (r->offline) {
     if (!equal(&tmp,r->original,r->length)) stale(k,"evidence differs from reconstruction");
   } else {
@@ -279,8 +323,13 @@ void certify(Kernel *k, Replay *r) {
           d->name,d->line,d->col,d->end_line,d->end_col,(unsigned long)k->source_len,
           (unsigned long)d->body_bytes,(unsigned long)tmp.n,k->budget-k->fuel,
           k->conversions,(unsigned long)k->arena.used_bytes);
-  printf("PROVED %s theorem=%s goal=%s assumptions=%s dependencies=%s\n",
-         d->name,theorem,goal,assumptions,deps);
+  if (r->counterexample)
+    printf("REFUTED carryEquivalent witness=%s inputs=0,0 outputs=1,0 "
+           "theorem=%s goal=%s assumptions=%s dependencies=%s\n",
+           d->name,theorem,goal,assumptions,deps);
+  else
+    printf("PROVED %s theorem=%s goal=%s assumptions=%s dependencies=%s\n",
+           d->name,theorem,goal,assumptions,deps);
 }
 
 int verdict(const Kernel *k) {
@@ -297,7 +346,7 @@ int verdict(const Kernel *k) {
            !strcmp(code,"CHECK_LIMIT") || !strcmp(code,"FACE_LIMIT") ||
            !strcmp(code,"DIM_LIMIT"))
     result="OPEN";
-  else if (!strcmp(code,"REFUSE_CLAIM") || !strcmp(code,"REFUSE_DATA") ||
+  else if (!strncmp(code,"C_",2) || !strcmp(code,"REFUSE_CLAIM") || !strcmp(code,"REFUSE_DATA") ||
            !strcmp(code,"REFUSE_PARTIAL") || !strcmp(code,"REFUSE_BOUND") ||
            !strcmp(code,"REFUSE_PROOF") || !strcmp(code,"REFUSE_REC") ||
            !strcmp(code,"CHECK_ARITY") || !strcmp(code,"IO_SIZE"))

@@ -1,0 +1,67 @@
+-- Compare the low result with the first input, and the complement of
+-- the second input with the first. On a tie propagate the incoming bit.
+def observed : (W : Type 0) -> Ops W -> W -> W -> Bit -> W -> W2 :=
+  fun W o x y c s =>
+    pair (lessWith W o s x c) (lessWith W o (complement W o y) x c)
+def twiceBit : Bit -> W2 := fun b => pair b b
+def CompareAt : (W : Type 0) -> Ops W -> W -> W -> Bit -> Prod W Bit -> Type 0 :=
+  fun W o x y c r => Path W2 (observed W o x y c (first r)) (twiceBit (second r))
+def Checked : (W : Type 0) -> Ops W -> Type 0 :=
+  fun W o => Prod
+    ((y : W) -> Path Bit (lessWith W o (ones W o) y b0) b0)
+    ((x y : W) -> (c : Bit) -> CompareAt W o x y c (plus W o x y c))
+def maxBound : (W : Type 0) -> (o : Ops W) -> Checked W o ->
+  (y : W) -> Path Bit (lessWith W o (ones W o) y b0) b0 :=
+  fun W o p => first p
+def comparePrefix : (W : Type 0) -> (o : Ops W) -> Checked W o ->
+  (x y : W) -> (c : Bit) -> CompareAt W o x y c (plus W o x y c) :=
+  fun W o p => second p
+
+-- First compare against the independent counter. Transport the entire
+-- joint statement back along the low digit and next carry of M0.
+def CounterAt : Bit -> Bit -> Bit -> Type 0 :=
+  fun x y c => CompareAt Bit digitOps x y c (count x y c)
+def counted : (x y c : Bit) -> CounterAt x y c :=
+  fun x y c => elimBit (fun a => CounterAt a y c)
+    (elimBit (fun b => CounterAt b0 b c)
+      (elimBit (fun d => CounterAt b0 b0 d) refl refl c)
+      (elimBit (fun d => CounterAt b0 b1 d) refl refl c) y)
+    (elimBit (fun b => CounterAt b1 b c)
+      (elimBit (fun d => CounterAt b1 b0 d) refl refl c)
+      (elimBit (fun d => CounterAt b1 b1 d) refl refl c) y) x
+def checkedBit : Checked Bit digitOps :=
+  pair (fun y => elimBit (fun b => Path Bit (lessWith Bit digitOps b1 b b0) b0)
+    refl refl y)
+    (fun x y c => transpBack
+      (fun i => CompareAt Bit digitOps x y c
+        (first (fullAdderStep x y c Bit bitNot b0 @ i))) bot (counted x y c))
+
+-- Low subtraction from the all-ones word cannot borrow. The other two
+-- low comparisons both supply the carry consumed by the high block.
+def nextBound : (W : Type 0) -> (o : Ops W) -> Checked W o ->
+  (y : Prod W W) ->
+  Path Bit (lessWith (Prod W W) (twice W o) (ones (Prod W W) (twice W o)) y b0) b0 :=
+  fun W o p y => compose Bit
+    (lessWith (Prod W W) (twice W o) (ones (Prod W W) (twice W o)) y b0)
+    (lessWith W o (ones W o) (second y) b0) b0
+    (fun i => lessWith W o (ones W o) (second y) (maxBound W o p (first y) @ i))
+    (maxBound W o p (second y))
+
+def nextComparison : (W : Type 0) -> (o : Ops W) -> Checked W o ->
+  (x y : Prod W W) -> (c : Bit) ->
+  CompareAt (Prod W W) (twice W o) x y c (plus (Prod W W) (twice W o) x y c) :=
+  fun W o p x y c => compose W2
+    (observed (Prod W W) (twice W o) x y c (lowSum (Prod W W) (twice W o) x y c))
+    (observed W o (second x) (second y) (outgoing W o (first x) (first y) c)
+      (lowSum W o (second x) (second y) (outgoing W o (first x) (first y) c)))
+    (twiceBit (outgoing (Prod W W) (twice W o) x y c))
+    (fun i => pair
+      (lessWith W o (lowSum W o (second x) (second y) (outgoing W o (first x) (first y) c))
+        (second x) (first (comparePrefix W o p (first x) (first y) c @ i)))
+      (lessWith W o (lowDiff W o (ones W o) (second y) (maxBound W o p (first y) @ i))
+        (second x) (second (comparePrefix W o p (first x) (first y) c @ i))))
+    (comparePrefix W o p (second x) (second y) (outgoing W o (first x) (first y) c))
+
+def checkedTwice : (W : Type 0) -> (o : Ops W) -> Checked W o ->
+  Checked (Prod W W) (twice W o) :=
+  fun W o p => pair (nextBound W o p) (nextComparison W o p)

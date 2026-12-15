@@ -1,0 +1,4 @@
+-- Exercise substitution and the saved proof across an M1 update.
+def consumes : U64 -> U64 -> U64 := eval after
+def usesCarry : (x y : U64) -> Path U64 (consumes x y) (carryBit x y) :=
+  fun x y (i : I) => first (carryLaw x y @ i)

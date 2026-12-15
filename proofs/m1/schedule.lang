@@ -1,0 +1,8 @@
+-- A right-first execution of subtraction still subtracts right from left.
+def directedOrder : (A : Type 0) -> (op : A -> A -> A) ->
+  (x y : A) -> (d : Bit) ->
+  Path A
+    (run A (binaryPlan A A A op (constantPlan A x) (constantPlan A y))
+      (pair d (pair b0 b1)))
+    (op x y) :=
+  fun A op x y d => orderLaw A A A op x y d

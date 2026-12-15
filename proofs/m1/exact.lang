@@ -1,0 +1,17 @@
+-- Interpret the low digits in every successor action. The high bit
+-- contributes exactly 2^64 applications. No bounded Nat holds this sum.
+def exactSum : (a b : U64) -> (A : Type 0) -> (s : A -> A) -> (z : A) ->
+  Path A (decode64 A s a (decode64 A s b z))
+    (decode64 A s (add64 a b) (tick A (base64 A s) (overflow a b) z)) :=
+  fun a b A s z => prefix64 A s z a b b0
+
+-- The bit in the specification comes with its place-value equation.
+-- A different implementation must still account for the whole sum.
+def decodedCarry : (a b : U64) -> Sigma (c : Bit)
+  ((A : Type 0) -> (s : A -> A) -> (z : A) ->
+    Path A (decode64 A s a (decode64 A s b z))
+      (decode64 A s (add64 a b) (tick A (base64 A s) c z))) :=
+  fun a b => pack (overflow a b) (exactSum a b)
+
+def carryBit : U64 -> U64 -> U64 :=
+  fun a b => flag (witness (decodedCarry a b))

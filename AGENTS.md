@@ -1,6 +1,6 @@
-# Working on warrant-lang at S4
+# Working on warrant-lang at S5
 
-Start with the [M0 sample](README.md#try-the-sample). Check the
+Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
 Keep [the design](design/DESIGN.md) byte for byte. Use plain English
 and ASCII hyphens in the other files.
@@ -27,6 +27,7 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-store` | Check reuse, obligations, queries, rollback, concurrent access and standalone export. |
 | `make r3` | Assemble the ordered proof sources and controls under `build/r3/`. |
 | `make check-s4` | Prove and replay the finite laws, reject bad terms and test the three stored packages. |
+| `make check-m1` | Check the closed C fragment, carry laws, negative controls, replay and stored updates. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -35,6 +36,13 @@ observations with the same assumptions. Keep independent laws and
 diagnostics separate. Review the premises, reductions and trust cost
 of each rule before relying on it. Internal rules grant no public
 former. Keep the first-use gates in SPEC sections 5 and 6.
+
+Read the [M1 ledger](docs/M1.md) before editing a C rule. Check
+the frozen profile with `make check-profile`. Compare the source,
+typed nodes, terms and independent [goals](kernel/goals/m1).
+Do not run submitted C. Keep the fixed C models under `test/m1/`.
+Keep the proof terms under `proofs/m1/`. Any admitted change must
+preserve the explicit order and definedness obligations.
 
 Read the [R3 ledger](docs/R3.md) before extending an observer.
 Edit the sources in `proofs/r3/`. Keep counterexamples in `test/r3/`.

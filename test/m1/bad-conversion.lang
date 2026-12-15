@@ -1,0 +1,2 @@
+def changeLast : (A : Type 0) -> (f : Bit -> A -> A) -> (x : A) ->
+  Path A (f b0 x) (f b1 x) := fun A f x => refl

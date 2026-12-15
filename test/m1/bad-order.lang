@@ -1,0 +1,3 @@
+def wrongOrder : (x y : Bit) -> Path Bit
+  (ordered Bit Bit Bit bitXor x y b1) (bitXor x x) :=
+  fun x y => orderLaw Bit Bit Bit bitXor x y b1

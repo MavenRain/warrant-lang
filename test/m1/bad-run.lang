@@ -1,0 +1,4 @@
+-- A right-first run must also agree.
+def omitted : Total Bit b0 :=
+  pack (pack Bit (pair (fun x => x) (fun q => Path Bit b0 b0)))
+    (pair b0 (fun q => pair refl refl))

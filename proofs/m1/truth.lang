@@ -1,0 +1,10 @@
+-- C comparisons have the two nonnegative int results, represented
+-- compactly by Bit until a word conversion is needed.
+def intCases : Path (Prod U32 U32)
+  (pair (asInt b0) (asInt b1)) (pair zero32 one32) := refl
+def intCondition : (b : Bit) -> Path Bit (nonzero32 (asInt b)) b :=
+  fun b => elimBit (fun c => Path Bit (nonzero32 (asInt c)) c) refl refl b
+def narrowLow : (a b : U8) -> Path U8
+  (lowByte (add32 (promote8 a) (promote8 b)))
+  (lowSum U8 (witness block8) a b b0) :=
+  fun a b => refl

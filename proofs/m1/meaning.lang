@@ -1,0 +1,11 @@
+-- Zero is the identity, one acts once, and one step past the
+-- all-ones word acts by exactly the base. These are unbounded actions.
+def endpoints64 : (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path (Prod A (Prod A A))
+    (pair (decode64 A s zero64 z) (pair (decode64 A s one64 z) (decode64 A s max64 (s z))))
+    (pair z (pair (s z) (base64 A s z))) :=
+  fun A s z => range64 A s z
+
+def ties64 : (x : U64) -> (c : Bit) ->
+  Path Bit (lessWith U64 (witness block64) x x c) c :=
+  fun x c => equalityInput64 x c

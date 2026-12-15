@@ -128,9 +128,10 @@ void read_submission(Store *s, const char *file, int add, int argc, char **argv)
   if (memchr(buf,0,n)) refuse(k,"LEX_CHAR","embedded NUL");
   k->source=buf;
   k->source_len=n;
-  const char *source=hash_bytes(s,buf);
+  if (s->claim) prepare_claim(s,add);
+  const char *source=hash_bytes(s,k->source);
   k->file=s->submission=source;
-  DeclList list=parse(k,buf,n,ORIGIN_PROGRAM);
+  DeclList list=parse(k,k->source,k->source_len,ORIGIN_PROGRAM);
   if (!list.count) refuse(k,"EMPTY","no definitions");
   if (list.count>MAX_DECLS) refuse(k,"CHECK_LIMIT","too many definitions");
   for (size_t i=0;i<list.count;i++) {
@@ -140,13 +141,16 @@ void read_submission(Store *s, const char *file, int add, int argc, char **argv)
     validate_name(s,d->name);
     int slot=lookup_slot(s,d->name);
     if (slot && (add || s->rows[slot].input)) refuse(k,"DUPLICATE","name already exists");
-    if (!slot && !add) refuse(k,"NOT_FOUND","update needs an existing name");
+    if (!slot && !add && !s->claim) refuse(k,"NOT_FOUND","update needs an existing name");
+    if (slot && (s->rows[slot].role>=C_MEMBER)!=!!s->claim)
+      refuse(k,"C_BOUND","replace a source-bound group only with c-update");
     if (!slot) {
       if (s->count>=MAX_DECLS) refuse(k,"CHECK_LIMIT","too many definitions");
       slot=++s->count;
     }
     Binding *b=&s->rows[slot];
     b->name=d->name;
+    if (s->claim) b->role=!strcmp(d->name,s->claim->name) ? C_ROOT : C_MEMBER;
     b->input=d;
     b->source=source;
     b->line=d->line;
@@ -165,9 +169,11 @@ void read_submission(Store *s, const char *file, int add, int argc, char **argv)
     k->site=decl_site(k,d);
     b->syntax=syntax_tree(s,d,b->edges);
     for (int j=s->prelude+1;j<=s->count;j++)
-      if (b->edges[j] && s->rows[j].input && s->rows[j].input>=d)
+      if (b->edges[j] && s->rows[j].input &&
+          (s->rows[j].role>=C_MEMBER)==(b->role>=C_MEMBER) && s->rows[j].input>=d)
         refuse(k,"REFUSE_REC","forward reference in submission");
   }
+  if (s->claim) closed_claim(s);
 }
 
 void select_binding(Store *s, Binding *b) {
@@ -213,7 +219,9 @@ static void require_repair(Store *s, Binding *b) {
 static void fresh(Store *s, Binding *b) {
   Kernel *k=&s->k;
   Trace trace={0};
-  k->trace=&trace;
+  /* A closed C submission never reuses a partial member by substitution.
+     Its complete checked evidence is sealed after verifying the goal. */
+  if (b->role<C_MEMBER) k->trace=&trace;
   check_declaration(k,k->done);
   k->trace=NULL;
   s->typed++;
@@ -224,7 +232,7 @@ static void fresh(Store *s, Binding *b) {
   Judgement j=k->defs[k->done].value;
   b->type=encoded(s,j.ty);
   b->body=encoded(s,j.x);
-  b->evidence=save_trace(s,&trace,b);
+  if (b->role<C_MEMBER) b->evidence=save_trace(s,&trace,b);
 }
 
 /* Only classify ordinary products of binders and named type aliases.
@@ -274,6 +282,7 @@ static void process(Store *s, Binding *b) {
     k->defs[k->done].value.ty=decoded(s,b->type);
     k->defs[k->done].value.x=decoded(s,b->body);
     if (b->dirty) {
+      if (b->role>=C_MEMBER) refuse(k,"C_BOUND","incomplete C replacement");
       b->edges=allocate(k,MAX_DECLS+1);
       for (int i=1;i<=s->count;i++)
         b->edges[i]=b->old_edges[i]&(TYPE_EDGE|VALUE_EDGE);
@@ -288,7 +297,7 @@ static void process(Store *s, Binding *b) {
     obligations(s,b);
     write_object(s,b);
     if (b->old_type && strcmp(b->old_type,b->public_type)) closure(s,b->slot,1);
-    write_edition(s,b);
+    if (b->role<C_MEMBER) write_edition(s,b);
   }
   expose_type(s,b);
   b->scheduled=1;
@@ -308,6 +317,12 @@ static void schedule(Store *s) {
   for (int step=s->prelude;step<s->count;step++) {
     int slot=s->prelude+1;
     while (slot<=s->count && remaining[slot]) slot++;
+    /* Match standalone proof order even when an edit adds new slots. */
+    if (s->claim) {
+      for (int i=s->prelude+1;i<=s->count;i++)
+        if (!remaining[i] && s->rows[i].role>=C_MEMBER &&
+            (s->rows[slot].role<C_MEMBER || s->rows[i].input<s->rows[slot].input)) slot=i;
+    }
     if (slot>s->count) {
       for (int j=s->prelude+1;j<=s->count;j++) {
         if (remaining[j]>0 && s->rows[j].input) {
@@ -332,7 +347,20 @@ static void schedule(Store *s) {
       if (s->rows[j].edges[slot]) remaining[j]--;
   }
   k->decls.count=(size_t)s->count;
-  for (int i=s->prelude;i<s->count;i++) process(s,&s->rows[plan[i]]);
+  for (int i=s->prelude;i<s->count;i++) {
+    Binding *b=&s->rows[plan[i]];
+    process(s,b);
+    if (s->claim && b->role>=C_MEMBER &&
+        (i+1==s->count || s->rows[plan[i+1]].role<C_MEMBER)) {
+      certify(k,s->claim);
+      /* The closed proof used its own names through certification.
+         Expose the public bindings for checking its callers. */
+      for (int j=s->prelude;j<=i;j++) {
+        k->decls.items[j].name=s->rows[plan[j]].name;
+        k->defs[j].name=k->decls.items[j].name;
+      }
+    }
+  }
 }
 
 void restore_environment(Store *s) {

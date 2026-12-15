@@ -1,0 +1,5 @@
+def tieDiscarded : (a b : U64) -> (c : Bit) -> Path (Prod Bit Bit)
+  (pair (lessWith U64 (witness block64) (lowSum U64 (witness block64) a b c) a b0)
+        (lessWith U64 (witness block64) (sub64 max64 b) a c))
+  (pair (outgoing U64 (witness block64) a b c) (outgoing U64 (witness block64) a b c)) :=
+  fun a b c => comparisons a b c

@@ -105,8 +105,8 @@ Use an [independent expected goal](REPLAY.md) for a fixed claim.
 Use `--entries` alone on an add to designate all definitions in that
 file as scalar exports. The [scalar gate](SAFETY.md#stored-entries)
 checks the whole export set at every add or update. The store never
-runs code or writes a module. C claims and their source, profile,
-assumptions and observation checks start at M1.
+runs submitted code or writes a module. For C claims use the
+[source commands](#source-claims).
 
 | FORM | Result |
 |---|---|
@@ -135,6 +135,39 @@ identical bytes. Conflicts, damaged databases and I/O failures can
 prevent a diagnostic write. Exit 0 means success, 1 refusal and 2 a
 usage or host error. If output or a process fails, reopen and inspect
 the root before retrying.
+
+## Source claims
+
+Build the checker and run `make check-profile` first. Use the base
+root printed by the preceding transaction. The three forms below
+use the same database and root rules as ordinary commands.
+
+```text
+build/langc --db FILE c-add ROOT SOURCE --expect GOAL
+build/langc --db FILE c-update ROOT SOURCE --expect GOAL [--repair WARRANT]
+build/langc --db FILE query ROOT c-record NAME
+```
+
+M1 publishes one closed submission per database. For the carry
+example use `profiles/carry.c`, `kernel/goals/m1/carryLaw.goal`
+and the name `carryLaw`. The checker binds the source and P, H, E
+and O, checks every declaration and verifies the independent goal.
+The `c-root` edition contains the complete [offline record](REPLAY.md#m1-records).
+Every `c-member` and the root share its digest as their source
+identity. The query emits that record verbatim. Replay it against
+the original file and independently supplied goal. A refutation
+cannot be added as a theorem.
+
+Ordinary callers may use the checked definitions. No member may
+depend on an ordinary caller. Replace the whole group with `c-update`
+and retain the same named obligation. A replacement may add nodes.
+It may not silently remove a published member. Recheck the proof
+in its original declaration order and internal names. Preserve public
+names across renames. Check any `--repair` file using the current
+public names. The usual reuse and repair checks apply to callers.
+An edit to an input type requires explicit repair of its old dependent
+closure, including indirect callers. A failure rolls back all changes.
+Old records remain available under their historical roots.
 
 ## Identity and history
 

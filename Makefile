@@ -9,30 +9,44 @@ SRC = src/main.c $(FRONT) $(TARGET)
 FRONT_TOOL = test/fronttool.c $(filter-out src/front/front.c src/front/lower.c,$(FRONT))
 HEADERS = $(wildcard src/*.h src/front/*.h)
 STORE = src/store/sql.c src/store/history.c src/store/codec.c src/store/check.c \
-        src/store/query.c src/store/cli.c
+        src/store/query.c src/store/cli.c src/store/claim.c
 SQLITE = build/sqlite/sqlite3.o
 SQLITE_INPUTS = vendor/sqlite/README.md vendor/sqlite/SHA256SUMS \
                 vendor/sqlite/sqlite3.c.gz.b64 vendor/sqlite/sqlite3.h.gz.b64
 SQLITE_FLAGS = -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0 \
                -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DISABLE_INTRINSIC
+M1 = src/m1/import.c src/m1/profile.c src/m1/tokens.c src/m1/parser.c \
+     src/m1/terms.c src/m1/evaluate.c src/m1/claim.c
+M1_LIB = test/kernel/adder.lang proofs/m1/words.lang proofs/m1/compare.lang \
+         proofs/m1/decode.lang proofs/m1/prefix.lang proofs/m1/arithmetic.lang \
+         proofs/m1/radix.lang proofs/m1/values.lang proofs/m1/flags.lang \
+         proofs/m1/exact.lang proofs/m1/comparisons.lang proofs/m1/difference.lang \
+         proofs/m1/ranges.lang proofs/m1/ties.lang proofs/m1/meaning.lang \
+         proofs/m1/evaluator.lang proofs/m1/orders.lang proofs/m1/plans.lang \
+         proofs/m1/schedule.lang proofs/m1/executions.lang \
+         proofs/m1/rules.lang proofs/m1/conversions.lang proofs/m1/truth.lang \
+         proofs/m1/condition.lang proofs/m1/returns.lang
+M1_CLAIMS = proofs/m1/edges.lang proofs/m1/witness.lang proofs/m1/carry.lang \
+            proofs/m1/limits.lang proofs/m1/boundaries.lang proofs/m1/helpers.lang
 KERNEL = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE)
+         src/kernel/replay.c $(STORE) $(M1)
 KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/front/parser.h src/kernel/digest.h src/kernel/dim.h src/kernel/entry.h \
      src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
-     src/store/store.h src/store/internal.h
+     src/store/store.h src/store/internal.h src/m1/m1.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
 PROFILE = profiles/darwin-arm64-c11.json profiles/compiler.sha256 profiles/headers.sha256 \
           profiles/fixture.sha256 profiles/carry.c profiles/words.c profiles/macros.c
-INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md docs/SAFETY.md docs/STORE.md gen/embed.c \
-         kernel/prelude.lang $(PROFILE) $(KH) $(DRIVER) $(SQLITE_INPUTS)
+INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md docs/SAFETY.md docs/STORE.md \
+         docs/M1.md gen/embed.c \
+         kernel/prelude.lang $(PROFILE) $(KH) $(DRIVER) $(M1_LIB) $(M1_CLAIMS) $(SQLITE_INPUTS)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
-.PHONY: check-sqlite check-store r3 check-s4
+.PHONY: check-sqlite check-store r3 check-s4 check-m1
 
 build: build/langc build/fronttool
 
@@ -92,6 +106,7 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS) | check-host
 	$(TCC) $(CFLAGS) -o build/fronttool $(FRONT_TOOL)
 
 check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
+	$(CC) $(CLANG_FLAGS) test/m1.c
 	$(CC) $(CLANG_FLAGS) test/s4.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
@@ -184,7 +199,14 @@ build/s4-tests: test/s4.c test/s4-model.h | check-host
 check-s4: check-pins r3 build/s4-tests
 	build/s4-tests
 
-check: check-clang check-profile check-m0 check-store check-s4 kit
+# Only these fixed differential fixtures run as C11. Submitted C is data.
+check-m1: check-pins check-profile
+	$(TCC) $(CFLAGS) -o build/m1-tests test/m1.c
+	$(TCC) -std=c11 -Wall -Werror -o build/model-tcc test/m1/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/model-clang test/m1/model.c
+	build/m1-tests
+
+check: check-clang check-profile check-m0 check-store check-s4 check-m1 kit
 
 clean:
 	rm -rf build

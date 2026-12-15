@@ -7,6 +7,7 @@
 #include "front/front.h"
 #include "kernel/entry.h"
 #include "kernel/replay.h"
+#include "m1/m1.h"
 #include "store/store.h"
 
 static int aliases(const struct stat *out, const char *path) {
@@ -33,7 +34,7 @@ void publish_file(Kernel *k, const char *path, const void *bytes, size_t n) {
   }
 }
 
-static void read_program(Kernel *k, Replay *r) {
+static void read_source(Kernel *k) {
   char *buf = allocate(k,SOURCE_MAX_BYTES+1);
   FILE *f = fopen(k->file,"rb");
   if (!f) refuse(k,"IO","cannot open program");
@@ -44,14 +45,16 @@ static void read_program(Kernel *k, Replay *r) {
   if (memchr(buf,0,n)) refuse(k,"LEX_CHAR","embedded NUL");
   k->source = buf;
   k->source_len = n;
-  if (r) preflight(k,r);
+}
+
+static void check_program(Kernel *k) {
   TokenList tokens;
   const char *prelude = "kernel/prelude.lang";
   if (!lex_source(&k->arena,prelude,(const char *)domain_source,domain_source_len,&tokens,&k->diag) ||
       !parse_source(&k->arena,prelude,ORIGIN_DOMAIN,&tokens,&k->decls,&k->diag))
     longjmp(*k->abort,1);
   k->prelude_count = k->decls.count;
-  if (!lex_source(&k->arena,k->file,buf,n,&tokens,&k->diag) ||
+  if (!lex_source(&k->arena,k->file,k->source,k->source_len,&tokens,&k->diag) ||
       !parse_source(&k->arena,k->file,ORIGIN_PROGRAM,&tokens,&k->decls,&k->diag))
     longjmp(*k->abort,1);
   if (k->decls.count == k->prelude_count) refuse(k,"EMPTY","no definitions");
@@ -74,7 +77,23 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
                      !strcmp(k->diag.code,"IO") || !strcmp(k->diag.code,"CHECK_INTERNAL");
     return tool_error ? 2 : 1;
   }
-  read_program(k,r);
+  read_source(k);
+  if (r) preflight(k,r);
+  if (r && r->m1) {
+    CUnit *u=c_import(k,r);
+    if (r->offline) check_submission(k,r);
+    check_program(k);
+    if (!strcmp(argv[1],"c-import")) fputs(u->evidence.text,stdout);
+    else if (!strcmp(argv[1],"c-terms")) fputs(u->terms.text,stdout);
+    else if (!strcmp(argv[1],"c-eval")) c_evaluate(u,argv[3],(unsigned)argc-4,argv+4);
+    else if (!strcmp(argv[1],"c-bytes")) c_bytes(u);
+    else {
+      certify(k,r);
+      if (r->goal_file && r->counterexample) return 1;
+    }
+    return 0;
+  }
+  check_program(k);
   if (r) certify(k,r);
   else if (!strcmp(argv[1],"check")) puts("ok");
   else scalar(k,argv[1],argc-3,argv+3);
@@ -122,15 +141,22 @@ int main(int argc, char **argv) {
   }
   unsigned fuel=CHECK_FUEL, conversions=CHECK_FUEL;
   Replay args={0}, *r=NULL;
-  if (argc==4 && !strcmp(argv[1],"goal")) {
+  args.m1=argc>=2 && !strncmp(argv[1],"c-",2);
+  const char *op=argc>=2 ? argv[1]+(args.m1 ? 2 : 0) : "";
+  if ((argc==3 && (!strcmp(argv[1],"c-import") || !strcmp(argv[1],"c-bytes"))) ||
+      ((argc==3 || argc==4) && !strcmp(argv[1],"c-terms")) ||
+      (argc>=4 && !strcmp(argv[1],"c-eval"))) {
+    if (argc==4 && !strcmp(op,"terms")) args.name=argv[3];
+    r=&args;
+  } else if (argc==4 && !strcmp(op,"goal")) {
     args.name=argv[3];
     r=&args;
   } else if ((argc==7 || argc==9) && !strcmp(argv[3],"--expect") &&
-             ((!strcmp(argv[1],"prove") && !strcmp(argv[5],"-o")) ||
-              (!strcmp(argv[1],"replay") && !strcmp(argv[5],"--offline"))) &&
+             ((!strcmp(op,"prove") && !strcmp(argv[5],"-o")) ||
+              (!strcmp(op,"replay") && !strcmp(argv[5],"--offline"))) &&
              (argc==7 || (!strcmp(argv[7],"--fuel") && parse_fuel(&fuel,argv[8])) ||
               (!strcmp(argv[7],"--conversion") && parse_fuel(&conversions,argv[8])))) {
-    args.offline=!strcmp(argv[1],"replay");
+    args.offline=!strcmp(op,"replay");
     args.goal_file=argv[4];
     args.record_file=argv[6];
     r=&args;
@@ -138,10 +164,14 @@ int main(int argc, char **argv) {
                (argc>=4 && !strcmp(argv[1],"eval")) ||
                (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")))) {
     fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
+          "       langc c-import FILE | c-terms FILE [CLAIM] | c-eval FILE NAME [WORDS...]\n"
+          "       langc c-bytes FILE | c-goal FILE NAME\n"
+          "       langc c-prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
+          "       langc c-replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
           "       langc goal FILE NAME\n"
           "       langc prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
-          "       langc --db FILE init | root | add | update | rename | query | export\n",stderr);
+          "       langc --db FILE init | root | add | update | rename | c-add | c-update | query | export\n",stderr);
     return 2;
   }
   Kernel k = {0};

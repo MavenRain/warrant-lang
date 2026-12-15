@@ -204,9 +204,10 @@ void load_edition(Store *s, Binding *b) {
   b->evidence=column(s,q,12);
   expect_done(s,q);
   if (!valid_key(b->hash) || !valid_key(b->source) || !b->line || !b->col ||
-      b->role>ENTRY || b->proof>1 || b->annotated>1 ||
-      strncmp(b->evidence,"checks-1 ",9))
+      b->role>C_ROOT || b->proof>1 || b->annotated>1 ||
+      (b->role<C_MEMBER && strncmp(b->evidence,"checks-1 ",9)))
     invalid(s,"incomplete edition");
+  if (b->role>=C_MEMBER) validate_claim_edition(s,b);
   b->edges=allocate(&s->k,MAX_DECLS+1);
   q=prepare(s,"SELECT target,kind FROM edges WHERE slot=? AND seq=?");
   number(s,q,1,b->slot);
@@ -228,9 +229,17 @@ static void validate_object(Store *s, Binding *b) {
   number(s,q,2,b->seq);
   if (!row(s,q)) invalid(s,"record missing at checked root");
   const char *syntax=column(s,q,0), *type=column(s,q,1), *body=column(s,q,2);
-  if (strcmp(syntax,expand(s,b->syntax,NULL)) || strcmp(type,expand(s,b->type,NULL)) ||
-      strcmp(body,expand(s,b->body,NULL)) || strcmp(b->hash,object_hash(s,syntax,type,body)))
+  unsigned char syn_seen[MAX_DECLS+1]={0}, core_seen[MAX_DECLS+1]={0};
+  if (strcmp(syntax,expand(s,b->syntax,syn_seen)) ||
+      strcmp(type,expand(s,b->type,core_seen)) ||
+      strcmp(body,expand(s,b->body,core_seen)) ||
+      strcmp(b->hash,object_hash(s,syntax,type,body)))
     invalid(s,"object, relocation or digest differs");
+  for (int j=1;j<=s->count;j++) {
+    if ((syn_seen[j] && !(b->edges[j]&(TYPE_EDGE|VALUE_EDGE))) ||
+        (core_seen[j] && !(b->edges[j]&CORE_EDGE)))
+      invalid(s,"missing dependency edge");
+  }
   b->public_type=type;
   b->old_type=type;
   expect_done(s,q);
@@ -274,4 +283,5 @@ void load_root(Store *s, const char *root) {
     load_edition(s,&s->rows[i]);
   }
   for (int i=1;i<=s->count;i++) validate_object(s,&s->rows[i]);
+  check_claims(s);
 }

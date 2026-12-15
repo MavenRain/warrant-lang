@@ -1,0 +1,58 @@
+-- Read a nonnegative integer by iterating any successor on any point.
+-- A base acts 2^width times. The digit action acts once per decoded unit.
+def End : Type 0 -> Type 0 := fun A => A -> A
+def Scale : Type 1 := (A : Type 0) -> End A -> End A
+def Read : Type 0 -> Type 1 :=
+  fun W => (A : Type 0) -> End A -> W -> End A
+def Numeral : Type 0 -> Type 1 := fun W => Prod Scale (Read W)
+def radix : (W : Type 0) -> Numeral W -> Scale := fun W n => first n
+def digits : (W : Type 0) -> Numeral W -> Read W := fun W n => second n
+def nest : (A : Type 0) -> End A -> End A -> End A := fun A f g z => f (g z)
+def binary : Numeral Bit := pair (fun A s => nest A s s) tick
+def extend : (W : Type 0) -> Numeral W -> Numeral (Prod W W) :=
+  fun W n => pair
+    (fun A s => radix W n A (radix W n A s))
+    (fun A s x => nest A (digits W n A s (first x))
+      (digits W n A (radix W n A s) (second x)))
+
+-- A transformation commuting with one step commutes with every
+-- number of steps constructed here. No commutativity axiom is needed.
+def Comm : (A : Type 0) -> End A -> End A -> Type 0 :=
+  fun A f g => (z : A) -> Path A (f (g z)) (g (f z))
+def swapComm : (A : Type 0) -> (f g : End A) -> Comm A f g -> Comm A g f :=
+  fun A f g p z => invert A (f (g z)) (g (f z)) (p z)
+def nestComm : (A : Type 0) -> (f g h : End A) ->
+  Comm A f h -> Comm A g h -> Comm A (nest A f g) h :=
+  fun A f g h p q z => compose A (f (g (h z))) (f (h (g z))) (h (f (g z)))
+    (fun i => f (q z @ i)) (p (g z))
+def tickComm : (A : Type 0) -> (s f : End A) ->
+  Comm A s f -> (b : Bit) -> Comm A (tick A s b) f :=
+  fun A s f p b => elimBit (fun c => Comm A (tick A s c) f)
+    (fun z => refl) p b
+def Moves : (W : Type 0) -> Numeral W -> Type 1 :=
+  fun W n => (A : Type 0) -> (s f : End A) -> Comm A s f ->
+    Prod (Comm A (radix W n A s) f) ((x : W) -> Comm A (digits W n A s x) f)
+def moveBit : Moves Bit binary :=
+  fun A s f p => pair (nestComm A s s f p p) (tickComm A s f p)
+def moveTwice : (W : Type 0) -> (n : Numeral W) -> Moves W n ->
+  Moves (Prod W W) (extend W n) :=
+  fun W n move A s f p => pair
+    (first (move A (radix W n A s) f (first (move A s f p))))
+    (fun x => nestComm A (digits W n A s (first x))
+      (digits W n A (radix W n A s) (second x)) f
+      (second (move A s f p) (first x))
+      (second (move A (radix W n A s) f (first (move A s f p))) (second x)))
+
+def highMoves : (W : Type 0) -> (n : Numeral W) -> Moves W n ->
+  (A : Type 0) -> (s : End A) -> (x : W) ->
+  Comm A (digits W n A (radix W n A s) x) s :=
+  fun W n move A s x =>
+    second (move A (radix W n A s) s (first (move A s s (fun z => refl)))) x
+
+def exchange : (W : Type 0) -> (n : Numeral W) -> Moves W n ->
+  (A : Type 0) -> (s : End A) -> (x y : W) ->
+  Comm A (digits W n A (radix W n A s) x) (digits W n A s y) :=
+  fun W n move A s x y => swapComm A (digits W n A s y)
+    (digits W n A (radix W n A s) x)
+    (second (move A s (digits W n A (radix W n A s) x)
+      (swapComm A (digits W n A (radix W n A s) x) s (highMoves W n move A s x))) y)

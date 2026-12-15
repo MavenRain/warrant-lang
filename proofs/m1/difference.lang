@@ -1,0 +1,28 @@
+-- The comparison bit is the borrow of subtraction. Thus this identity
+-- interprets modular subtraction and unsigned order together.
+def exactDifference : (a b : U64) -> (A : Type 0) -> (s : A -> A) -> (z : A) ->
+  Path A (decode64 A s (sub64 a b) (decode64 A s b z))
+    (decode64 A s a (tick A (base64 A s) (less64 a b) z)) :=
+  fun a b A s z => difference64 A s z a b b0
+
+def decodedAtMost : (a b : U64) -> Sigma (c : Bit)
+  ((A : Type 0) -> (s : A -> A) -> (z : A) ->
+    Path A (decode64 A s (lowDiff U64 (witness block64) a b b1) (decode64 A s b (s z)))
+      (decode64 A s a (tick A (base64 A s) c z))) :=
+  fun a b => pack (atMost64 a b) (fun A s z => difference64 A s z a b b1)
+
+def leBit : U64 -> U64 -> U64 :=
+  fun a b => flag (witness (decodedAtMost a b))
+
+def removeTick : (A : Type 0) -> (s f : End A) -> (d : Bit) ->
+  Path Bit d b0 -> (z : A) -> Path A (f (tick A s d z)) (f z) :=
+  fun A s f d p z (i : I) => f (tick A s (p @ i) z)
+
+def maxDifference : (b : U64) -> (A : Type 0) -> (s : A -> A) -> (z : A) ->
+  Path A (decode64 A s (sub64 max64 b) (decode64 A s b z))
+    (decode64 A s max64 z) :=
+  fun b A s z => compose A
+    (decode64 A s (sub64 max64 b) (decode64 A s b z))
+    (decode64 A s max64 (tick A (base64 A s) (less64 max64 b) z))
+    (decode64 A s max64 z) (exactDifference max64 b A s z)
+    (removeTick A (base64 A s) (decode64 A s max64) (less64 max64 b) (noBorrow b) z)

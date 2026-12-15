@@ -1,0 +1,7 @@
+-- Three extracted Errand helper bodies, without the enclosing compiler.
+def helperLaw : (a b : U64) ->
+  Path (Prod U64 (Prod U64 U64))
+    (pair (eval nlCarry a b) (pair (eval nlEq a b) (eval nlLe a b)))
+    (pair (carryBit a b) (pair (eqBit a b) (leBit a b))) :=
+  fun a b (i : I) => pair (first (both64 a b @ i))
+    (pair (eqBit a b) (leBit a b))

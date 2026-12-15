@@ -1,0 +1,28 @@
+-- The last test feeds an incoming carry through a high half consisting
+-- of ones. It supplies the induction step for both wraparound cases.
+def Four : Type 0 := Prod W2 W2
+def endpoints : Four := pair (pair b0 b0) (pair b1 b1)
+def sample : (W : Type 0) -> Ops W -> W -> W -> Four :=
+  fun W o z e => pair
+    (pair (outgoing W o z z b0) (outgoing W o (ones W o) z b0))
+    (pair (outgoing W o (ones W o) e b0) (outgoing W o (ones W o) z b1))
+def highSample : (W : Type 0) -> Ops W -> W -> Four -> Four :=
+  fun W o z q => pair
+    (pair (outgoing W o z z (first (first q))) (outgoing W o (ones W o) z (second (first q))))
+    (pair (outgoing W o (ones W o) z (first (second q)))
+          (outgoing W o (ones W o) z (second (second q))))
+def Tested : (W : Type 0) -> Ops W -> W -> W -> Type 0 :=
+  fun W o z e => Path Four (sample W o z e) endpoints
+def growTests : (W : Type 0) -> (o : Ops W) -> (z e : W) -> Tested W o z e ->
+  Tested (Prod W W) (twice W o) (pair z z) (pair e z) :=
+  fun W o z e p => compose Four (highSample W o z (sample W o z e))
+    (highSample W o z endpoints) endpoints
+    (fun i => highSample W o z (p @ i))
+    (fun i => pair (first (p @ i)) (twiceBit (second (second (p @ i)))))
+def tested8 : Tested U8 (witness block8) zero8 one8 := refl
+def tested16 : Tested U16 (witness block16) zero16 one16 :=
+  growTests U8 (witness block8) zero8 one8 tested8
+def tested32 : Tested U32 (witness block32) zero32 one32 :=
+  growTests U16 (witness block16) zero16 one16 tested16
+def tested64 : Tested U64 (witness block64) zero64 one64 :=
+  growTests U32 (witness block32) zero32 one32 tested32

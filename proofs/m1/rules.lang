@@ -1,0 +1,67 @@
+-- Leaf choices are immaterial. The value may be any member of its
+-- declared type. There is no external action to enable.
+def leaf : (A : Type 0) -> (x : A) -> Total A x :=
+  fun A x => pack (constantPlan A x)
+    (pair b0 (fun q => pair refl refl))
+
+def Choices : (A : Type 0) -> (x : A) -> Total A x -> Type 0 :=
+  fun A x p => Schedule A (execution A x p)
+def atChoice : (A : Type 0) -> (x : A) -> (p : Total A x) -> Choices A x p -> A :=
+  fun A x p => run A (execution A x p)
+def allowed : (A : Type 0) -> (x : A) -> (p : Total A x) -> Choices A x p -> Type 0 :=
+  fun A x p => Defined A (execution A x p)
+
+-- A total map implements a conversion, grouping or the return rule.
+def unary : (A B : Type 0) -> (op : A -> B) ->
+  (x : A) -> Total A x -> Total B (op x) :=
+  fun A B op x p =>
+    pack (unaryPlan A B op (witness p))
+    (pair (progress A x p) (fun q => pair (definedEverywhere A x p q)
+      (fun i => op (resultAt A x p q @ i))))
+
+def twoPaths : (A B C : Type 0) -> (op : A -> B -> C) ->
+  (x : A) -> (y : B) -> (p : Total A x) -> (r : Total B y) ->
+  (q : Choices A x p) -> (t : Choices B y r) -> (d : Bit) ->
+  Path C (ordered A B C op (atChoice A x p q) (atChoice B y r t) d) (op x y) :=
+  fun A B C op x y p r q t d =>
+    compose C (ordered A B C op (atChoice A x p q) (atChoice B y r t) d)
+      (op (atChoice A x p q) (atChoice B y r t)) (op x y)
+      (orderLaw A B C op (atChoice A x p q) (atChoice B y r t) d)
+      (fun i => op (resultAt A x p q @ i) (resultAt B y r t @ i))
+
+def combine : (A B C : Type 0) -> (op : A -> B -> C) ->
+  (x : A) -> (y : B) -> Total A x -> Total B y -> Total C (op x y) :=
+  fun A B C op x y p r =>
+    pack (binaryPlan A B C op (witness p) (witness r))
+    (pair (pair b0 (pair (progress A x p) (progress B y r)))
+      (fun q => pair (pair (definedEverywhere A x p (first (second q)))
+        (definedEverywhere B y r (second (second q))))
+        (twoPaths A B C op x y p r (first (second q)) (second (second q)) (first q))))
+
+-- The test selects a single run. M1 conservatively supplies total arms,
+-- while choicePlan demands a schedule and Defined witness only for the chosen arm.
+def select : (A : Type 0) -> (b : Bit) -> (x y : A) ->
+  Total Bit b -> Total A x -> Total A y -> Total A (pick A b x y) :=
+  fun A b x y t p r =>
+    pack (choicePlan A (witness t) (witness p) (witness r))
+    (pair
+      (pack (progress Bit b t)
+        (elimBit (fun c => BranchSchedule A (witness p) (witness r) c)
+          (progress A y r) (progress A x p) (run Bit (witness t) (progress Bit b t))))
+      (fun q => pair
+        (pair (definedEverywhere Bit b t (witness q))
+          (elimBit (fun c => (s : BranchSchedule A (witness p) (witness r) c) ->
+              elimBit (fun e => BranchSchedule A (witness p) (witness r) e -> Type 0)
+                (Defined A (witness r)) (Defined A (witness p)) c s)
+            (definedEverywhere A y r) (definedEverywhere A x p)
+            (run Bit (witness t) (witness q)) (payload q)))
+        (compose A
+          (run A (choicePlan A (witness t) (witness p) (witness r)) q)
+          (pick A (run Bit (witness t) (witness q)) x y)
+          (pick A b x y)
+          (elimBit (fun c => (s : BranchSchedule A (witness p) (witness r) c) ->
+              Path A (elimBit (fun e => BranchSchedule A (witness p) (witness r) e -> A)
+                (run A (witness r)) (run A (witness p)) c s) (pick A c x y))
+            (resultAt A y r) (resultAt A x p)
+            (run Bit (witness t) (witness q)) (payload q))
+          (fun i => pick A (resultAt Bit b t (witness q) @ i) x y))))

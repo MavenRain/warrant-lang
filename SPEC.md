@@ -1,8 +1,8 @@
 # warrant-lang specification
 
-S4, 2026-12-14. The S1 decisions stand. Statements about the kit
+S5, 2026-12-14. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
-[M0 trust inventory](docs/TRUST.md) for the current checker.
+[trust inventory](docs/TRUST.md) for the current checker.
 
 ## 1. Purpose
 
@@ -303,6 +303,11 @@ unchecked cast or implicit proof of success.
 
 ### First source law (12A, M1)
 
+S5 checks this law for [the pinned source](profiles/carry.c).
+The [M1 ledger](docs/M1.md) gives the admitted grammar, evidence,
+exact arithmetic and limits. The [checked terms](proofs/m1/carry.lang)
+use a pair defined by `Sigma` and the M0 `Bit` eliminator.
+
 Use the [two fixtures](design/DESIGN.md#the-carry-proof) under the same
 profile. H allows every pair of U64 words, with witness (0,0). E is
 trivial. O reads the returned U64. Show that both pure functions are
@@ -537,11 +542,17 @@ and [validation](docs/VALIDATION.md). Reopen the relevant obligation
 before extending the signature, operations or observations. Ongoing
 behavior still needs progress and divergence-sensitive evidence.
 
-### Evidence for O19
+### Evidence for O18 and O19
+
+M0 pins the [C11 profile](profiles/darwin-arm64-c11.json).
+M1 binds the file and header closure to a typed translation and
+checks the [carry proof](#first-source-law-12a-m1). Each new rule,
+target or observation still needs review before use.
 
 S3 checks typed transactions, conversion reuse, concurrency, recovery
 and export on the [definition store](docs/STORE.md). The tests cover
-the current M0 language. C claims start at M1.
+the M0 language. S5 adds a closed [source submission](docs/STORE.md#source-claims)
+with replay evidence and atomic repair of ordinary callers.
 
 ### Evidence still owed
 
@@ -552,9 +563,6 @@ the current M0 language. C claims start at M1.
   cubical kernel. It includes dependent bit elimination, the assumption
   audit and [offline replay](docs/REPLAY.md). Check each further rule
   before relying on it.
-- O18. M0 pins the [C11 profile](profiles/darwin-arm64-c11.json).
-  Establish source binding and the carry proof at M1. Publish no
-  claim beyond the active ledger.
 - O20. Define the trace machine and discharge the obligations of both
   proof systems. Agent tools and any paid service remain later work.
 
@@ -590,6 +598,7 @@ retries and correct results on the same tasks in warrant-lang,
 Python and Rust.
 Keep local checking available. O8 selects a later job only.
 
-**2026-12-14, S4.** The R3 proofs use the same M0 kernel and S3 store.
+**2026-12-14, S5.** M1 covers the unsigned source fragment and
+carry theorem. S4's R3 structures retain their original gates.
 [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) describe
-the checks. S5 is next.
+the checks. Branches, calls and loops belong to S6.

@@ -5,6 +5,9 @@ static int usage(void) {
   fputs("usage: langc --db FILE init | root\n"
         "       langc --db FILE add ROOT SOURCE [--entries | --test NAME | --spec NAME ...]\n"
         "       langc --db FILE update ROOT SOURCE | rename ROOT OLD NEW\n"
+        "       langc --db FILE c-add ROOT FILE --expect GOAL\n"
+        "       langc --db FILE c-update ROOT FILE --expect GOAL [--repair SOURCE]\n"
+        "       langc --db FILE query ROOT c-record NAME\n"
         "       langc --db FILE query ROOT dump\n"
         "       langc --db FILE query ROOT (name|type|refs|callers|dependents|evidence) NAME\n"
         "       langc --db FILE query ROOT hash ID | signature TYPE | obligation ID\n"
@@ -16,7 +19,7 @@ static int valid_query(const char *form, int argc) {
   if (!strcmp(form,"dump")) return argc==6;
   if (argc!=7) return 0;
   static const char *const forms[]={
-    "name","type","refs","callers","dependents","evidence","hash","signature","obligation"
+    "name","type","refs","callers","dependents","evidence","hash","signature","obligation","c-record"
   };
   for (size_t i=0;i<sizeof forms/sizeof *forms;i++)
     if (!strcmp(form,forms[i])) return 1;
@@ -44,14 +47,17 @@ static int command(Store *s, int argc, char **argv) {
   int init=!strcmp(op,"init"), root=!strcmp(op,"root");
   int query=!strcmp(op,"query"), save=!strcmp(op,"export");
   int add=!strcmp(op,"add"), update=!strcmp(op,"update"), rename=!strcmp(op,"rename");
+  int cadd=!strcmp(op,"c-add"), cupdate=!strcmp(op,"c-update");
   if (!(((init || root) && argc==4) || (query && argc>=6 && valid_query(argv[5],argc)) ||
+        ((cadd || cupdate) && argc==8 && !strcmp(argv[6],"--expect")) ||
+        (cupdate && argc==10 && !strcmp(argv[6],"--expect") && !strcmp(argv[8],"--repair")) ||
         ((update || save) && argc==6) || (rename && argc==7) || (add && argc>=6)))
     return usage();
   if (argc>4) {
     s->target=argv[4];
     if (!valid_key(s->target)) refuse(k,"BAD_ROOT","expected a SHA-256 root");
   }
-  s->write=init || add || update || rename;
+  s->write=init || add || update || rename || cadd || cupdate;
   compiled_identity(k,s->release);
   open_store(s,init);
   load_prelude(s);
@@ -72,8 +78,26 @@ static int command(Store *s, int argc, char **argv) {
         puts(s->root);
         return 0;
       }
-      read_submission(s,argv[5],add,argc-6,argv+6);
+      if (cadd || cupdate) {
+        s->claim=allocate(k,sizeof *s->claim);
+        s->claim->goal_file=argv[7];
+        s->claim->m1=s->claim->to_store=1;
+      }
+      read_submission(s,argv[5],add || cadd,s->claim ? 0 : argc-6,argv+6);
+      if (cupdate && argc==10) {
+        /* A separate submission may repair callers, never members of
+           the closed group. Keep the exact standalone program for replay. */
+        Replay *claim=s->claim;
+        const char *program=k->source;
+        size_t length=k->source_len;
+        s->claim=NULL;
+        read_submission(s,argv[9],0,0,NULL);
+        s->claim=claim;
+        k->source=program;
+        k->source_len=length;
+      }
       check_changes(s);
+      if (s->claim) seal_claim(s);
     }
   }
   publish(s);

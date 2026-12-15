@@ -1,0 +1,24 @@
+def zero2 : W2 := pair b0 b0
+def zero4 : W4 := pair zero2 zero2
+def zero8 : U8 := pair zero4 zero4
+def zero16 : U16 := pair zero8 zero8
+def zero32 : U32 := pair zero16 zero16
+def zero64 : U64 := pair zero32 zero32
+def one2 : W2 := pair b1 b0
+def one4 : W4 := pair one2 zero2
+def one8 : U8 := pair one4 zero4
+def one16 : U16 := pair one8 zero8
+def one32 : U32 := pair one16 zero16
+def one64 : U64 := pair one32 zero32
+def max64 : U64 := ones U64 (witness block64)
+def pick : (A : Type 0) -> Bit -> A -> A -> A :=
+  fun A b yes no => elimBit (fun t => A) no yes b
+def widen32 : U32 -> U64 := fun x => pair x zero32
+def flag : Bit -> U64 := fun b => widen32 (pick U32 b one32 zero32)
+def add64 : U64 -> U64 -> U64 := fun x y => lowSum U64 (witness block64) x y b0
+def sub64 : U64 -> U64 -> U64 := fun x y => lowDiff U64 (witness block64) x y b0
+def overflow : U64 -> U64 -> Bit := fun x y => outgoing U64 (witness block64) x y b0
+def less64 : U64 -> U64 -> Bit := fun a b => lessWith U64 (witness block64) a b b0
+def atMost64 : U64 -> U64 -> Bit := fun a b => lessWith U64 (witness block64) a b b1
+def equal64 : U64 -> U64 -> Bit :=
+  fun a b => bitAnd (bitNot (less64 a b)) (atMost64 a b)

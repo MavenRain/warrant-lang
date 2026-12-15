@@ -1,0 +1,3 @@
+def consumes : U64 -> U64 -> U64 := eval after
+def usesCarry : (x y : U64) -> Path U64 (consumes x y) (carryBit x y) :=
+  fun x y => refl

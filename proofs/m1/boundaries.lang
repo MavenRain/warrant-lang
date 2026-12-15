@@ -1,0 +1,24 @@
+-- Zero, the last nonwrapping sum, and its successor.
+def outputs : U64 -> U64 -> Prod U64 U64 :=
+  fun x y => pair (eval after x y) (eval before x y)
+def Pair64 : Type 0 := Prod U64 U64
+def Samples : Type 0 := Prod Pair64 (Prod Pair64 Pair64)
+def expected : Bit -> Pair64 := fun b => pair (flag b) (flag b)
+def boundaryBits : Path (Prod Bit W2)
+  (pair (overflow zero64 zero64) (pair (overflow max64 zero64) (overflow max64 one64)))
+  (pair b0 (pair b0 b1)) :=
+  fun i => pair (first (first (tested64 @ i)))
+    (pair (second (first (tested64 @ i))) (first (second (tested64 @ i))))
+def boundaryLaw : Path (Prod Pair64 (Prod Pair64 Pair64))
+  (pair (outputs zero64 zero64) (pair (outputs max64 zero64) (outputs max64 one64)))
+  (pair (pair zero64 zero64) (pair (pair zero64 zero64) (pair one64 one64))) :=
+  compose Samples
+    (pair (outputs zero64 zero64) (pair (outputs max64 zero64) (outputs max64 one64)))
+    (pair (expected (overflow zero64 zero64)) (pair
+      (expected (overflow max64 zero64)) (expected (overflow max64 one64))))
+    (pair (pair zero64 zero64) (pair (pair zero64 zero64) (pair one64 one64)))
+    (fun i => pair (carryLaw zero64 zero64 @ i)
+      (pair (carryLaw max64 zero64 @ i) (carryLaw max64 one64 @ i)))
+    (fun i => pair (expected (first (boundaryBits @ i)))
+      (pair (expected (first (second (boundaryBits @ i))))
+        (expected (second (second (boundaryBits @ i))))))

@@ -7,7 +7,7 @@
 #include "kernel/replay.h"
 
 enum { VALUE_EDGE=1, TYPE_EDGE=2, CORE_EDGE=4, READ_EDGE=8 };
-enum { NORMAL, TEST, SPEC, ENTRY };
+enum { NORMAL, TEST, SPEC, ENTRY, C_MEMBER, C_ROOT };
 enum { FIELD_CAP=4*1024*1024, HISTORY_CAP=1000000 };
 
 typedef struct Store Store;
@@ -24,7 +24,7 @@ typedef struct {
 } Text;
 
 typedef struct {
-  const char *name, *hash, *seal;
+  const char *name, *hash, *seal, *display;
   /* Source digest and positions are evidence, never object identity. */
   const char *source;
   int line, col, end_line, end_col, role, proof, annotated;
@@ -42,6 +42,7 @@ typedef struct {
 
 struct Store {
   Kernel k;
+  Replay *claim;
   sqlite3 *db, *backup;
   const char *temp;
   const char *path, *target, *request, *submission;
@@ -64,6 +65,12 @@ void select_binding(Store *s, Binding *b);
 void read_submission(Store *s, const char *file, int add, int argc, char **argv);
 void load_prelude(Store *s);
 void check_changes(Store *s);
+void prepare_claim(Store *s, int add);
+void closed_claim(Store *s);
+void seal_claim(Store *s);
+void validate_claim_edition(Store *s, Binding *b);
+void check_claims(Store *s);
+const char *claim_record(Store *s, Binding *b);
 void restore_environment(Store *s);
 void signature_query(Store *s, const char *type);
 void validate_name(Store *s, const char *name);

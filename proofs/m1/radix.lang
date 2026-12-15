@@ -1,0 +1,42 @@
+def Valid : (W : Type 0) -> Ops W -> Numeral W -> Type 1 :=
+  fun W o n => Prod (Moves W n) (Prod (PlusCorrect W o n) (DiffCorrect W o n))
+def validTwice : (W : Type 0) -> (o : Ops W) -> (n : Numeral W) ->
+  Valid W o n -> Valid (Prod W W) (twice W o) (extend W n) :=
+  fun W o n v => pair (moveTwice W n (first v))
+    (pair (plusTwice W o n (first v) (first (second v)))
+      (diffTwice W o n (first v) (second (second v))))
+-- Each package retains the comparison and decoding proofs for precisely
+-- the operators it exports. No expansion into 64 copies is required.
+def Block : Type 0 -> Type 1 :=
+  fun W => Sigma (o : Ops W) (Sigma (n : Numeral W)
+    (Prod (Checked W o) (Valid W o n)))
+def grow : (W : Type 0) -> Block W -> Block (Prod W W) :=
+  fun W p => pack (twice W (witness p))
+    (pack (extend W (witness (payload p)))
+      (pair (checkedTwice W (witness p) (first (payload (payload p))))
+        (validTwice W (witness p) (witness (payload p)) (second (payload (payload p))))))
+def blockBit : Block Bit :=
+  pack digitOps (pack binary (pair checkedBit (pair moveBit (pair plusBit diffBit))))
+def block2 : Block W2 := grow Bit blockBit
+def block4 : Block W4 := grow W2 block2
+def block8 : Block U8 := grow W4 block4
+def block16 : Block U16 := grow U8 block8
+def block32 : Block U32 := grow U16 block16
+def block64 : Block U64 := grow U32 block32
+def checked64 : Checked U64 (witness block64) := first (payload (payload block64))
+def num64 : Numeral U64 := witness (payload block64)
+def base32 : Scale := fun A s => radix U32 (witness (payload block32)) A s
+def base64 : Scale := fun A s => radix U64 num64 A s
+def decode64 : Read U64 := fun A s x z => digits U64 num64 A s x z
+def valid64 : Valid U64 (witness block64) num64 := second (payload (payload block64))
+
+def prefix64 : (A : Type 0) -> (s : End A) -> (z : A) -> (a b : U64) -> (c : Bit) ->
+  Path A (decode64 A s a (decode64 A s b (tick A s c z)))
+    (decode64 A s (lowSum U64 (witness block64) a b c)
+      (tick A (base64 A s) (outgoing U64 (witness block64) a b c) z)) :=
+  fun A s z a b c => first (second valid64) a b c A s z
+def difference64 : (A : Type 0) -> (s : End A) -> (z : A) -> (a b : U64) -> (c : Bit) ->
+  Path A (decode64 A s (lowDiff U64 (witness block64) a b c)
+    (decode64 A s b (tick A s c z)))
+    (decode64 A s a (tick A (base64 A s) (lessWith U64 (witness block64) a b c) z)) :=
+  fun A s z a b c => second (second valid64) a b c A s z

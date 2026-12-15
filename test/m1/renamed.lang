@@ -1,0 +1,4 @@
+-- A repair names the public binding after a rename.
+def consumes : U64 -> U64 -> U64 := eval after
+def usesCarry : (x y : U64) -> Path U64 (consumes x y) (carryBit x y) :=
+  fun x y (i : I) => first (carryReport x y @ i)

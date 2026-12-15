@@ -1,0 +1,10 @@
+-- A comparison is materialized as int before it is tested. Use
+-- intCondition to simplify the answer, keeping the very same run.
+def changeAnswer : (A : Type 0) -> (x y : A) ->
+  Path A x y -> Total A x -> Total A y :=
+  fun A x y p r => pack (execution A x r)
+    (pair (progress A x r) (fun q => pair (definedEverywhere A x r q)
+      (compose A (atChoice A x r q) x y (resultAt A x r q) p)))
+def condition : (b : Bit) -> Total U32 (asInt b) -> Total Bit b :=
+  fun b p => changeAnswer Bit (nonzero32 (asInt b)) b (intCondition b)
+    (unary U32 Bit nonzero32 (asInt b) p)

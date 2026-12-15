@@ -6,6 +6,10 @@
 typedef struct {
   const char *name, *goal_file, *record_file;
   int offline;
+  int m1, counterexample, to_store;
+  char binding[65], semantics[65], m1_rules[65];
+  const char *contract, *translation;
+  const char *saved;
   char expected[65], source[65], inputs[65], checker[65];
   char rules[65], profile[65], prelude[65];
   char *original;
@@ -13,6 +17,7 @@ typedef struct {
 } Replay;
 
 void preflight(Kernel *k, Replay *r);
+void check_submission(Kernel *k, const Replay *r);
 void compiled_identity(Kernel *k, char out[65]);
 void certify(Kernel *k, Replay *r);
 int verdict(const Kernel *k);

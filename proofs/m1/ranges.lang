@@ -1,0 +1,59 @@
+def Limits : (W : Type 0) -> Ops W -> Numeral W -> W -> W -> Type 1 :=
+  fun W o n z e => (A : Type 0) -> (s : End A) -> (x : A) ->
+    Path (Prod A (Prod A A))
+      (pair (digits W n A s z x)
+        (pair (digits W n A s e x) (digits W n A s (ones W o) (s x))))
+      (pair x (pair (s x) (radix W n A s x)))
+
+-- Move the high digit past the low one. One step past the low
+-- maximum is one high step, to which the same law applies again.
+def past : (W : Type 0) -> (o : Ops W) -> (n : Numeral W) -> (z e : W) ->
+  Moves W n -> Limits W o n z e -> (A : Type 0) -> (s : End A) -> (x : A) ->
+  Path A (digits W n A s (ones W o) (digits W n A (radix W n A s) (ones W o) (s x)))
+    (radix W n A (radix W n A s) x) :=
+  fun W o n z e move p A s x =>
+    compose A
+      (digits W n A s (ones W o) (digits W n A (radix W n A s) (ones W o) (s x)))
+      (digits W n A (radix W n A s) (ones W o) (digits W n A s (ones W o) (s x)))
+      (radix W n A (radix W n A s) x)
+      (swapComm A (digits W n A (radix W n A s) (ones W o))
+        (digits W n A s (ones W o)) (exchange W n move A s (ones W o) (ones W o)) (s x))
+      (compose A
+        (digits W n A (radix W n A s) (ones W o) (digits W n A s (ones W o) (s x)))
+        (digits W n A (radix W n A s) (ones W o) (radix W n A s x))
+        (radix W n A (radix W n A s) x)
+        (fun i => digits W n A (radix W n A s) (ones W o) (second (second (p A s x @ i))))
+        (fun i => second (second (p A (radix W n A s) x @ i))))
+
+def limitsTwice : (W : Type 0) -> (o : Ops W) -> (n : Numeral W) -> (z e : W) ->
+  Moves W n -> Limits W o n z e ->
+  Limits (Prod W W) (twice W o) (extend W n) (pair z z) (pair e z) :=
+  fun W o n z e move p A s x (i : I) => pair
+    (compose A (digits W n A s z (digits W n A (radix W n A s) z x))
+      (digits W n A s z x) x
+      (fun j => digits W n A s z (first (p A (radix W n A s) x @ j)))
+      (fun j => first (p A s x @ j)) @ i)
+    (pair (compose A (digits W n A s e (digits W n A (radix W n A s) z x))
+      (digits W n A s e x) (s x)
+      (fun j => digits W n A s e (first (p A (radix W n A s) x @ j)))
+      (fun j => first (second (p A s x @ j))) @ i)
+      (past W o n z e move p A s x @ i))
+
+def limitsBit : Limits Bit digitOps binary b0 b1 := fun A s x => refl
+def range2 : Limits W2 (witness block2) (witness (payload block2)) zero2 one2 :=
+  limitsTwice Bit digitOps binary b0 b1 moveBit limitsBit
+def range4 : Limits W4 (witness block4) (witness (payload block4)) zero4 one4 :=
+  limitsTwice W2 (witness block2) (witness (payload block2)) zero2 one2
+    (first (second (payload (payload block2)))) range2
+def range8 : Limits U8 (witness block8) (witness (payload block8)) zero8 one8 :=
+  limitsTwice W4 (witness block4) (witness (payload block4)) zero4 one4
+    (first (second (payload (payload block4)))) range4
+def range16 : Limits U16 (witness block16) (witness (payload block16)) zero16 one16 :=
+  limitsTwice U8 (witness block8) (witness (payload block8)) zero8 one8
+    (first (second (payload (payload block8)))) range8
+def range32 : Limits U32 (witness block32) (witness (payload block32)) zero32 one32 :=
+  limitsTwice U16 (witness block16) (witness (payload block16)) zero16 one16
+    (first (second (payload (payload block16)))) range16
+def range64 : Limits U64 (witness block64) num64 zero64 one64 :=
+  limitsTwice U32 (witness block32) (witness (payload block32)) zero32 one32
+    (first (second (payload (payload block32)))) range32

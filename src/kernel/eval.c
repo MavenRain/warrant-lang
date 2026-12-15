@@ -251,8 +251,188 @@ static int same_line(Kernel *k, N *a, N *b) {
   return same_motive(k,node(k,INTERVAL,0),a,b);
 }
 
+/* Two abbreviations may meet long before weak head normal form. Look
+   for that meeting point with bounded single-step reductions, starting
+   with the later definition and never calling unbounded whnf(). In a
+   common application spine require the same head, arity, domains and
+   every argument. No binder is crossed here. A miss just resumes
+   ordinary conversion on the original terms. */
+static N *spine(N *x, unsigned *arity) {
+  *arity=0;
+  while (x->tag==APP && *arity<MAX_ARGS) {
+    x=x->a[0];
+    ++*arity;
+  }
+  return x;
+}
+
+static N *abbreviated_whnf(Kernel *k, N *x, unsigned *remaining, unsigned floor, unsigned depth);
+
+static N *abbreviated_step(Kernel *k, N *x, unsigned *remaining, unsigned floor, unsigned depth) {
+  if (!*remaining || !depth || k->fuel<=floor) return x;
+  switch (x->tag) {
+  case REF:
+    --*remaining;
+    read_reference(k,x->val);
+    return k->defs[x->val].value.x;
+  case APP: {
+    N *calls[MAX_ARGS], *args[MAX_ARGS], *h=x;
+    int left=0;
+    while (h->tag==APP && left<MAX_ARGS) {
+      calls[left++]=h;
+      h=h->a[0];
+    }
+    N *fn=abbreviated_whnf(k,h,remaining,floor,depth-1), *p=fn;
+    if (fn->tag!=LAM) {
+      if (fn==h) return x;
+      N *result=fn;
+      while (left) {
+        N *c=calls[--left];
+        result=c->count==3 ? app_typed(k,result,c->a[1],c->a[2]) : node(k,APP,2,result,c->a[1]);
+        result->external=c->external;
+      }
+      return result;
+    }
+    if (!*remaining || k->fuel<=floor) return x;
+    --*remaining;
+    int n=0;
+    while (left && p->tag==LAM) {
+      args[n++]=calls[--left]->a[1];
+      p=p->a[2];
+    }
+    N *result=n==1 ? open_body(k,fn,args[0]) : open_many(k,fn,args,n);
+    while (left) {
+      N *c=calls[--left];
+      result=c->count==3 ? app_typed(k,result,c->a[1],c->a[2]) : node(k,APP,2,result,c->a[1]);
+      result->external=c->external;
+    }
+    return result;
+  }
+  case FST: case SND: case WIT: case PAY: {
+    N *a=abbreviated_whnf(k,x->a[0],remaining,floor,depth-1);
+    if ((a->tag==PACK || a->tag==PAIR) && *remaining && k->fuel>floor) {
+      --*remaining;
+      return a->a[x->tag==SND || x->tag==PAY];
+    }
+    return x;
+  }
+  case ELIM:
+    if (x->a[3]->tag==DIGIT) {
+      --*remaining;
+      return x->a[1+x->a[3]->val];
+    }
+    return x;
+  case AT:
+    if (x->a[1]->tag==END) {
+      --*remaining;
+      return x->a[2]->a[1+(x->a[1]->val!=0)];
+    }
+    return x;
+  default:
+    return x;
+  }
+}
+
+static N *abbreviated_whnf(Kernel *k, N *x, unsigned *remaining, unsigned floor, unsigned depth) {
+  if (!depth || k->fuel<=floor) return x;
+  enter_kernel(k);
+  while (*remaining && k->fuel>floor) {
+    N *next=abbreviated_step(k,x,remaining,floor,depth);
+    if (next==x) break;
+    x=next;
+  }
+  leave_kernel(k);
+  return x;
+}
+
+static N *peel_ref(N *x) {
+  for (unsigned d=0;d<8;d++) {
+    unsigned m=0;
+    N *h=spine(x,&m);
+    if (h->tag==REF) return h;
+    if (h->tag==FST || h->tag==SND || h->tag==WIT || h->tag==PAY) { x=h->a[0]; continue; }
+    return NULL;
+  }
+  return NULL;
+}
+
+static int abbreviated(Kernel *k, N *a, N *b, unsigned *remaining, unsigned floor, int top) {
+  while (*remaining && k->fuel>floor) {
+    unsigned m, n;
+    N *f=spine(a,&m), *g=spine(b,&n);
+    if (m && m==n && f->tag==REF && g->tag==REF && f->val==g->val) {
+      --*remaining;
+      for (;m;m--,a=a->a[0],b=b->a[0]) {
+        if (a->count!=b->count || a->external!=b->external) return 0;
+        for (int i=a->count-1;i>0;i--) {
+          if (same_structure(k,a->a[i],b->a[i])) continue;
+          enter_kernel(k);
+          int ok=abbreviated(k,a->a[i],b->a[i],remaining,floor,0);
+          leave_kernel(k);
+          if (!ok) return 0;
+        }
+      }
+      return same_structure(k,a,b);
+    }
+    int pa=a->tag==FST || a->tag==SND || a->tag==WIT || a->tag==PAY ||
+           (a->tag==ELIM && a->a[3]->tag==DIGIT) ||
+           (a->tag==AT && a->a[1]->tag==END);
+    int pb=b->tag==FST || b->tag==SND || b->tag==WIT || b->tag==PAY ||
+           (b->tag==ELIM && b->a[3]->tag==DIGIT) ||
+           (b->tag==AT && b->a[1]->tag==END);
+    int proj_a=a->tag==FST || a->tag==SND || a->tag==WIT || a->tag==PAY;
+    if (proj_a && a->tag==b->tag && a->count==2 && b->count==2 &&
+        a->external==b->external && a->a[0]->tag!=PACK && a->a[0]->tag!=PAIR &&
+        b->a[0]->tag!=PACK && b->a[0]->tag!=PAIR && same_structure(k,a->a[1],b->a[1])) {
+      --*remaining;
+      if (same_structure(k,a->a[0],b->a[0])) return 1;
+      enter_kernel(k);
+      int ok=abbreviated(k,a->a[0],b->a[0],remaining,floor,0);
+      leave_kernel(k);
+      if (ok) return 1;
+      if (!*remaining || k->fuel<=floor) return 0;
+    }
+    int ra=f->tag==REF || (m && f->tag==LAM);
+    int rb=g->tag==REF || (n && g->tag==LAM);
+    if (!pa && !pb && !ra && !rb) return 0;
+    /* Contract the supplied lambda before expanding the operation it
+       wraps, and prefer the later definition so wrappers meet before
+       unfolding inside a projection. */
+    int left=m && f->tag==LAM;
+    int right=n && g->tag==LAM;
+    N *ha=peel_ref(a), *hb=peel_ref(b);
+    N **side;
+    if (left) side=&a;
+    else if (right) side=&b;
+    else if (pa && !pb) side=(rb && ha && g->tag==REF && g->val>ha->val) ? &b : &a;
+    else if (pb && !pa) side=(ra && hb && f->tag==REF && f->val>hb->val) ? &a : &b;
+    else if (pa && pb) side=(!hb || (ha && ha->val>=hb->val)) ? &a : &b;
+    else side=(ra && (!rb || f->val>=g->val)) ? &a : &b;
+    enter_kernel(k);
+    N *next=abbreviated_step(k,*side,remaining,floor,16);
+    leave_kernel(k);
+    if (next==*side) {
+      N **other=(side==&a) ? &b : &a;
+      if ((other==&a && !pa && !ra) || (other==&b && !pb && !rb)) return 0;
+      side=other;
+      enter_kernel(k);
+      next=abbreviated_step(k,*side,remaining,floor,16);
+      leave_kernel(k);
+      if (next==*side) return 0;
+    }
+    *side=next;
+    /* Keep bare reference chains unfolding during store trace recording so
+       substitution certificates retain the head alias read. */
+    if (same_structure(k,a,b) && !(top && k->trace && a->tag==REF)) return 1;
+  }
+  return 0;
+}
+
 static int compare(Kernel *k, N *ty, N *a, N *b) {
   if (a == b || same_structure(k,a,b)) return 1;
+  unsigned remaining=64;
+  unsigned floor=k->fuel>4096 ? k->fuel-4096 : 0;
+  if (k->depth+80<MAX_DEPTH && k->fuel>4096 && abbreviated(k,a,b,&remaining,floor,1)) return 1;
   N *a0 = a, *b0 = b;
   a = whnf(k,a);
   b = whnf(k,b);

@@ -1,0 +1,28 @@
+-- The execution is specified independently of its total answer.
+-- Each rule combines typed subexecutions without looking at their proofs.
+def constantPlan : (A : Type 0) -> A -> Execution A :=
+  fun A x => pack Bit (pair (fun q => x) (fun q => Path Bit b0 b0))
+
+def unaryPlan : (A B : Type 0) -> (A -> B) -> Execution A -> Execution B :=
+  fun A B op p => pack (Schedule A p)
+    (pair (fun q => op (run A p q)) (Defined A p))
+
+def binaryPlan : (A B C : Type 0) -> (A -> B -> C) ->
+  Execution A -> Execution B -> Execution C :=
+  fun A B C op p r =>
+    pack (Prod Bit (Prod (Schedule A p) (Schedule B r))) (pair
+      (fun q => ordered A B C op (run A p (first (second q)))
+        (run B r (second (second q))) (first q))
+      (fun q => Prod (Defined A p (first (second q))) (Defined B r (second (second q)))))
+
+def BranchSchedule : (A : Type 0) -> Execution A -> Execution A -> Bit -> Type 0 :=
+  fun A p r c => elimBit (fun d => Type 0) (Schedule A r) (Schedule A p) c
+
+def choicePlan : (A : Type 0) -> Execution Bit -> Execution A -> Execution A -> Execution A :=
+  fun A t p r =>
+    pack (Sigma (qt : Schedule Bit t) (BranchSchedule A p r (run Bit t qt))) (pair
+      (fun q => elimBit (fun c => BranchSchedule A p r c -> A)
+        (run A r) (run A p) (run Bit t (witness q)) (payload q))
+      (fun q => Prod (Defined Bit t (witness q))
+        (elimBit (fun c => BranchSchedule A p r c -> Type 0)
+          (Defined A r) (Defined A p) (run Bit t (witness q)) (payload q))))

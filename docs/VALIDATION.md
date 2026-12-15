@@ -1,5 +1,50 @@
 # Validation
 
+## S5, 2026-12-14
+
+S5 starts at `ea66b9dc684a7fdd7bdbc2d6e7783e8fcd3deb13` with the
+S4 review changes. It retains the M0 prelude, profile measurements
+and all M0 and R3 statement pins. The [new trust inputs](TRUST.md)
+cover conversion, source binding, C semantics and stored groups.
+The [release procedure](REPLAY.md#changing-the-release) compares
+fresh builds, records and identities.
+
+Run `make check-m1`. The [C driver](../test/m1.c) invokes the
+local checker and independent models in separate processes. The
+suite runs 308 commands and includes 70 grammar refusals. It checks
+the inventory of goals and fixtures before testing. Read
+`build/m1-tests.log` for arguments, exits, sizes, diagnostics,
+measurements and small outputs. Inspect `build/m1/` for the complete
+proof terms, records, identities and byte table. Run `make check`
+for the earlier gates and the original kit as well.
+
+| Check | Required result |
+|---|---|
+| [Source](../test/m1/cases.h) | Reject disallowed syntax, names, literals, directives, conversions and possible signed overflow at the expected sites. Reject changed include search, macro, stream and claim-module evidence before proof checking. |
+| [Limits](../test/m1/ceilings.h) | Accept 32,768 source bytes and eight parameters. Require `OPEN CHECK_LIMIT` for oversized input, token length or count, arity, depth, function count and node count. |
+| [Typing and runs](../test/m1/evaluation.h) | Inspect types, conversions and spans. Compare evaluation with fixed C11 models built by TinyCC and Clang. Check 65,536 narrowed byte pairs against independent integer addition and division. |
+| [Independent goals](../kernel/goals/m1) | Compare `c-goal` with each pin before record generation. Check the generated source with the ordinary kernel too. Prove and replay seven claims and replay a checked refutation. Match all identities with search zero. |
+| [Proof controls](../test/m1/refusals.h) | Check all 12 failing submissions again after repairing one subterm in each, plus a positive dead-arm `choicePlan` control. Require all repairs to pass at the same budget. The original `bad-tie` stays open at `CHECK_BUDGET` and `bad-weight` stays open at `CHECK_DEPTH`. The byte controls reject the incorrect equations directly. |
+| [Replay](REPLAY.md#m1-records) | Refuse a swapped or edited record, a stale statement and a renamed or edited source. Check the raw header and reconstructed submission at zero proof steps. Reject truncated or appended bytes. Preserve an existing output on failure. |
+| [Transactions](../test/m1/bindings.h) | Verify the sealed record after add, replacement, rename and export. Reuse two callers on a spelling change and check U64/base64 callers under store tracing. Require repair on a changed interface. Check public names, collision blame, rollback, stale roots and retained history. |
+
+The source add checks 276 bindings including 48 proofs. A separate
+submission adds two callers. Respelling rechecks the 276 members,
+rehashes both callers and replays 23 premises. The changed conversion
+requires repair and checks all 279 bindings. A rename changes one
+binding with zero typing or replay. On success the driver removes
+its private scratch directory and retains the log and proof products.
+
+The [mathematical proof](M1.md#arithmetic-and-carry) uses the
+symbolic adder, exact decoding and the joint comparison induction.
+The paired law, canonical flags, function path, three boundary pairs
+and isolated helper laws all check. Only the comparison mutation
+supplies a counterexample to equality. Its replay at (0,0) reports
+`REFUTED` with (1,0). Omitting byte narrowing changes the model.
+It gives (0,1) at (255,1) and `UNSUPPORTED C_NARROWING` for the
+byte table. A stale binding gives `INVALID STALE`. An exhausted
+checker leaves the obligation open.
+
 ## S4, 2026-12-14
 
 S4 starts at `260753c6cea911121702b020c8c8e636d2856ed9`. It keeps
@@ -102,10 +147,10 @@ rules. On other hosts the original scripts require their usual tools.
 ### Cumulative gate
 
 `make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
-the M0, S3 and S4 gates and the original kit in separate build paths. Use
+the M0, S3, S4 and M1 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
-The [C driver](../test/m0.c) checks 391 assertions including stale
-vendor inputs. The arithmetic,
+The [C driver](../test/m0.c) checks 392 assertions including stale
+vendor inputs and bounded speculative conversion. The arithmetic,
 digest, dimension and allocation tests also run as separate native binaries.
 
 | Gate | Checks |

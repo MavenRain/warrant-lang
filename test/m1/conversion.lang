@@ -1,0 +1,6 @@
+-- Beta and projection should stop at structurally equal inputs.
+def sameBorrow : (a b : U64) -> Path (Prod Bit Bit)
+  (pair (less64 (add64 a b) a) (less64 (sub64 max64 b) a))
+  (observed U64 (witness block64) a b b0
+    (first (plus U64 (witness block64) a b b0))) :=
+  fun a b => refl

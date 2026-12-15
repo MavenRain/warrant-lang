@@ -1,0 +1,3 @@
+-- Zero cannot serve as the high digit for every sum.
+def droppedCarry : (a b : U64) -> Path Bit (witness (decodedCarry a b)) b0 :=
+  fun a b => refl

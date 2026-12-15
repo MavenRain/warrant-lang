@@ -1,0 +1,3 @@
+-- One high bit for a byte contributes 256, not 16.
+def badScale : Path Nat
+  (radix U8 (witness (payload block8)) Nat (fun n => natSub n 1) 256) 240 := refl

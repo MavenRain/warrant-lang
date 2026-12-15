@@ -1,0 +1,25 @@
+-- A promoted int has an external nonnegative range derivation at
+-- every node. Its digits use U32. No signed operation can wrap.
+def asInt : Bit -> U32 := fun b => pick U32 b one32 zero32
+def promote8 : U8 -> U32 := fun x => pair (pair x zero8) zero16
+def promote16 : U16 -> U32 := fun x => pair x zero16
+def lowByte : U32 -> U8 := fun x => first (first x)
+def add32 : U32 -> U32 -> U32 :=
+  fun x y => lowSum U32 (witness block32) x y b0
+def sub32 : U32 -> U32 -> U32 :=
+  fun x y => lowDiff U32 (witness block32) x y b0
+def less32 : U32 -> U32 -> Bit :=
+  fun x y => lessWith U32 (witness block32) x y b0
+def atMost32 : U32 -> U32 -> Bit :=
+  fun x y => lessWith U32 (witness block32) x y b1
+def equal32 : U32 -> U32 -> Bit :=
+  fun x y => bitAnd (bitNot (less32 x y)) (atMost32 x y)
+
+def eitherHalf : (A : Type 0) -> (A -> Bit) -> Prod A A -> Bit :=
+  fun A nz x => bitOr (nz (first x)) (nz (second x))
+def nonzero2 : W2 -> Bit := fun w => bitOr (first w) (second w)
+def nonzero4 : W4 -> Bit := eitherHalf W2 nonzero2
+def nonzero8 : U8 -> Bit := eitherHalf W4 nonzero4
+def nonzero16 : U16 -> Bit := eitherHalf U8 nonzero8
+def nonzero32 : U32 -> Bit := eitherHalf U16 nonzero16
+def nonzero64 : U64 -> Bit := eitherHalf U32 nonzero32

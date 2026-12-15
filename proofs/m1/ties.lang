@@ -1,0 +1,137 @@
+def Ties : (W : Type 0) -> Ops W -> Type 0 :=
+  fun W o => (x : W) -> (c : Bit) -> Path Bit (lessWith W o x x c) c
+def tieBit : Ties Bit digitOps :=
+  fun x c => elimBit (fun a => Path Bit (lessWith Bit digitOps a a c) c)
+    (elimBit (fun d => Path Bit (lessWith Bit digitOps b0 b0 d) d) refl refl c)
+    (elimBit (fun d => Path Bit (lessWith Bit digitOps b1 b1 d) d) refl refl c) x
+def tieTwice : (W : Type 0) -> (o : Ops W) -> Ties W o ->
+  Ties (Prod W W) (twice W o) :=
+  fun W o p x c => compose Bit
+    (lessWith W o (second x) (second x) (lessWith W o (first x) (first x) c))
+    (lessWith W o (second x) (second x) c) c
+    (fun i => lessWith W o (second x) (second x) (p (first x) c @ i))
+    (p (second x) c)
+def tie2 : Ties W2 (witness block2) := tieTwice Bit digitOps tieBit
+def tie4 : Ties W4 (witness block4) := tieTwice W2 (witness block2) tie2
+def tie8 : Ties U8 (witness block8) := tieTwice W4 (witness block4) tie4
+def tie16 : Ties U16 (witness block16) := tieTwice U8 (witness block8) tie8
+def tie32 : Ties U32 (witness block32) := tieTwice U16 (witness block16) tie16
+def equalityInput64 : Ties U64 (witness block64) := tieTwice U32 (witness block32) tie32
+
+def absurdBit : (A : Type 0) -> (x y : A) -> Path Bit b0 b1 -> Path A x y :=
+  fun A x y p (i : I) => pick A (p @ i) y x
+def andLeft : (x y : Bit) -> Path Bit (bitAnd x y) b1 -> Path Bit x b1 :=
+  fun x y => elimBit (fun a => Path Bit (bitAnd a y) b1 -> Path Bit a b1)
+    (fun p => p) (fun p => refl) x
+def andRight : (x y : Bit) -> Path Bit (bitAnd x y) b1 -> Path Bit y b1 :=
+  fun x y => elimBit (fun a => Path Bit (bitAnd a y) b1 -> Path Bit y b1)
+    (fun p => absurdBit Bit y b1 p) (fun p => p) x
+def notIsOne : (x : Bit) -> Path Bit (bitNot x) b1 -> Path Bit x b0 :=
+  fun x => elimBit (fun a => Path Bit (bitNot a) b1 -> Path Bit a b0)
+    (fun p => refl) (fun p => invert Bit b0 b1 p) x
+
+def Mono : (W : Type 0) -> Ops W -> Type 0 :=
+  fun W o => (a b : W) -> Path Bit (lessWith W o a b b0) b1 -> Path Bit (lessWith W o a b b1) b1
+def monoBit : Mono Bit digitOps :=
+  fun a b => elimBit (fun x => Path Bit (lessWith Bit digitOps x b b0) b1 ->
+      Path Bit (lessWith Bit digitOps x b b1) b1)
+    (elimBit (fun y => Path Bit (lessWith Bit digitOps b0 y b0) b1 ->
+        Path Bit (lessWith Bit digitOps b0 y b1) b1)
+      (fun p => refl) (fun p => refl) b)
+    (elimBit (fun y => Path Bit (lessWith Bit digitOps b1 y b0) b1 ->
+        Path Bit (lessWith Bit digitOps b1 y b1) b1)
+      (fun p => p) (fun p => refl) b) a
+def monoTwice : (W : Type 0) -> (o : Ops W) -> Mono W o -> Mono (Prod W W) (twice W o) :=
+  fun W o m a b =>
+    elimBit (fun l0 =>
+      (Path Bit l0 b1 -> Path Bit (lessWith W o (first a) (first b) b1) b1) ->
+      Path Bit (lessWith W o (second a) (second b) l0) b1 ->
+      Path Bit (lessWith W o (second a) (second b) (lessWith W o (first a) (first b) b1)) b1)
+      (fun ml => elimBit (fun l1 =>
+        Path Bit (lessWith W o (second a) (second b) b0) b1 ->
+        Path Bit (lessWith W o (second a) (second b) l1) b1)
+        (fun h => h)
+        (fun h => m (second a) (second b) h)
+        (lessWith W o (first a) (first b) b1))
+      (fun ml h => compose Bit
+        (lessWith W o (second a) (second b) (lessWith W o (first a) (first b) b1))
+        (lessWith W o (second a) (second b) b1) b1
+        (fun i => lessWith W o (second a) (second b) (ml refl @ i))
+        h)
+      (lessWith W o (first a) (first b) b0)
+      (m (first a) (first b))
+def mono2 : Mono W2 (witness block2) := monoTwice Bit digitOps monoBit
+def mono4 : Mono W4 (witness block4) := monoTwice W2 (witness block2) mono2
+def mono8 : Mono U8 (witness block8) := monoTwice W4 (witness block4) mono4
+def mono16 : Mono U16 (witness block16) := monoTwice U8 (witness block8) mono8
+def mono32 : Mono U32 (witness block32) := monoTwice U16 (witness block16) mono16
+
+def EqOk : (W : Type 0) -> Ops W -> Type 0 :=
+  fun W o => (a b : W) ->
+    Path Bit (lessWith W o a b b0) b0 ->
+    Path Bit (lessWith W o a b b1) b1 -> Path W a b
+def eqBitBase : EqOk Bit digitOps :=
+  fun a b => elimBit (fun x => Path Bit (lessWith Bit digitOps x b b0) b0 ->
+      Path Bit (lessWith Bit digitOps x b b1) b1 -> Path Bit x b)
+    (elimBit (fun y => Path Bit (lessWith Bit digitOps b0 y b0) b0 ->
+        Path Bit (lessWith Bit digitOps b0 y b1) b1 -> Path Bit b0 y)
+      (fun h0 h1 => refl) (fun h0 h1 => invert Bit b1 b0 h0) b)
+    (elimBit (fun y => Path Bit (lessWith Bit digitOps b1 y b0) b0 ->
+        Path Bit (lessWith Bit digitOps b1 y b1) b1 -> Path Bit b1 y)
+      (fun h0 h1 => invert Bit b0 b1 h1) (fun h0 h1 => refl) b) a
+def eqTwice : (W : Type 0) -> (o : Ops W) -> Mono W o -> EqOk W o ->
+  EqOk (Prod W W) (twice W o) :=
+  fun W o m e a b =>
+    elimBit (fun l0 =>
+      (Path Bit l0 b1 -> Path Bit (lessWith W o (first a) (first b) b1) b1) ->
+      (Path Bit l0 b0 -> Path Bit (lessWith W o (first a) (first b) b1) b1 ->
+        Path W (first a) (first b)) ->
+      Path Bit (lessWith W o (second a) (second b) l0) b0 ->
+      Path Bit (lessWith W o (second a) (second b) (lessWith W o (first a) (first b) b1)) b1 ->
+      Path (Prod W W) a b)
+      (elimBit (fun l1 =>
+        (Path Bit b0 b1 -> Path Bit l1 b1) ->
+        (Path Bit b0 b0 -> Path Bit l1 b1 -> Path W (first a) (first b)) ->
+        Path Bit (lessWith W o (second a) (second b) b0) b0 ->
+        Path Bit (lessWith W o (second a) (second b) l1) b1 ->
+        Path (Prod W W) a b)
+        (fun ml el h0 h1 => absurdBit (Prod W W) a b
+          (compose Bit b0 (lessWith W o (second a) (second b) b0) b1
+            (invert Bit (lessWith W o (second a) (second b) b0) b0 h0) h1))
+        (fun ml el h0 h1 (i : I) =>
+          pair (el refl refl @ i) (e (second a) (second b) h0 h1 @ i))
+        (lessWith W o (first a) (first b) b1))
+      (elimBit (fun l1 =>
+        (Path Bit b1 b1 -> Path Bit l1 b1) ->
+        (Path Bit b1 b0 -> Path Bit l1 b1 -> Path W (first a) (first b)) ->
+        Path Bit (lessWith W o (second a) (second b) b1) b0 ->
+        Path Bit (lessWith W o (second a) (second b) l1) b1 ->
+        Path (Prod W W) a b)
+        (fun ml el h0 h1 => absurdBit (Prod W W) a b (ml refl))
+        (fun ml el h0 h1 => absurdBit (Prod W W) a b
+          (compose Bit b0 (lessWith W o (second a) (second b) b1) b1
+            (invert Bit (lessWith W o (second a) (second b) b1) b0 h0) h1))
+        (lessWith W o (first a) (first b) b1))
+      (lessWith W o (first a) (first b) b0)
+      (m (first a) (first b))
+      (e (first a) (first b))
+def eq2 : EqOk W2 (witness block2) := eqTwice Bit digitOps monoBit eqBitBase
+def eq4 : EqOk W4 (witness block4) := eqTwice W2 (witness block2) mono2 eq2
+def eq8 : EqOk U8 (witness block8) := eqTwice W4 (witness block4) mono4 eq4
+def eq16 : EqOk U16 (witness block16) := eqTwice U8 (witness block8) mono8 eq8
+def eq32 : EqOk U32 (witness block32) := eqTwice U16 (witness block16) mono16 eq16
+def eq64 : EqOk U64 (witness block64) := eqTwice U32 (witness block32) mono32 eq32
+
+def equalComplete : (a b : U64) -> Path U64 a b -> Path Bit (equal64 a b) b1 :=
+  fun a b p => compose Bit (equal64 a b) (equal64 a a) b1
+    (fun i => equal64 a (invert U64 a b p @ i))
+    (fun i => bitAnd (bitNot (equalityInput64 a b0 @ i)) (equalityInput64 a b1 @ i))
+def equalSound : (a b : U64) -> Path Bit (equal64 a b) b1 -> Path U64 a b :=
+  fun a b p => eq64 a b
+    (notIsOne (less64 a b) (andLeft (bitNot (less64 a b)) (atMost64 a b) p))
+    (andRight (bitNot (less64 a b)) (atMost64 a b) p)
+def decodedEqual : (a b : U64) -> Sigma (e : Bit)
+  (Prod (Path U64 a b -> Path Bit e b1) (Path Bit e b1 -> Path U64 a b)) :=
+  fun a b => pack (equal64 a b) (pair (equalComplete a b) (equalSound a b))
+def eqBit : U64 -> U64 -> U64 :=
+  fun a b => flag (witness (decodedEqual a b))

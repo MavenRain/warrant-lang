@@ -1,0 +1,54 @@
+def PlusCorrect : (W : Type 0) -> Ops W -> Numeral W -> Type 1 :=
+  fun W o n => (x y : W) -> (c : Bit) ->
+    Column W n x y c (lowSum W o x y c) (outgoing W o x y c)
+def DiffCorrect : (W : Type 0) -> Ops W -> Numeral W -> Type 1 :=
+  fun W o n => (x y : W) -> (c : Bit) ->
+    Column W n (lowDiff W o x y c) y c x (lessWith W o x y c)
+
+def doubleTick : (A : Type 0) -> (s : End A) -> (b : Bit) -> (z : A) ->
+  Path A (tick A s b (tick A s b z)) (tick A (nest A s s) b z) :=
+  fun A s b z => elimBit
+    (fun d => Path A (tick A s d (tick A s d z)) (tick A (nest A s s) d z))
+    refl refl b
+
+def plusBit : PlusCorrect Bit digitOps binary :=
+  fun x y c A s z => compose A
+    (tick A s x (tick A s y (tick A s c z)))
+    (decode A s (fullAdd x y c) z)
+    (tick A s (first (fullAdd x y c)) (tick A (nest A s s) (second (fullAdd x y c)) z))
+    (fun i => first (second (fullAdderStep x y c A s z @ i)))
+    (fun i => tick A s (first (fullAdd x y c))
+      (doubleTick A s (second (fullAdd x y c)) z @ i))
+
+def BorrowAt : (A : Type 0) -> End A -> A -> Bit -> Bit -> Bit -> Type 0 :=
+  fun A s z x y c => Path A
+    (tick A s (first (subtractBit x y c)) (tick A s y (tick A s c z)))
+    (tick A s x (tick A (nest A s s) (second (subtractBit x y c)) z))
+def diffBit : DiffCorrect Bit digitOps binary :=
+  fun x y c A s z => elimBit (fun a => BorrowAt A s z a y c)
+    (elimBit (fun b => BorrowAt A s z b0 b c)
+      (elimBit (fun d => BorrowAt A s z b0 b0 d) refl refl c)
+      (elimBit (fun d => BorrowAt A s z b0 b1 d) refl refl c) y)
+    (elimBit (fun b => BorrowAt A s z b1 b c)
+      (elimBit (fun d => BorrowAt A s z b1 b0 d) refl refl c)
+      (elimBit (fun d => BorrowAt A s z b1 b1 d) refl refl c) y) x
+
+def plusTwice : (W : Type 0) -> (o : Ops W) -> (n : Numeral W) ->
+  Moves W n -> PlusCorrect W o n ->
+  PlusCorrect (Prod W W) (twice W o) (extend W n) :=
+  fun W o n move p x y c => mergeColumns W n move x y c
+    (lowSum (Prod W W) (twice W o) x y c)
+    (outgoing W o (first x) (first y) c)
+    (outgoing (Prod W W) (twice W o) x y c)
+    (p (first x) (first y) c)
+    (p (second x) (second y) (outgoing W o (first x) (first y) c))
+
+def diffTwice : (W : Type 0) -> (o : Ops W) -> (n : Numeral W) ->
+  Moves W n -> DiffCorrect W o n ->
+  DiffCorrect (Prod W W) (twice W o) (extend W n) :=
+  fun W o n move p x y c => mergeColumns W n move
+    (lowDiff (Prod W W) (twice W o) x y c) y c x
+    (lessWith W o (first x) (first y) c)
+    (lessWith (Prod W W) (twice W o) x y c)
+    (p (first x) (first y) c)
+    (p (second x) (second y) (lessWith W o (first x) (first y) c))

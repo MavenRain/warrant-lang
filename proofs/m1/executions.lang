@@ -1,0 +1,13 @@
+-- A nonempty schedule, a defined run for each schedule, and agreement
+-- of any two runs. These types keep execution separate from equality.
+def progress : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  Schedule A (execution A x p) :=
+  fun A x p => first (payload p)
+def definedEverywhere : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  (q : Schedule A (execution A x p)) -> Defined A (execution A x p) q :=
+  fun A x p q => first (second (payload p) q)
+def deterministic : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  (q r : Schedule A (execution A x p)) ->
+  Path A (run A (execution A x p) q) (run A (execution A x p) r) :=
+  fun A x p q r => compose A (run A (execution A x p) q) x (run A (execution A x p) r)
+    (resultAt A x p q) (invert A (run A (execution A x p) r) x (resultAt A x p r))

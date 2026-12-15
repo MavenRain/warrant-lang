@@ -1,0 +1,4 @@
+def branch : Bit -> Bit -> Bit := fun b x => elimBit (fun d => Bit) x b1 b
+def alias : Bit -> Bit := fun b => first (pair b b0)
+def badShared : (x : Bit) -> Path Bit
+  (branch (alias b0) x) (branch (alias b1) x) := fun x => refl

@@ -484,7 +484,7 @@ static void stale_prelude(void) {
     require(!mkdir(path,0700),path);
   }
   const char *files[]={"Makefile","PIN","LICENSE-MIT","LICENSE-APACHE","docs","src",
-    "gen","profiles","build/langc","build/inputs.c","build/inputs.sha256",
+    "gen","profiles","test","proofs","build/langc","build/inputs.c","build/inputs.sha256",
     "build/prelude.c","kernel/LOCK.sha256"};
   for (size_t i=0;i<COUNT(files);i++) {
     snprintf(path,sizeof path,"%s/%s",dir,files[i]);
@@ -516,10 +516,31 @@ static void stale_prelude(void) {
   require(!rmdir(dir),dir);
 }
 
+static void abbreviated_regression(void) {
+  const char *prog=
+    "def comp : (A : Type 0) -> (A -> A) -> (A -> A) -> A -> A := fun A f g x => f (g x)\n"
+    "def dup1 : (A : Type 0) -> (A -> A) -> A -> A := fun A f => comp A f f\n"
+    "def dup2 : (A : Type 0) -> (A -> A) -> A -> A := fun A f => comp A (dup1 A f) (dup1 A f)\n"
+    "def dup3 : (A : Type 0) -> (A -> A) -> A -> A := fun A f => comp A (dup2 A f) (dup2 A f)\n"
+    "def dup4 : (A : Type 0) -> (A -> A) -> A -> A := fun A f => comp A (dup3 A f) (dup3 A f)\n"
+    "def dup5 : (A : Type 0) -> (A -> A) -> A -> A := fun A f => comp A (dup4 A f) (dup4 A f)\n"
+    "def dup6 : (A : Type 0) -> (A -> A) -> A -> A := fun A f => comp A (dup5 A f) (dup5 A f)\n"
+    "def flip : Prod Bit Bit -> Prod Bit Bit := fun p => elimBit (fun _ => Prod Bit Bit) (pair b1 b0) (pair b0 b1) (first p)\n"
+    "def idP : Prod Bit Bit -> Prod Bit Bit := fun p => p\n"
+    "def badFn : Bit -> Bit := elimBit (fun _ => Bit -> Bit) (fun x => x) (fun x => x) (first (dup4 (Prod Bit Bit) flip (pair b0 b1)))\n"
+    "def ignore : Bit -> Bit := fun x => b0\n"
+    "def lawDepth : Path Bit (ignore (first (dup4 (Prod Bit Bit) flip (pair b0 b1)))) (ignore b0) := refl\n"
+    "def lawBudget : Path Bit (ignore (first (dup6 (Prod Bit Bit) idP (pair b0 b1)))) (ignore b0) := refl\n"
+    "def lawApp : Path Bit (ignore (badFn b0)) (ignore b0) := refl\n";
+  store(ROOT "abbreviated.lang",prog,strlen(prog));
+  RUN(0,"ok\n",NULL,LANG,"check",ROOT "abbreviated.lang");
+}
+
 int main(void) {
   logfile=fopen(ROOT "tests.log","w");
   require(logfile!=NULL,"tests.log");
   kernel_cases();
+  abbreviated_regression();
   refusals();
   accepted();
   replay_laws();

@@ -1,0 +1,19 @@
+def idle64 : Path (Prod (Prod U64 Bit) Bit)
+  (pair (plus U64 (witness block64) zero64 zero64 b0) (atMost64 zero64 zero64))
+  (pair (pair zero64 b0) b1) := refl
+
+def idleOutputs : (x : U64) -> Path (Prod (Prod U64 Bit) Bit)
+  (pair (plus U64 (witness block64) x x b0) (atMost64 x x))
+  (pair (pair x b0) b1) -> Path (Prod U64 U64)
+  (pair (flag (atMost64 (add64 x x) x)) (flag (less64 (sub64 max64 x) x)))
+  (pair one64 zero64) :=
+  fun x p (i : I) => pair
+    (flag (compose Bit (atMost64 (add64 x x) x) (atMost64 x x) b1
+      (fun j => atMost64 (first (first (p @ j))) x) (fun j => second (p @ j)) @ i))
+    (flag (compose Bit (less64 (sub64 max64 x) x) (overflow x x) b0
+      (fun j => second (comparisons x x b0 @ j)) (fun j => second (first (p @ j))) @ i))
+
+def mutatedZero : Path (Prod U64 U64)
+  (pair (flag (atMost64 (add64 zero64 zero64) zero64))
+        (flag (less64 (sub64 max64 zero64) zero64)))
+  (pair one64 zero64) := idleOutputs zero64 idle64

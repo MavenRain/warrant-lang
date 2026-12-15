@@ -1,0 +1,16 @@
+-- The big-step judgment records a defined scheduled run and its
+-- observation. A Path alone carries no execution premise.
+def Returns : (A : Type 0) -> (p : Execution A) -> Schedule A p -> A -> Type 0 :=
+  fun A p q y => Prod (Defined A p q) (Path A (run A p q) y)
+def totalReturn : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  (q : Choices A x p) -> Returns A (execution A x p) q x :=
+  fun A x p q => second (payload p) q
+def returnedValue : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  (q : Choices A x p) -> (y : A) -> Returns A (execution A x p) q y -> Path A y x :=
+  fun A x p q y r => compose A y (atChoice A x p q) x
+    (invert A (atChoice A x p q) y (second r)) (resultAt A x p q)
+def uniqueReturn : (A : Type 0) -> (x : A) -> (p : Total A x) ->
+  (q t : Choices A x p) -> (y z : A) ->
+  Returns A (execution A x p) q y -> Returns A (execution A x p) t z -> Path A y z :=
+  fun A x p q t y z a b => compose A y x z
+    (returnedValue A x p q y a) (invert A z x (returnedValue A x p t z b))
