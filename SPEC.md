@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S3, 2026-12-14. The S1 decisions stand. Statements about the kit
+S4, 2026-12-14. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [M0 trust inventory](docs/TRUST.md) for the current checker.
 
@@ -112,8 +112,9 @@ exposed form, including any familiar notation that expands to one.
 A finite signature does not make its terms or observations finite.
 
 The [kit catalogue](formers/FORMERS.md) describes the starting tools.
-The table separates their limits from admission. No general surface
-derivation in this table has been checked in warrant-lang.
+The table separates their limits from admission. The [S4 ledger](docs/R3.md#derivations-and-exclusions)
+records the checked instances and exclusions. No general surface
+constructor in this table is admitted.
 
 | ID | Kit behavior or limit | R3 treatment and open item |
 |---|---|---|
@@ -163,13 +164,17 @@ truncation locally. Hide a witness by propositional truncation only
 when elimination permits that loss. In a set quotient prove that
 elimination respects representatives, identifying paths and the set
 truncation. Keep other paths. The [cubical rules](design/DESIGN.md#cubical-design)
-have [M0 computation tests](docs/VALIDATION.md). The local truncation
-and quotient obligations remain separate.
+have [M0 computation tests](docs/VALIDATION.md). S4 derives sethood
+for the actual class codes and checks descent into a specified set.
+The [construction](proofs/r3/quotient.lang) assumes no general truncation rule.
 
 ## 4. Structures
 
 The proposed carriers follow [the design](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them).
 The kit provides none of the following general constructions.
+The [S4 checks](docs/R3.md) are internal M0 terms. They cover finite
+command observations, finite response requests and a two-sided
+history summary. They do not extend the scalar target.
 
 - A cell signature specifies commands and a response family. Start with
   finite command trees. A leaf returns a value. A node continues from
@@ -198,8 +203,9 @@ Check the initial class, all argument positions, every response and
 every allowed continuation of bind. Prove the corresponding laws for
 dual observations and transitions. Two representatives that agree now
 but admit different future responses cannot share a class. Preserve
-the proofs when passing or storing this value. Until these derivations
-exist the representation stays internal (O15).
+the proofs when passing or storing this value. S4 checks these
+conditions for `checkedCell`, `checkedDual` and `checkedContexts`.
+The evidence covers only their specified operations and observers.
 
 ### Two-sided observation (11A)
 
@@ -255,8 +261,8 @@ positive cases and refusals.
 | Fixed arrays, by-value structs, layout, live object, mask, bounded index and abstract sequence | Identity, size, stride, alignment, offsets, lifetime and initialized subobjects. Padding stays hidden. | [M4.1 to M4.4](design/DESIGN.md#m4-model-arrays-and-structs) | M4 |
 | Pointer, region, permission and allocation outcome | Null or allocation identity with bounds and offset. Track ownership, read sharing, separation, failure and frame. | [M5.1 to M5.4](design/DESIGN.md#m5-prove-heap-safety) | M5 |
 | Command, response, environment strategy, event, trace and observable state | Finite syntax, response families and histories with failure and progress. Include rules for fresh names. | [M6.1 to M6.4](design/DESIGN.md#m6-compare-observable-effects) | M6 |
-| Dual observation Co A and finite quotient | Section 4 gives the response structure, history classes and allowed queries. S4 must justify these before use in C claims. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
-| Local truncation | Local proposition or set condition when a proof needs irrelevance. S4 checks quotient and truncation elimination before use in C claims. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
+| Dual observation Co A and finite quotient | Section 4 gives the response structure, history classes and allowed queries. S4 checks these for the three finite images in section 4; reopen before other observers or ongoing behavior. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
+| Local truncation | Local proposition or set condition when a proof needs irrelevance. S4 derives local sethood for the section 4 class codes and checks nondependent descent into small sets for split finite images; propositional truncation and general truncation elimination remain open for M6. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
 | Selected signed words, constant expression, generic association, certificate and corpus | Exact signed ranges, typed syntax, checked proof steps and pinned expected outcomes. | [M7.1 to M7.4](design/DESIGN.md#m7-publish-the-checked-profile) | M7 |
 
 ## 6. Core operations
@@ -519,6 +525,18 @@ They leave section 1 of the plan intact.
 | O12 | RULED 2026-12-14 (USER) 12A | Compose checked bit and full-adder lemmas for the first carry proof. |
 | O13 | RULED 2026-12-14 (USER) 13A | Start Wasm through a small launcher with a checked export and input format. |
 
+### Evidence for O14 and O15
+
+S4 accounts for F1 to F15 in the [derivation ledger](docs/R3.md#derivations-and-exclusions).
+The scope of O14 is the set of proposed forms. No general kit form
+gets a public spelling. The checked packages discharge O15 for the
+three finite images in section 4. The proofs include a local set
+eliminator, arbitrary permitted continuations, logical step counts
+on canonical representatives and finite prefixes, and both contexts. See the [independent goals](kernel/goals/r3)
+and [validation](docs/VALIDATION.md). Reopen the relevant obligation
+before extending the signature, operations or observations. Ongoing
+behavior still needs progress and divergence-sensitive evidence.
+
 ### Evidence for O19
 
 S3 checks typed transactions, conversion reuse, concurrency, recovery
@@ -527,10 +545,6 @@ the current M0 language. C claims start at M1.
 
 ### Evidence still owed
 
-- O14. Derive each proposed surface constructor and eliminator through
-  R3 or exclude it. No kit spelling grants admission.
-- O15. Check the cell and dual constructions, finite images, quotient
-  elimination, two-sided laws and productivity limits.
 - O16. M0 checks [scalar safety and bounds](docs/SAFETY.md) and
   refuses unsupported lowering. Extend the argument with each new
   operation. Establish target correspondence and pin the S9 launcher.
@@ -576,6 +590,6 @@ retries and correct results on the same tasks in warrant-lang,
 Python and Rust.
 Keep local checking available. O8 selects a later job only.
 
-**2026-12-14, S3.** The store uses the M0 kernel and scalar gate.
+**2026-12-14, S4.** The R3 proofs use the same M0 kernel and S3 store.
 [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) describe
-the checks. S4 is next.
+the checks. S5 is next.

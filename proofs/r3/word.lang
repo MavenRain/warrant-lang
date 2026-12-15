@@ -1,0 +1,46 @@
+-- Finite histories over E. A spine and proof-relevant small induction
+-- on Spine E travel together. No list recursor or unrestricted list is added.
+def Spine : Type 0 -> Type 1 :=
+  fun E => (X : Type 0) -> (E -> X -> X) -> X -> X
+def empty : (E : Type 0) -> Spine E := fun E X step z => z
+def push : (E : Type 0) -> E -> Spine E -> Spine E :=
+  fun E e u X step z => step e (u X step z)
+def cat : (E : Type 0) -> Spine E -> Spine E -> Spine E :=
+  fun E u v X step z => u X step (v X step z)
+def Formed : (E : Type 0) -> Spine E -> Type 1 :=
+  fun E u => (P : Spine E -> Type 0) -> P (empty E) ->
+    ((e : E) -> (v : Spine E) -> P v -> P (push E e v)) -> P u
+def Word : Type 0 -> Type 1 := fun E => Sigma (u : Spine E) (Formed E u)
+def nil : (E : Type 0) -> Word E :=
+  fun E => pack (empty E) (fun P z s => z)
+def cons : (E : Type 0) -> E -> Word E -> Word E :=
+  fun E e v => pack (push E e (witness v))
+    (fun P z s => s e (witness v) (payload v P z s))
+def single : (E : Type 0) -> E -> Word E := fun E e => cons E e (nil E)
+def append : (E : Type 0) -> Word E -> Word E -> Word E :=
+  fun E u v => pack (cat E (witness u) (witness v))
+    (fun P z s => payload u (fun t => P (cat E t (witness v)))
+      (payload v P z s) (fun e t ih => s e (cat E t (witness v)) ih))
+
+-- The first letter acts on the seed first.
+def runSpine : (E X : Type 0) -> (X -> E -> X) -> Spine E -> X -> X :=
+  fun E X step u => u (X -> X) (fun e k x => k (step x e)) (fun x => x)
+def walk : (E X : Type 0) -> (X -> E -> X) -> Word E -> X -> X :=
+  fun E X step w => runSpine E X step (witness w)
+def emptyAndAppend : (E : Type 0) -> (x : Word E) ->
+  Path (Prod (Word E) (Word E)) (pair (append E (nil E) x) (append E x (nil E)))
+    (pair x x) := fun E x => refl
+def appendAssoc : (E : Type 0) -> (x y z : Word E) -> Path (Word E)
+  (append E (append E x y) z) (append E x (append E y z)) :=
+  fun E x y z => refl
+def headStep : (E X : Type 0) -> (step : X -> E -> X) ->
+  (e : E) -> (w : Word E) -> (x : X) ->
+  Path X (walk E X step (cons E e w) x) (walk E X step w (step x e)) :=
+  fun E X step e w x => refl
+def walkAppend : (E X : Type 0) -> (step : X -> E -> X) ->
+  (u v : Word E) -> (x : X) ->
+  Path X (walk E X step (append E u v) x) (walk E X step v (walk E X step u x)) :=
+  fun E X step u v => payload u
+    (fun t => (x : X) -> Path X (runSpine E X step (cat E t (witness v)) x)
+      (walk E X step v (runSpine E X step t x)))
+    (fun x => refl) (fun e t ih x => ih (step x e))

@@ -1,0 +1,6 @@
+def justLeaves : (S : Signature) -> (A X : Type 0) ->
+  (f : A -> X) -> (g : Algebra S X) -> (h : Raw S A -> X) ->
+  ((x : A) -> Path X (h (pureR S A x)) (f x)) ->
+  (t : Tree S A) -> Path X (h (witness t)) (foldT S A X f g t) :=
+  fun S A X f g h l t => payload t (fun u => Path X (h u) (u X f g)) l
+    (fun c k ih => refl)

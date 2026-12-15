@@ -1,0 +1,57 @@
+-- Use both contexts as one request to the finite-prefix dual.
+def Test : Type 0 := Tw State
+def stepState : Scheme -> State -> Test -> State :=
+  fun s x p => act State (sourceM s) p x
+def stepCode : Scheme -> Table -> Test -> Table :=
+  fun s c p => act Table (targetM s)
+    (pair (sendM s (first p)) (sendM s (second p))) c
+def fullProbe : Scheme -> State -> Co Test Two :=
+  fun s => unfold Test State Two (readM s) (stepState s)
+def smallProbe : Scheme -> (Table -> Two) -> Table -> Co Test Two :=
+  fun s out => unfold Test Table Two out (stepCode s)
+def ProbeLaws : Scheme -> (Table -> Two) -> Type 1 :=
+  fun s out => Prod
+    ((x : State) -> (u v : Word Test) -> Path (Prod Table Two)
+      (pair (sendM s (walk Test State (stepState s) u x))
+        (duplicate Test Two (fullProbe s x) (witness u) (witness v)))
+      (pair (walk Test Table (stepCode s) u (sendM s x))
+        (query Test Two (smallProbe s out (walk Test Table (stepCode s) u (sendM s x))) v)))
+    ((x y : State) ->
+      ((w : Word Test) -> Path Two
+        (query Test Two (fullProbe s x) w) (query Test Two (fullProbe s y) w)) ->
+      Path Table (sendM s x) (sendM s y))
+
+-- Lift a commuting transition to every finite request by induction.
+def simulate : (E X Y : Type 0) -> (q : X -> Y) ->
+  (f : X -> E -> X) -> (g : Y -> E -> Y) ->
+  ((x : X) -> (p : E) -> Path Y (q (f x p)) (g (q x) p)) ->
+  (u : Word E) -> (x : X) -> Path Y (q (walk E X f u x)) (walk E Y g u (q x)) :=
+  fun E X Y q f g h u => payload u
+    (fun t => (x : X) -> Path Y (q (runSpine E X f t x)) (runSpine E Y g t (q x)))
+    (fun x => refl) (fun p t ih x => chain Y (q (runSpine E X f t (f x p)))
+      (runSpine E Y g t (q (f x p))) (runSpine E Y g t (g (q x) p))
+      (ih (f x p)) (fun i => runSpine E Y g t (h x p @ i)))
+def probeWalk : (w : Word Test) -> (x : State) -> Path Table
+  (codeM (walk Test State (stepState observerPair) w x))
+  (walk Test Table (stepCode observerPair) w (codeM x)) :=
+  simulate Test State Table codeM (stepState observerPair) (stepCode observerPair)
+    (fun x p => classAction (first p) x (second p))
+def probeAnswers : (x : State) -> (u v : Word Test) -> Path (Prod Table Two)
+  (pair (codeM (walk Test State (stepState observerPair) u x))
+    (duplicate Test Two (fullProbe observerPair x) (witness u) (witness v)))
+  (pair (walk Test Table (stepCode observerPair) u (codeM x))
+    (query Test Two (smallProbe observerPair lookQ
+      (walk Test Table (stepCode observerPair) u (codeM x))) v)) :=
+  fun x u v (i : I) => pair (probeWalk u x @ i)
+    (lookQ (chain Table (codeM (walk Test State (stepState observerPair) (append Test u v) x))
+       (walk Test Table (stepCode observerPair) (append Test u v) (codeM x))
+       (walk Test Table (stepCode observerPair) v (walk Test Table (stepCode observerPair) u (codeM x)))
+       (probeWalk (append Test u v) x)
+       (walkAppend Test Table (stepCode observerPair) u v (codeM x)) @ i))
+def recoverProbes : (x y : State) ->
+  ((w : Word Test) -> Path Two
+    (query Test Two (fullProbe observerPair x) w)
+    (query Test Two (fullProbe observerPair y) w)) -> Path Table (codeM x) (codeM y) :=
+  fun x y h => recovers x y (fun p => h (single Test p))
+def checkedProbes : Sigma (e : Contexts) (Sigma (out : Table -> Two) (ProbeLaws (witness e) out)) :=
+  pack checkedContexts (pack lookQ (pair probeAnswers recoverProbes))

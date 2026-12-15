@@ -1,0 +1,2 @@
+def duplicateCode : (c : Table) -> Path Table
+  (tabulate (readTable (pair (first c) (first c)))) c := fun c => refl

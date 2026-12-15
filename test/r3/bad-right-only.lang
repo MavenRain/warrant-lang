@@ -1,0 +1,1 @@
+def onlySuffix : Related State Two states look rightBlind idle := fun p => refl

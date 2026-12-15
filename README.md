@@ -9,11 +9,12 @@ ties both results to the same carry bit. Change `<` to `<=` and the
 inputs `(0, 0)` distinguish the functions. A checker should explain
 that failure and let a reader replay it against the same C source.
 
-**S3.** The local checker proves one step of the adder for arbitrary
+**S4.** The local checker proves one step of the adder for arbitrary
 bits. It checks cubical proofs, replays them offline and checks bounds
 before it emits scalar Wasm. The [definition store](docs/STORE.md)
 keeps checked versions and their proofs in SQLite. An edit that breaks
-a proof leaves the previous root in place. The C11 inputs are pinned.
+a proof leaves the previous root in place. The [R3 examples](docs/R3.md)
+show which observations a finite summary preserves. The C11 inputs are pinned.
 C import and the proof about the two C functions are still ahead.
 
 warrant-lang will check proofs about a documented subset of C11.
@@ -27,6 +28,7 @@ zero-knowledge proofs of executions without lattice assumptions.
 | Task | Use | Example |
 |---|---|---|
 | Replay a proof today | This checkout | Check the sum and carry of a one-bit adder together. |
+| Check a history summary | This checkout | Parity survives adding a prefix and a suffix. Exact count distinguishes zero events from two. |
 | Change a checked definition | This checkout | Query its callers, try an edit and retrieve the failing obligation by key. |
 | Try bounded arithmetic today | This checkout | Compare a capped `addPrice` in the evaluator and Wasm. |
 | Check a claim about C11 | Read the design now. The first source proof is planned for S5. | Show that both carry tests agree on all input pairs. |
@@ -50,11 +52,16 @@ build/langc build proofs/safe.lang -o build/safe.wasm
 wasm-validate build/safe.wasm
 node test/run-wasm.mjs build/safe.wasm addPrice 19 23
 make check-store
+make r3
+build/langc check build/r3/contexts.lang
+build/langc prove build/r3/contexts.lang --expect kernel/goals/r3/suffixOrder.goal -o build/suffix.record
+build/langc replay build/r3/contexts.lang --expect kernel/goals/r3/suffixOrder.goal --offline build/suffix.record
+make check-s4
 make check
 ```
 
-The checker prints `ok`. Both proof commands print `PROVED` with
-the same four identities. The [goal](kernel/goals/adder.goal) comes
+Each source check prints `ok`. For each example, proof and replay print
+`PROVED` with the same four identities. The [adder goal](kernel/goals/adder.goal) comes
 from a separate review of the [statement](test/kernel/adder.lang).
 The record carries no authority to pick its own goal.
 
@@ -64,6 +71,19 @@ Both runs print `42`. The compiler checks every export on all unsigned
 before entry belongs to the S9 loader. The original uncapped addition
 in `examples/entries.lang` is refused by M0. The separate S1 comparison
 still tests the old kit's matching traps.
+
+## Why suffix order matters
+
+Put one suffix around another. The inner suffix lies next to the history. The
+[example](proofs/r3/contexts.lang) uses two constant functions that
+give different answers if swapped. The [second goal](kernel/goals/r3/suffixOrder.goal)
+compares the combined action with the two nested actions. One
+[negative case](test/r3/bad-suffix.lang) tries the wrong order.
+
+`make check-s4` also checks command trees and finite response queries.
+It proves the [zero and two example](proofs/r3/parity.lang) and expects
+`REFUTED BIT_WITNESS` for a separate false claim. The proof terms
+use internal types. They add no executable operation or public former.
 
 ## Try a checked edit
 

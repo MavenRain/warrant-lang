@@ -1,0 +1,2 @@
+def lengthTable : CountsThrough :=
+  pack (fun b => exact (short b)) (fun x => refl)

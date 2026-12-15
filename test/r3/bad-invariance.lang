@@ -1,0 +1,3 @@
+def arbitrary : (X : Type 1) -> (q : X -> Bit) ->
+  (f : X -> Bit) -> Respects X Bit q Bit f :=
+  fun X q f x y p => refl

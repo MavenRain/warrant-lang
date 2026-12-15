@@ -1,0 +1,2 @@
+-- The necessary equality at the shared class of zero and two events.
+def exactOnParity : Path Tally (exact zeroLog) (exact twoLog) := refl

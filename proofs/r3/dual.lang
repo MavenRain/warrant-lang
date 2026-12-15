@@ -1,0 +1,76 @@
+-- The cocell functor sends X to A times (E -> X). A position
+-- describes a finite request. Require Formed at the query boundary.
+def Co : Type 0 -> Type 0 -> Type 1 := fun E A => Spine E -> A
+def Co2 : Type 0 -> Type 0 -> Type 1 := fun E A => Spine E -> Co E A
+def Co3 : Type 0 -> Type 0 -> Type 1 := fun E A => Spine E -> Co2 E A
+def query : (E A : Type 0) -> Co E A -> Word E -> A := fun E A s w => s (witness w)
+def head : (E A : Type 0) -> Co E A -> A := fun E A s => s (empty E)
+def duplicate : (E A : Type 0) -> Co E A -> Co2 E A :=
+  fun E A s u v => s (cat E u v)
+def next : (E A : Type 0) -> Co E A -> E -> Co E A :=
+  fun E A s e => duplicate E A s (push E e (empty E))
+
+-- Write out the two levels to stay predicative.
+def outerHead : (E A : Type 0) -> Co2 E A -> Co E A := fun E A d => d (empty E)
+def heads : (E A : Type 0) -> Co2 E A -> Co E A :=
+  fun E A d u => head E A (d u)
+def outerDup : (E A : Type 0) -> Co2 E A -> Co3 E A :=
+  fun E A d u v => d (cat E u v)
+def duplicates : (E A : Type 0) -> Co2 E A -> Co3 E A :=
+  fun E A d u => duplicate E A (d u)
+def unfold : (E X A : Type 0) -> (X -> A) -> (X -> E -> X) -> X -> Co E A :=
+  fun E X A out step x u => out (runSpine E X step u x)
+def meter : (E X T : Type 0) -> (X -> E -> X) -> (T -> T) ->
+  Prod X T -> E -> Prod X T :=
+  fun E X T step tick s e => pair (step (first s) e) (tick (second s))
+def Prefix : Type 0 -> Type 0 := fun A => Prod A (Prod A A)
+def observe2 : (E A : Type 0) -> Co E A -> E -> E -> Prefix A :=
+  fun E A s e f => pair (head E A s)
+    (pair (query E A s (single E e)) (query E A s (cons E e (single E f))))
+def finish2 : (X A T : Type 0) -> (X -> A) -> X -> Prod X T -> Prod X T ->
+  Prod (Prefix A) T :=
+  fun X A T out x a b => pair (pair (out x) (pair (out (first a)) (out (first b)))) (second b)
+def afterOne : (E X A T : Type 0) -> (X -> A) -> (Prod X T -> E -> Prod X T) ->
+  X -> Prod X T -> E -> Prod (Prefix A) T :=
+  fun E X A T out step x a f => finish2 X A T out x a (step a f)
+def prefix2 : (E X A T : Type 0) -> (X -> A) -> (X -> E -> X) -> (T -> T) ->
+  X -> E -> E -> T -> Prod (Prefix A) T :=
+  fun E X A T out step tick x e f t => afterOne E X A T out (meter E X T step tick)
+    x (meter E X T step tick (pair x t) e) f
+def counits : (E A : Type 0) -> (s : Co E A) ->
+  Path (Prod (Co E A) (Co E A))
+    (pair (outerHead E A (duplicate E A s)) (heads E A (duplicate E A s)))
+    (pair s s) := fun E A s => refl
+def coassociate : (E A : Type 0) -> (s : Co E A) ->
+  Path (Co3 E A) (outerDup E A (duplicate E A s))
+    (duplicates E A (duplicate E A s)) := fun E A s => refl
+def produces : (E X A : Type 0) -> (out : X -> A) -> (step : X -> E -> X) -> (x : X) ->
+  Path (Prod A (E -> Co E A))
+    (pair (head E A (unfold E X A out step x)) (next E A (unfold E X A out step x)))
+    (pair (out x) (fun e => unfold E X A out step (step x e))) :=
+  fun E X A out step x => refl
+def uniquePrefix : (E X A : Type 0) -> (out : X -> A) -> (step : X -> E -> X) ->
+  (s : X -> Co E A) -> ((x : X) -> Path A (head E A (s x)) (out x)) ->
+  ((x : X) -> (e : E) -> Path (Co E A) (next E A (s x) e) (s (step x e))) ->
+  (w : Word E) -> (x : X) -> Path A (query E A (s x) w)
+    (query E A (unfold E X A out step x) w) :=
+  fun E X A out step s h n w => payload w
+    (fun u => (x : X) -> Path A (s x u) (unfold E X A out step x u)) h
+    (fun e u ih x (i : I) => hcomp A
+      (on (at0 i) (fun j => s x (push E e u))
+        (on (at1 i) (fun j => ih (step x e) @ j) emptySys))
+      ((n x e @ i) u))
+def work : (E X T : Type 0) -> (step : X -> E -> X) -> (tick : T -> T) ->
+  (w : Word E) -> (x : X) -> (t : T) -> Path (Prod X T)
+    (walk E (Prod X T) (meter E X T step tick) w (pair x t))
+    (pair (walk E X step w x) (walk E T (fun z e => tick z) w t)) :=
+  fun E X T step tick w => payload w
+    (fun u => (x : X) -> (t : T) -> Path (Prod X T)
+      (runSpine E (Prod X T) (meter E X T step tick) u (pair x t))
+      (pair (runSpine E X step u x) (runSpine E T (fun z e => tick z) u t)))
+    (fun x t => refl) (fun e u ih x t => ih (step x e) (tick t))
+def twoSteps : (E X A T : Type 0) -> (out : X -> A) -> (step : X -> E -> X) ->
+  (tick : T -> T) -> (x : X) -> (e f : E) -> (t : T) -> Path (Prod (Prefix A) T)
+    (prefix2 E X A T out step tick x e f t)
+    (pair (observe2 E A (unfold E X A out step x) e f) (tick (tick t))) :=
+  fun E X A T out step tick x e f t => refl

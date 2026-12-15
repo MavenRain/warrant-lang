@@ -1,0 +1,4 @@
+def tooShort : (E X T : Type 0) -> (step : X -> E -> X) -> (tick : T -> T) ->
+  (x : X) -> (e f : E) -> (t : T) -> Path T
+    (second (prefix2 E X X T (fun z => z) step tick x e f t)) (tick t) :=
+  fun E X T step tick x e f t => refl

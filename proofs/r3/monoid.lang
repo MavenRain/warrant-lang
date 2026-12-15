@@ -1,0 +1,142 @@
+def Units : (M : Type 0) -> M -> (M -> M -> M) -> Type 0 :=
+  fun M e op => (x : M) -> Path (Prod M M) (pair (op e x) (op x e)) (pair x x)
+def Associative : (M : Type 0) -> (M -> M -> M) -> Type 0 :=
+  fun M op => (x y z : M) -> Path M (op (op x y) z) (op x (op y z))
+def Monoid : Type 0 -> Type 0 :=
+  fun M => Sigma (e : M) (Sigma (op : M -> M -> M)
+    (Prod (Units M e op) (Associative M op)))
+def unit : (M : Type 0) -> Monoid M -> M := fun M m => witness m
+def mul : (M : Type 0) -> Monoid M -> M -> M -> M :=
+  fun M m => witness (payload m)
+def units : (M : Type 0) -> (m : Monoid M) -> Units M (unit M m) (mul M m) :=
+  fun M m => first (payload (payload m))
+def assoc : (M : Type 0) -> (m : Monoid M) -> Associative M (mul M m) :=
+  fun M m => second (payload (payload m))
+def productOf : (E M : Type 0) -> Monoid M -> (E -> M) -> Spine E -> M :=
+  fun E M m f u => u M (fun e => mul M m (f e)) (unit M m)
+def summarize : (E M : Type 0) -> Monoid M -> (E -> M) -> Word E -> M :=
+  fun E M m f w => productOf E M m f (witness w)
+
+-- Composition and a span with common endpoint. Both use cubical boxes.
+def chain : (A : Type 0) -> (x y z : A) -> Path A x y -> Path A y z -> Path A x z :=
+  fun A x y z p q (i : I) => hcomp A
+    (on (at0 i) (fun j => x) (on (at1 i) (fun j => q @ j) emptySys)) (p @ i)
+def through : (A : Type 0) -> (x y z : A) -> Path A x z -> Path A y z -> Path A x y :=
+  fun A x y z p q (i : I) => hcompBack A
+    (on (at0 i) (fun j => p @ j) (on (at1 i) (fun j => q @ j) emptySys)) z
+def atLeft : (M : Type 0) -> (m : Monoid M) -> (x : M) ->
+  Path M (mul M m (unit M m) x) x := fun M m x i => first (units M m x @ i)
+def atRight : (M : Type 0) -> (m : Monoid M) -> (x : M) ->
+  Path M (mul M m x (unit M m)) x := fun M m x i => second (units M m x @ i)
+def summaryEmpty : (E M : Type 0) -> (m : Monoid M) -> (f : E -> M) ->
+  Path M (summarize E M m f (nil E)) (unit M m) :=
+  fun E M m f => refl
+def summaryAppend : (E M : Type 0) -> (m : Monoid M) -> (f : E -> M) ->
+  (u v : Word E) -> Path M (summarize E M m f (append E u v))
+    (mul M m (summarize E M m f u) (summarize E M m f v)) :=
+  fun E M m f u v => payload u
+    (fun t => Path M (productOf E M m f (cat E t (witness v)))
+      (mul M m (productOf E M m f t) (summarize E M m f v)))
+    (through M (summarize E M m f v) (mul M m (unit M m) (summarize E M m f v))
+      (summarize E M m f v) refl (atLeft M m (summarize E M m f v)))
+    (fun e t ih => through M
+      (mul M m (f e) (productOf E M m f (cat E t (witness v))))
+      (mul M m (mul M m (f e) (productOf E M m f t)) (summarize E M m f v))
+      (mul M m (f e) (mul M m (productOf E M m f t) (summarize E M m f v)))
+      (fun i => mul M m (f e) (ih @ i))
+      (assoc M m (f e) (productOf E M m f t) (summarize E M m f v)))
+def Tw : Type 0 -> Type 0 := fun M => Prod M M
+def twUnit : (M : Type 0) -> Monoid M -> Tw M :=
+  fun M m => pair (unit M m) (unit M m)
+def twProduct : (M : Type 0) -> Monoid M -> Tw M -> Tw M -> Tw M :=
+  fun M m p q => pair (mul M m (first p) (first q)) (mul M m (second q) (second p))
+def swap : (M : Type 0) -> Tw M -> Tw M := fun M p => pair (second p) (first p)
+def act : (M : Type 0) -> Monoid M -> Tw M -> M -> M :=
+  fun M m p x => mul M m (first p) (mul M m x (second p))
+def Related : (M O : Type 0) -> Monoid M -> (M -> O) -> M -> M -> Type 0 :=
+  fun M O m o x y => (p : Tw M) -> Path O (o (act M m p x)) (o (act M m p y))
+def twUnits : (M : Type 0) -> (m : Monoid M) ->
+  (p : Tw M) -> Path (Prod (Tw M) (Tw M))
+    (pair (twProduct M m (twUnit M m) p) (twProduct M m p (twUnit M m))) (pair p p) :=
+  fun M m p (i : I) =>
+    pair (pair (atLeft M m (first p) @ i) (atRight M m (second p) @ i))
+         (pair (atRight M m (first p) @ i) (atLeft M m (second p) @ i))
+def twAssoc : (M : Type 0) -> (m : Monoid M) -> (p q r : Tw M) ->
+  Path (Tw M) (twProduct M m (twProduct M m p q) r) (twProduct M m p (twProduct M m q r)) :=
+  fun M m p q r (i : I) => pair (assoc M m (first p) (first q) (first r) @ i)
+    (hcompBack M
+      (on (at0 i) (fun j => mul M m (second r) (mul M m (second q) (second p)))
+      (on (at1 i) (fun j => assoc M m (second r) (second q) (second p) @ j) emptySys))
+      (mul M m (second r) (mul M m (second q) (second p))))
+def twisted : (M : Type 0) -> Monoid M -> Monoid (Tw M) :=
+  fun M m => pack (twUnit M m) (pack (twProduct M m) (pair (twUnits M m) (twAssoc M m)))
+def swapped : (M : Type 0) -> (p : Tw M) ->
+  Path (Tw M) (swap M (swap M p)) p := fun M p => refl
+def reversal : (M : Type 0) -> (m : Monoid M) -> (p q : Tw M) ->
+  Path (Tw M) (swap M (twProduct M m p q)) (twProduct M m (swap M q) (swap M p)) :=
+  fun M m p q => refl
+def actionUnit : (M : Type 0) -> (m : Monoid M) -> (x : M) ->
+  Path M (act M m (twUnit M m) x) x :=
+  fun M m x (i : I) => atLeft M m (atRight M m x @ i) @ i
+def rightSpine : (M : Type 0) -> (m : Monoid M) -> (c x d b : M) ->
+  Path M (mul M m (mul M m c (mul M m x d)) b) (mul M m c (mul M m x (mul M m d b))) :=
+  fun M m c x d b => chain M (mul M m (mul M m c (mul M m x d)) b)
+    (mul M m c (mul M m (mul M m x d) b)) (mul M m c (mul M m x (mul M m d b)))
+    (assoc M m c (mul M m x d) b) (fun i => mul M m c (assoc M m x d b @ i))
+def actionProduct : (M : Type 0) -> (m : Monoid M) -> (p q : Tw M) -> (x : M) ->
+  Path M (act M m (twProduct M m p q) x) (act M m p (act M m q x)) :=
+  fun M m p q x (i : I) => hcompBack M
+    (on (at0 i) (fun j => assoc M m (first p) (first q)
+        (mul M m x (mul M m (second q) (second p))) @ j)
+    (on (at1 i) (fun j => mul M m (first p)
+        (rightSpine M m (first q) x (second q) (second p) @ j)) emptySys))
+    (mul M m (first p) (mul M m (first q) (mul M m x (mul M m (second q) (second p)))))
+
+def now : (M O : Type 0) -> (m : Monoid M) -> (o : M -> O) -> (x y : M) ->
+  Related M O m o x y -> Path O (o x) (o y) :=
+  fun M O m o x y h (i : I) => hcomp O
+    (on (at0 i) (fun j => o (actionUnit M m x @ j))
+      (on (at1 i) (fun j => o (actionUnit M m y @ j)) emptySys))
+    (h (twUnit M m) @ i)
+def contextual : (M O : Type 0) -> (m : Monoid M) -> (o : M -> O) -> (x y : M) ->
+  Related M O m o x y -> (q : Tw M) ->
+  (p : Tw M) -> Path O (o (act M m p (act M m q x))) (o (act M m p (act M m q y))) :=
+  fun M O m o x y h q p (i : I) => hcomp O
+    (on (at0 i) (fun j => o (actionProduct M m p q x @ j))
+      (on (at1 i) (fun j => o (actionProduct M m p q y @ j)) emptySys))
+    (h (twProduct M m p q) @ i)
+def changeEnds : (M O : Type 0) -> (m : Monoid M) -> (o : M -> O) ->
+  (x y a b : M) -> Related M O m o x y -> Path M x a -> Path M y b ->
+  Related M O m o a b :=
+  fun M O m o x y a b h l r p (i : I) => hcomp O
+    (on (at0 i) (fun j => o (act M m p (l @ j)))
+      (on (at1 i) (fun j => o (act M m p (r @ j))) emptySys))
+    (h p @ i)
+def multiplyRelated : (M O : Type 0) -> (m : Monoid M) -> (o : M -> O) ->
+  (a b x y : M) -> Related M O m o a b -> Related M O m o x y ->
+  (p : Tw M) -> Path O (o (act M m p (mul M m a x))) (o (act M m p (mul M m b y))) :=
+  fun M O m o a b x y h k p => chain O
+    (o (act M m p (mul M m a x))) (o (act M m p (mul M m b x))) (o (act M m p (mul M m b y)))
+    (changeEnds M O m o
+      (act M m (pair (unit M m) x) a) (act M m (pair (unit M m) x) b)
+      (mul M m a x) (mul M m b x)
+      (contextual M O m o a b h (pair (unit M m) x))
+      (atLeft M m (mul M m a x)) (atLeft M m (mul M m b x)) p)
+    (changeEnds M O m o
+      (act M m (pair b (unit M m)) x) (act M m (pair b (unit M m)) y)
+      (mul M m b x) (mul M m b y)
+      (contextual M O m o x y k (pair b (unit M m)))
+      (fun i => mul M m b (atRight M m x @ i))
+      (fun i => mul M m b (atRight M m y @ i)) p)
+def xorUnits : (x : Bit) -> Path (Prod Bit Bit)
+  (pair (bitXor b0 x) (bitXor x b0)) (pair x x) :=
+  fun x => elimBit (fun b => Path (Prod Bit Bit)
+    (pair (bitXor b0 b) (bitXor b b0)) (pair b b)) refl refl x
+def XorAt : Bit -> Bit -> Bit -> Type 0 :=
+  fun x y z => Path Bit (bitXor (bitXor x y) z) (bitXor x (bitXor y z))
+def xorAssoc : (x y z : Bit) -> Path Bit
+  (bitXor (bitXor x y) z) (bitXor x (bitXor y z)) :=
+  fun x y z => elimBit (fun a => XorAt a y z) refl
+    (elimBit (fun b => XorAt b1 b z) refl
+      (elimBit (fun c => XorAt b1 b1 c) refl refl z) y) x
+def xorMonoid : Monoid Bit := pack b0 (pack bitXor (pair xorUnits xorAssoc))

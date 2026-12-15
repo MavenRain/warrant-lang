@@ -1,0 +1,3 @@
+def forget : (S : Signature) -> (t : Tree S Bit) ->
+  Path (Tree S Bit) (bindT S Bit Bit t (fun b => leaf S Bit b0)) t :=
+  fun S t => refl

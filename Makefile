@@ -32,7 +32,7 @@ INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md do
          kernel/prelude.lang $(PROFILE) $(KH) $(DRIVER) $(SQLITE_INPUTS)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
-.PHONY: check-sqlite check-store
+.PHONY: check-sqlite check-store r3 check-s4
 
 build: build/langc build/fronttool
 
@@ -92,6 +92,7 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS) | check-host
 	$(TCC) $(CFLAGS) -o build/fronttool $(FRONT_TOOL)
 
 check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
+	$(CC) $(CLANG_FLAGS) test/s4.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
 	$(CC) $(CLANG_FLAGS) test/m0-limits.c test/m0-digest.c test/m0.c
@@ -158,7 +159,32 @@ check-store: check-pins
 	$(TCC) $(CFLAGS) $(KFLAGS) -o build/s3-tests test/s3.c $(SQLITE)
 	build/s3-tests
 
-check: check-clang check-profile check-m0 check-store kit
+# Plain ordered submissions. No imports, generated laws or new prelude.
+R3 = build/r3/cell.lang build/r3/dual.lang build/r3/contexts.lang
+# A newer scratch submission must never hide changes to a reviewed source.
+.PHONY: $(R3) build/r3/counter.lang build/r3/repair.lang build/s4-tests
+build/r3/cell.lang: proofs/r3/quotient.lang proofs/r3/table.lang proofs/r3/tree.lang proofs/r3/command.lang
+build/r3/dual.lang: proofs/r3/quotient.lang proofs/r3/word.lang proofs/r3/monoid.lang \
+                    proofs/r3/parity.lang proofs/r3/dual.lang proofs/r3/responses.lang
+build/r3/contexts.lang: proofs/r3/quotient.lang proofs/r3/table.lang proofs/r3/word.lang \
+                        proofs/r3/monoid.lang proofs/r3/contexts.lang proofs/r3/dual.lang \
+                        proofs/r3/probes.lang
+build/r3/counter.lang: build/r3/dual.lang test/r3/counter.lang
+build/r3/repair.lang: test/r3/dual-change.lang proofs/r3/responses.lang
+$(R3) build/r3/counter.lang build/r3/repair.lang: Makefile
+	mkdir -p build/r3
+	cat $(filter %.lang,$^) > $@.new
+	mv $@.new $@
+
+r3: $(R3) build/r3/counter.lang build/r3/repair.lang
+
+build/s4-tests: test/s4.c test/s4-model.h | check-host
+	$(TCC) $(CFLAGS) -o $@ test/s4.c
+
+check-s4: check-pins r3 build/s4-tests
+	build/s4-tests
+
+check: check-clang check-profile check-m0 check-store check-s4 kit
 
 clean:
 	rm -rf build

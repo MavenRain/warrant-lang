@@ -1,0 +1,2 @@
+def missingRow : (c : Table) -> Path Table (classes (stop (first (first c)))) c :=
+  fun c => refl

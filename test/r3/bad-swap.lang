@@ -1,0 +1,3 @@
+def sameOrder : (M : Type 0) -> (m : Monoid M) -> (p q : Tw M) ->
+  Path (Tw M) (swap M (twProduct M m p q)) (twProduct M m (swap M p) (swap M q)) :=
+  fun M m p q => refl

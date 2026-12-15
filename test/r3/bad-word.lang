@@ -1,0 +1,1 @@
+def bareWord : (E : Type 0) -> Spine E -> Word E := fun E w => w

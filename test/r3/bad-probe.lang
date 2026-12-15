@@ -1,0 +1,3 @@
+def staleReply : Path Two
+  (query Test Two (fullProbe observerPair idle)
+    (single Test (pair forceLeft forceRight))) (look idle) := refl

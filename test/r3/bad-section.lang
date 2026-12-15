@@ -1,0 +1,6 @@
+def omitSection : Bit -> Log := fun c => zeroLog
+def omitOdd : Finite Log Bit b0 :=
+  pack (pair parity (pair parity (pair (fun s => s) (pair (fun s => s) omitSection))))
+    (pair (pack 2 refl) (pair bitSet (pair
+      (fun c => elimBit (fun b => Path Two (pair b (parity (omitSection b))) (pair b b)) refl refl c)
+      (fun x => refl))))

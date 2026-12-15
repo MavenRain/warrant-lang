@@ -1,0 +1,2 @@
+def erasedEvent : (x : Log) -> (e : Bit) ->
+  Path Bit (parity (extend x e)) (parity x) := fun x e => addHistory x (single Bit e)

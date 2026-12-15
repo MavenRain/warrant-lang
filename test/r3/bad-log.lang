@@ -1,0 +1,1 @@
+def eraseLog : Path Log zeroLog twoLog := refl

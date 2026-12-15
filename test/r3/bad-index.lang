@@ -1,0 +1,1 @@
+def tooFew : Path Bit (natLe (rank b1 (pair (pair b1 b1) (pair b1 b1))) 14) b1 := refl

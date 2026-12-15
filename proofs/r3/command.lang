@@ -1,0 +1,159 @@
+-- Classes are the four truth values for arbitrary postconditions.
+def returnQ : Bit -> Table := fun x => tabulate (fun p => p x)
+def bindObs : Table -> (Bit -> Table) -> Observation :=
+  fun c k p => readTable c (fun x => readTable (k x) p)
+def bindQ : Table -> (Bit -> Table) -> Table := fun c k => tabulate (bindObs c k)
+def mapQ : (Bit -> Bit) -> Table -> Table :=
+  fun f c => bindQ c (fun x => returnQ (f x))
+
+-- Stops have no possible response. A guarded choice has four
+-- replies, for the guard, the test, the low arm and the high arm.
+def Answers : Bit -> Type 0 :=
+  fun tag => elimBit (fun b => Type 0) (Path Bit b0 b1) Two tag
+def machine : Signature := pack Two (fun c => Answers (first c))
+def Program : Type 1 := Tree machine Bit
+def rule : (tag : Bit) -> Bit -> (Answers tag -> Bit) -> Bit :=
+  fun tag v => elimBit (fun b => (Answers b -> Bit) -> Bit)
+    (fun h => v)
+    (fun h => row v (row (h (pair b1 b0)) (h (pair b1 b1)) (h (pair b0 b1)))
+      (h (pair b0 b0))) tag
+def decide : Algebra machine Bit := fun c => rule (first c) (second c)
+def run : Program -> Observation := fun t p => foldT machine Bit Bit p decide t
+def classes : Program -> Table := fun t => tabulate (run t)
+def nodeQ : (c : Op machine) -> (Reply machine c -> Table) -> Table :=
+  fun c k => tabulate (fun p => decide c (fun r => readTable (k r) p))
+
+def stop : Bit -> Program :=
+  fun v => nodeT machine Bit (pair b0 v) (fun impossible => leaf machine Bit (apart impossible Bit))
+def switchT : Program -> Program -> Program -> Program :=
+  fun test low high => nodeT machine Bit (pair b1 b0)
+    (fun r => elimBit (fun b => Program)
+      (elimBit (fun b => Program) (stop b1) test (second r))
+      (elimBit (fun b => Program) low high (second r)) (first r))
+def branchTable : Two -> Program :=
+  fun v => switchT (leaf machine Bit b1) (stop (first v)) (stop (second v))
+def representT : Table -> Program :=
+  fun c => switchT (leaf machine Bit b0) (branchTable (first c)) (branchTable (second c))
+-- Check the laws on the finite carrier too.
+def tableLeft : (x : Bit) -> (k : Bit -> Table) ->
+  Path Table (bindQ (returnQ x) k) (k x) :=
+  fun x k (i : I) => tabulate (fun p =>
+    (tableCovers (fun q => q x) @ i) (fun a => readTable (k a) p))
+def tableRight : (c : Table) -> Path Table (bindQ c returnQ) c :=
+  fun c (i : I) => tabulate (fun p =>
+    readTable c (fun x => (tableCovers (fun q => q x) @ i) p))
+def tableAssoc : (c : Table) -> (k l : Bit -> Table) ->
+  Path Table (bindQ (bindQ c k) l) (bindQ c (fun b => bindQ (k b) l)) :=
+  fun c k l (i : I) => hcompBack Table
+    (on (at0 i) (fun j => tabulate (fun p =>
+      (tableCovers (bindObs c k) @ j) (fun b => readTable (l b) p)))
+    (on (at1 i) (fun j => tabulate (fun p =>
+      readTable c (fun x => (tableCovers (bindObs (k x) l) @ j) p))) emptySys))
+    (tabulate (fun p => readTable c
+      (fun x => readTable (k x) (fun b => readTable (l b) p))))
+
+-- In particular none of the four continuation tests can turn failure
+-- into success. The same holds after arbitrary substitution.
+def stops : (v : Bit) -> (k : Bit -> Program) -> (p : Bit -> Bit) ->
+  Path (Prod Bit Bit) (pair (run (stop v) p)
+    (run (bindT machine Bit Bit (stop v) k) p)) (pair v v) :=
+  fun v k p => refl
+def reachable : (c : Table) -> Path Table (classes (representT c)) c :=
+  fun c => refl
+def requests : (c : Op machine) -> (k : Reply machine c -> Program) ->
+  Path Table (nodeQ c (fun r => classes (k r))) (classes (nodeT machine Bit c k)) :=
+  fun c k => refl
+def continuations : (t : Program) -> (k : Bit -> Program) ->
+  Path Table (bindQ (classes t) (fun x => classes (k x)))
+    (classes (bindT machine Bit Bit t k)) :=
+  fun t k (i : I) => tabulate (fun p =>
+    (tableCovers (run t) @ i) (fun x => (tableCovers (run (k x)) @ i) p))
+def maps : (f : Bit -> Bit) -> (t : Program) ->
+  Path Table (mapQ f (classes t)) (classes (mapT machine Bit Bit f t)) :=
+  fun f t => continuations t (fun x => leaf machine Bit (f x))
+def interpreter : (t : Program) -> (p : Bit -> Bit) ->
+  Path Bit (readTable (classes t) p) (foldT machine Bit Bit p decide t) :=
+  fun t p (i : I) => (tableCovers (run t) @ i) p
+-- All evidence is part of a value. Both the syntax and the response
+-- equations below depend on the signature packed at the front.
+def CellImage : Signature -> Type 1 :=
+  fun S => Finite (Tree S Bit) Observation b1
+def observeC : (S : Signature) -> CellImage S -> Tree S Bit -> Observation :=
+  fun S => observe (Tree S Bit) Observation b1
+def classC : (S : Signature) -> CellImage S -> Tree S Bit -> Table :=
+  fun S => classify (Tree S Bit) Observation b1
+def handle : (S : Signature) -> Algebra S Bit ->
+  (c : Op S) -> (Reply S c -> Table) -> Table :=
+  fun S g c k => tabulate (fun p => g c (fun r => readTable (k r) p))
+def QueryRule : (S : Signature) -> Algebra S Bit -> CellImage S -> Type 1 :=
+  fun S g d => (t : Tree S Bit) -> (p : Bit -> Bit) -> Path Two
+    (pair (readTable (classC S d t) p) (observeC S d t p))
+    (pair (foldT S Bit Bit p g t) (foldT S Bit Bit p g t))
+def Obligations : (S : Signature) -> Algebra S Bit -> Tree S Bit -> CellImage S -> Type 1 :=
+  fun S g fail d =>
+    Prod (QueryRule S g d)
+    (Prod ((x : Bit) -> Path Table (returnQ x) (classC S d (leaf S Bit x)))
+    (Prod ((c : Op S) -> (k : Reply S c -> Tree S Bit) ->
+      Path Table (handle S g c (fun r => classC S d (k r)))
+        (classC S d (nodeT S Bit c k)))
+    (Prod ((t : Tree S Bit) -> (k : Bit -> Tree S Bit) ->
+      Path Table (bindQ (classC S d t) (fun b => classC S d (k b)))
+        (classC S d (bindT S Bit Bit t k)))
+    (Prod ((f : Bit -> Bit) -> (t : Tree S Bit) ->
+      Path Table (mapQ f (classC S d t)) (classC S d (mapT S Bit Bit f t)))
+      ((k : Bit -> Tree S Bit) -> (p : Bit -> Bit) -> Path Two
+        (pair (observeC S d fail p) (observeC S d (bindT S Bit Bit fail k) p))
+        (pair b0 b0))))))
+def Instance : Signature -> Type 1 :=
+  fun S => Sigma (g : Algebra S Bit) (Sigma (fail : Tree S Bit)
+    (Sigma (d : CellImage S) (Obligations S g fail d)))
+def Cell : Type 1 := Sigma (S : Signature) (Instance S)
+def failureCode : Bit := b0
+def cellImage : CellImage machine :=
+  pack (pair run (pair classes (pair readTable (pair tabulate representT))))
+    (pair (pack 16 refl) (pair (codesSet b1)
+      (pair (fun c i => pair (tableIndex c @ i) (reachable c @ i))
+        (fun t i => pair (tableCovers (run t) @ i) (classes t)))))
+def checkedCell : Sigma (S : Signature) (Instance S) :=
+  pack machine (pack decide (pack (stop failureCode)
+    (pack cellImage (pair (fun t p i => pair (interpreter t p @ i) (run t p))
+      (pair (fun x => refl) (pair requests
+        (pair continuations (pair maps (stops failureCode)))))))))
+def dictionary : (e : Cell) -> CellImage (witness e) :=
+  fun e => witness (payload (payload (payload e)))
+-- Name the projection before instantiating its dependent arguments.
+def queryLaw : (S : Signature) -> (g : Algebra S Bit) -> (fail : Tree S Bit) ->
+  (d : CellImage S) -> Obligations S g fail d ->
+  (t : Tree S Bit) -> (p : Bit -> Bit) -> Path Two
+    (pair (readTable (classC S d t) p) (observeC S d t p))
+    (pair (foldT S Bit Bit p g t) (foldT S Bit Bit p g t)) :=
+  fun S g fail d laws => first laws
+def passCell : (e : Cell) -> (t : Tree (witness e) Bit) ->
+  (p : Bit -> Bit) -> Path Two
+  (pair (readTable (classC (witness e) (dictionary e) t) p)
+        (observeC (witness e) (dictionary e) t p))
+  (pair (foldT (witness e) Bit Bit p (witness (payload e)) t)
+        (foldT (witness e) Bit Bit p (witness (payload e)) t)) :=
+  fun e => queryLaw (witness e) (witness (payload e)) (witness (payload (payload e)))
+    (dictionary e) (payload (payload (payload (payload e))))
+def afterPassing : (t : Program) -> (p : Bit -> Bit) ->
+  Path Two (pair (readTable (classes t) p) (run t p))
+    (pair (foldT machine Bit Bit p decide t) (foldT machine Bit Bit p decide t)) :=
+  passCell checkedCell
+def failureTest : Bit :=
+  bitNot (readTable (classC (witness checkedCell) (dictionary checkedCell)
+    (witness (payload (payload checkedCell)))) (fun x => b1))
+-- Charge each leaf and each command once. Visit all four children
+-- of a guarded choice, irrespective of the chosen observation.
+def visit : (T : Type 0) -> (T -> T) -> (tag : Bit) -> (Answers tag -> T -> T) -> T -> T :=
+  fun T tick tag => elimBit (fun b => (Answers b -> T -> T) -> T -> T)
+    (fun h => tick)
+    (fun h z => tick (h (pair b0 b0) (h (pair b0 b1)
+      (h (pair b1 b0) (h (pair b1 b1) z))))) tag
+def treeCost : Program -> (T : Type 0) -> (T -> T) -> T -> T :=
+  fun t T tick =>
+    foldT machine Bit (T -> T) (fun b => tick) (fun c => visit T tick (first c)) t
+def thirteen : (c : Table) -> (T : Type 0) -> (tick : T -> T) -> (z : T) ->
+  Path T (treeCost (representT c) T tick z)
+    (tick (tick (tick (tick (tick (tick (tick (tick (tick (tick (tick (tick (tick z))))))))))))) :=
+  fun c T tick z => refl

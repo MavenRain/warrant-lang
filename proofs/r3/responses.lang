@@ -1,0 +1,140 @@
+def initial : Path Bit (parity (nil Bit)) b0 := refl
+def addHistory : (u v : Log) ->
+  Path Bit (parity (append Bit u v)) (bitXor (parity u) (parity v)) :=
+  summaryAppend Bit Bit xorMonoid mark
+def advance : (u : Log) -> (e : Bit) ->
+  Path Bit (parity (extend u e)) (transition (parity u) e) :=
+  fun u e => addHistory u (single Bit e)
+def contextLaw : (a x b : Log) ->
+  Path Bit (parity (surround a x b)) (act Bit xorMonoid (pair (parity a) (parity b)) (parity x)) :=
+  fun a x b => chain Bit (parity (surround a x b))
+    (bitXor (parity a) (parity (append Bit x b)))
+    (bitXor (parity a) (bitXor (parity x) (parity b)))
+    (addHistory a (append Bit x b)) (fun i => bitXor (parity a) (addHistory x b @ i))
+def parityBoth : (x y : Log) -> Path Bit (parity x) (parity y) -> (a b : Log) ->
+  Path Bit (parity (surround a x b)) (parity (surround a y b)) :=
+  fun x y p a b (i : I) => hcompBack Bit
+    (on (at0 i) (fun j => contextLaw a x b @ j)
+      (on (at1 i) (fun j => contextLaw a y b @ j) emptySys))
+    (act Bit xorMonoid (pair (parity a) (parity b)) (p @ i))
+def recoverParity : (x y : Log) ->
+  ((a b : Log) -> Path Bit (parity (surround a x b)) (parity (surround a y b))) ->
+  Path Bit (parity x) (parity y) := fun x y h => h (nil Bit) (nil Bit)
+def twice : (s : Bit) -> Path Bit (bitXor (bitXor s b1) b1) s :=
+  fun s => elimBit (fun a => Path Bit (bitXor (bitXor a b1) b1) a) refl refl s
+def noChange : (x : Log) -> (e f : Bit) -> Path Bit (parity (extend (extend x e) f)) (parity x) :=
+  fun x e f => chain Bit (parity (extend (extend x e) f))
+    (bitXor (parity (extend x e)) b1) (parity x) (advance (extend x e) f)
+    (chain Bit (bitXor (parity (extend x e)) b1) (bitXor (bitXor (parity x) b1) b1)
+      (parity x) (fun i => bitXor (advance x e @ i) b1) (twice (parity x)))
+-- Source by concatenation. Implementation by a one-bit machine.
+def responses : Log -> Co Bit Bit :=
+  fun x t => productOf Bit Bit xorMonoid mark (cat Bit (witness x) t)
+def fromClass : Bit -> Co Bit Bit :=
+  unfold Bit Bit Bit (fun s => s) transition
+def ofSpine : Spine Bit -> Bit := productOf Bit Bit xorMonoid mark
+def walkParity : (v : Log) -> (s : Bit) ->
+  Path Bit (bitXor s (parity v)) (walk Bit Bit transition v s) :=
+  fun v => payload v
+    (fun t => (s : Bit) -> Path Bit (bitXor s (ofSpine t)) (fromClass s t))
+    (atRight Bit xorMonoid)
+    (fun e t ih s => chain Bit (bitXor s (bitXor b1 (ofSpine t)))
+      (bitXor (transition s e) (ofSpine t)) (fromClass (transition s e) t)
+      (through Bit (bitXor s (bitXor b1 (ofSpine t))) (bitXor (transition s e) (ofSpine t))
+        (bitXor s (bitXor b1 (ofSpine t))) refl (xorAssoc s b1 (ofSpine t)))
+      (ih (transition s e)))
+
+-- A different observer discloses the old count test on the next
+-- request. The initial bit alone cannot specify its residual.
+def delayed : Log -> Co Bit Bit :=
+  fun x => unfold Bit Two Bit (fun s => first s) (fun s e => pair (second s) (second s))
+    (pair (parity x) (many (exact x)))
+def later : Log -> Bit -> Bit := fun x e => head Bit Bit (next Bit Bit (delayed x) e)
+-- The original history and the residual reached by the finite
+-- machine agree for every finite request.
+def evolves : (u v : Log) ->
+  Path Bit (parity (append Bit u v)) (walk Bit Bit transition v (parity u)) :=
+  fun u v => chain Bit (parity (append Bit u v)) (bitXor (parity u) (parity v))
+    (walk Bit Bit transition v (parity u)) (addHistory u v) (walkParity v (parity u))
+def residuals : (x u v : Log) -> Path Two
+  (pair (duplicate Bit Bit (responses x) (witness u) (witness v))
+        (query Bit Bit (responses (append Bit x u)) v))
+  (pair (query Bit Bit (fromClass (walk Bit Bit transition u (parity x))) v)
+        (query Bit Bit (fromClass (walk Bit Bit transition u (parity x))) v)) :=
+  fun x u v (i : I) => pair
+    (chain Bit (parity (append Bit x (append Bit u v)))
+      (walk Bit Bit transition (append Bit u v) (parity x))
+      (walk Bit Bit transition v (walk Bit Bit transition u (parity x)))
+      (evolves x (append Bit u v)) (walkAppend Bit Bit transition u v (parity x)) @ i)
+    (chain Bit (parity (append Bit (append Bit x u) v))
+      (walk Bit Bit transition v (parity (append Bit x u)))
+      (walk Bit Bit transition v (walk Bit Bit transition u (parity x)))
+      (evolves (append Bit x u) v)
+      (fun j => walk Bit Bit transition v (evolves x u @ j)) @ i)
+def stable : (x y : Log) -> Path Bit (parity x) (parity y) ->
+  (v : Log) -> Path Bit (query Bit Bit (responses x) v) (query Bit Bit (responses y) v) :=
+  fun x y p v => parityBoth x y p zeroLog v
+def delayedWitness : (e : Bit) -> Path (Prod Two Two)
+  (pair (pair (head Bit Bit (delayed zeroLog)) (head Bit Bit (delayed twoLog)))
+        (pair (later zeroLog e) (later twoLog e)))
+  (pair (pair b0 b0) (pair b0 b1)) := fun e => refl
+def impossibleFuture : (e : Bit) ->
+  Respects Log Bit parity Bit (fun x => later x e) -> Path Bit b0 b1 :=
+  fun e h => h zeroLog twoLog refl
+-- A cocell with Bit output and a two-state finite realization.
+def Machine : Type 1 := Sigma (E : Type 0) (Prod (Bit -> Bit) (Bit -> E -> Bit))
+def Input : Machine -> Type 0 := fun m => witness m
+def Output : Machine -> Bit -> Bit := fun m => first (payload m)
+def move : (m : Machine) -> Bit -> Input m -> Bit := fun m => second (payload m)
+def Model : Type 0 -> Type 1 :=
+  fun E => Prod (Finite (Word E) Bit b0) (Word E -> Co E Bit)
+def stateOf : (E : Type 0) -> Model E -> Word E -> Bit :=
+  fun E d => classify (Word E) Bit b0 (first d)
+def outputOf : (E : Type 0) -> Model E -> Word E -> Bit :=
+  fun E d => observe (Word E) Bit b0 (first d)
+def Reached : (m : Machine) -> Model (Input m) -> Word (Input m) -> Word (Input m) -> Bit :=
+  fun m d x u => walk (Input m) Bit (move m) u (stateOf (Input m) d x)
+def Contract : (m : Machine) -> Model (Input m) -> Type 1 :=
+  fun m d =>
+    Prod (Path Bit (stateOf (Input m) d (nil (Input m))) b0)
+    (Prod ((x : Word (Input m)) -> (e : Input m) ->
+      Path Bit (stateOf (Input m) d (append (Input m) x (single (Input m) e)))
+        (move m (stateOf (Input m) d x) e))
+    (Prod ((x u : Word (Input m)) -> Path Two
+      (pair (stateOf (Input m) d (append (Input m) x u))
+            (outputOf (Input m) d (append (Input m) x u)))
+      (pair (Reached m d x u) (Output m (Reached m d x u))))
+      ((x u v : Word (Input m)) -> Path Two
+        (pair (duplicate (Input m) Bit (second d x) (witness u) (witness v))
+              (query (Input m) Bit (second d (append (Input m) x u)) v))
+        (pair (Output m (walk (Input m) Bit (move m) v (Reached m d x u)))
+              (Output m (walk (Input m) Bit (move m) v (Reached m d x u)))))))
+def Dual : Type 1 := Sigma (m : Machine) (Sigma (d : Model (Input m)) (Contract m d))
+def parityImage : Finite Log Bit b0 :=
+  pack (pair parity (pair parity (pair (fun s => s) (pair (fun s => s) short))))
+    (pair (pack 2 refl) (pair bitSet (pair
+      (fun c => elimBit (fun b => Path Two (pair b (parity (short b))) (pair b b)) refl refl c)
+      (fun x => refl))))
+def responder : Machine := pack Bit (pair (fun s => s) transition)
+def checkedDual : Sigma (m : Machine) (Sigma (d : Model (Input m)) (Contract m d)) :=
+  pack responder (pack (pair parityImage responses)
+  (pair initial (pair advance (pair
+    (fun x u i => pair (evolves x u @ i) (evolves x u @ i)) residuals))))
+def byClass : (u : Log) -> Sigma (g : Bit -> Bit) (Coherence Log Bit parity Bit
+  (fun x => query Bit Bit (responses x) u) (fun x y p => stable x y p u) g) :=
+  fun u => descend Log Bit b0 parityImage Bit bitSet
+    (fun x => query Bit Bit (responses x) u) (fun x y p => stable x y p u)
+def passDual : (e : Dual) -> (x u : Word (Input (witness e))) ->
+  Path Two (pair (stateOf (Input (witness e)) (witness (payload e))
+      (append (Input (witness e)) x u))
+    (outputOf (Input (witness e)) (witness (payload e))
+      (append (Input (witness e)) x u)))
+    (pair (Reached (witness e) (witness (payload e)) x u)
+      (Output (witness e) (Reached (witness e) (witness (payload e)) x u))) :=
+  fun e => first (second (second (payload (payload e))))
+def afterDual : (x u : Log) -> Path Two
+  (pair (parity (append Bit x u)) (query Bit Bit (responses x) u))
+  (pair (walk Bit Bit transition u (parity x))
+        (query Bit Bit (fromClass (parity x)) u)) :=
+  passDual checkedDual
+def dualTest : Bit := stateOf Bit (witness (payload checkedDual)) (single Bit b1)

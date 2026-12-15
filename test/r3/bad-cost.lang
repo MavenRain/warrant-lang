@@ -1,0 +1,2 @@
+def justRoot : (c : Table) -> (T : Type 0) -> (tick : T -> T) -> (z : T) ->
+  Path T (treeCost (representT c) T tick z) (tick z) := fun c T tick z => refl

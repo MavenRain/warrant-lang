@@ -1,0 +1,2 @@
+def wrongReply : (S : Signature) -> (c : Op S) -> (Reply S c -> Bit) -> Bit :=
+  fun S c k => k b0

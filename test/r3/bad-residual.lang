@@ -1,0 +1,1 @@
+def sameStream : Path (Co Bit Bit) (delayed zeroLog) (delayed twoLog) := refl

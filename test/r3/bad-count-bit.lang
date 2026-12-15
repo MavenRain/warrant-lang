@@ -1,0 +1,1 @@
+def countEquality : Path Nat (probe (exact zeroLog)) (probe (exact twoLog)) := refl

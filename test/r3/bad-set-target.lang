@@ -1,0 +1,4 @@
+def unrestricted : (X : Type 1) -> (q : X -> Bit) -> (rep : Bit -> X) ->
+  (s : (c : Bit) -> Path Bit (q (rep c)) c) -> (Y : Type 0) ->
+  (f : X -> Y) -> (h : Respects X Bit q Y f) -> Descent X Bit q Y f h :=
+  fun X q rep s Y f h => eliminate X Bit q rep s bitSet Y bitSet f h

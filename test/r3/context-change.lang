@@ -1,0 +1,1 @@
+def makeHistory : Table -> Word State := fun c => single State (pair (decodeTable c) b1)

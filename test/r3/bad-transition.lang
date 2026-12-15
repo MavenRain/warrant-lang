@@ -1,0 +1,2 @@
+def forgetState : (x v : Log) -> Path Bit (query Bit Bit (responses x) v)
+  (query Bit Bit (fromClass b0) v) := fun x v => evolves x v

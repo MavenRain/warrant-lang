@@ -1,0 +1,4 @@
+def wrongStep : (E X : Type 0) -> (step : X -> E -> X) ->
+  (e : E) -> (w : Word E) -> (x : X) ->
+  Path X (walk E X step (cons E e w) x) (step (walk E X step w x) e) :=
+  fun E X step e w x => refl

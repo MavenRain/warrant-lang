@@ -1,0 +1,2 @@
+-- A false bare claim. A class-only answer would force agreement.
+def countClaim : Type 0 := Path Bit (many (exact zeroLog)) (many (exact twoLog))

@@ -1,0 +1,1 @@
+def failureCode : Bit := b1

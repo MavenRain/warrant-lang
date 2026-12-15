@@ -1,0 +1,5 @@
+def wrongUnit : Bit := b1
+def notUnit : Monoid Bit := pack wrongUnit (pack bitXor (pair
+  (fun x => elimBit (fun b => Path (Prod Bit Bit)
+    (pair (bitXor wrongUnit b) (bitXor b wrongUnit)) (pair b b)) refl refl x)
+  xorAssoc))

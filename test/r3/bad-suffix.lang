@@ -1,0 +1,4 @@
+-- Replacing d*b by b*d switches the two constant maps.
+def forwardSuffix : Path Two (look (act State states (pair idle
+    (times (second outer) (second inner))) idle))
+  (look (act State states outer (act State states inner idle))) := refl

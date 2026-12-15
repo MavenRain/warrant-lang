@@ -1,0 +1,4 @@
+-- Agree on the current postcondition. Composing with another query
+-- exposes the changed result.
+def future : Path Bit (run (leaf machine Bit b0) bitNot)
+                      (run (leaf machine Bit b1) bitNot) := refl

@@ -1,0 +1,3 @@
+def staleObserver : Dual := pack responder (pack (pair parityImage delayed)
+  (pair initial (pair advance (pair
+    (fun x u i => pair (evolves x u @ i) (evolves x u @ i)) residuals))))

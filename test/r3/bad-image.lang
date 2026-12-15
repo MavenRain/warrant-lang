@@ -1,0 +1,5 @@
+-- A finite sample with a constant image cannot separate the codes.
+def sample : CellImage machine :=
+  pack (pair run (pair classes (pair (fun c p => b0) (pair tabulate representT))))
+    (pair (pack 16 refl) (pair (codesSet b1)
+      (pair (fun c => refl) (fun t i => pair (tableCovers (run t) @ i) (classes t)))))

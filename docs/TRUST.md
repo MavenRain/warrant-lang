@@ -1,6 +1,6 @@
 # M0 trust inventory
 
-This is the rule inventory for the local S3 checker. Its exact bytes
+This is the rule inventory for the local S4 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
@@ -54,6 +54,46 @@ and instruction analyses and the encoder. See [safety](SAFETY.md).
 The examples, test driver, host probes, disassembler, Wasm validator
 and Node calls are checks on this code. They cannot prove a goal.
 The compiler and metatheory have no machine-checked soundness proof.
+
+## S4 derived structures
+
+The [R3 library](R3.md) is ordinary checked input. S4 changes no
+kernel code, reduction, prelude, scalar operation, C profile or
+store rule. The [ordered sources](../proofs/r3) are concatenated
+without preprocessing. A replay binds their exact assembled bytes.
+The program author supplies a term. The reviewer supplies a separate
+[expected goal](../kernel/goals/r3). The C test driver and its small
+finite model contribute no rules or evidence to conversion.
+
+Trees and words pair a higher-order fold with induction evidence for
+small predicates. Substitution acts on both fields. Conversion checks
+the unit and associativity paths by reduction and eta. The uniqueness
+arguments use the induction fields. There is no axiom of parametricity,
+general recursion, implicit induction, proof erasure or new type former.
+The concrete tree has finite branching. The generic fold equations do
+not bound arbitrary response families.
+
+Local sethood is a term relating parallel paths. The proof for Bit
+uses dependent elimination, transport and composition. Products use
+coordinate paths. Descent requires a section, a set of classes, a set
+target and a proof that the query respects class equality. Its beta
+path and agreement on paths are checked terms. There is no judgmental
+quotient reduction, global proof irrelevance or change to Glue or the
+directed calculus. No equivalence transports a new program operation.
+
+The two-sided example uses the same dual with pairs of contexts as
+requests. A commuting transition lifts to finite words by the supplied
+induction evidence. A one-request experiment recovers each context.
+The bounds count class codes and logical transitions. They give no
+machine time, space or stack guarantee. Only formed finite requests
+enter the observation theorem. A raw fold or response function carries
+no such guarantee by itself. S4 adds no Wasm entry or claim of
+productivity for an ongoing process.
+
+The build recipe and the trust and replay guides are pinned inputs.
+Changes to them change the embedded manifest and binary. A previous
+release's records and databases require the corresponding old release.
+No migration is provided.
 
 ## Checked transactions
 

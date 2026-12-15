@@ -1,0 +1,1 @@
+def onlyPrefix : Related State Two states look leftBlind idle := fun p => refl

@@ -1,0 +1,3 @@
+-- A bare fold function cannot bypass the formation evidence.
+def naked : (S : Signature) -> (A : Type 0) -> Raw S A -> Tree S A :=
+  fun S A t => t

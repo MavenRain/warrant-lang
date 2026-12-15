@@ -1,4 +1,4 @@
-# Working on warrant-lang at S3
+# Working on warrant-lang at S4
 
 Start with the [M0 sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -25,6 +25,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-m0` | Verify the release pins, arithmetic, dimensions, diagnostics, safety and replay. |
 | `make check-sqlite` | Verify both decoded SQLite sources against the S1 hashes. |
 | `make check-store` | Check reuse, obligations, queries, rollback, concurrent access and standalone export. |
+| `make r3` | Assemble the ordered proof sources and controls under `build/r3/`. |
+| `make check-s4` | Prove and replay the finite laws, reject bad terms and test the three stored packages. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -33,6 +35,12 @@ observations with the same assumptions. Keep independent laws and
 diagnostics separate. Review the premises, reductions and trust cost
 of each rule before relying on it. Internal rules grant no public
 former. Keep the first-use gates in SPEC sections 5 and 6.
+
+Read the [R3 ledger](docs/R3.md) before extending an observer.
+Edit the sources in `proofs/r3/`. Keep counterexamples in `test/r3/`.
+Check every response and continuation and both orders of observation.
+Keep [the goals](kernel/goals/r3) independent of the proposed records.
+For a second clean export use its records with the [offline test](docs/REPLAY.md#r3-records).
 
 Follow the [replay procedure](docs/REPLAY.md) for independent goals
 and release locks. Never refresh a goal to accept an unexpected

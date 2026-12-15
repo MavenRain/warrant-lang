@@ -1,0 +1,220 @@
+-- Local set truncation. No other type gets this property by default.
+def SetAt : Type 0 -> Type 0 :=
+  fun A => (x y : A) -> (p q : Path A x y) -> Path (Path A x y) p q
+
+-- Transport a bit into the requested type across an impossible path.
+def apart : Path Bit b0 b1 -> (A : Type 0) -> A :=
+  fun p A => transp (fun i => elimBit (fun b => Type 0) Bit A (p @ i)) bot b0
+def apartBack : Path Bit b1 b0 -> (A : Type 0) -> A :=
+  fun p A => transp (fun i => elimBit (fun b => Type 0) A Bit (p @ i)) bot b0
+
+-- On equal constructors choose the constant path. Off the diagonal
+-- the input path suffices, since the two bits are disjoint.
+def EndoPath : Bit -> Bit -> Type 0 :=
+  fun x y => Path Bit x y -> Path Bit x y
+def canonical : (x y : Bit) -> EndoPath x y :=
+  fun x y => elimBit (fun a => EndoPath a y)
+    (elimBit (fun b => EndoPath b0 b) (fun p => refl) (fun p => p) y)
+    (elimBit (fun b => EndoPath b1 b) (fun p => p) (fun p => refl) y) x
+def ConstantOn : Bit -> Bit -> Type 0 :=
+  fun x y => (p q : Path Bit x y) ->
+    Path (Path Bit x y) (canonical x y p) (canonical x y q)
+def constantOn : (x y : Bit) -> ConstantOn x y :=
+  fun x y => elimBit (fun a => ConstantOn a y)
+    (elimBit (fun b => ConstantOn b0 b)
+      (fun p q => refl) (fun p q => apart p (Path (Path Bit b0 b1) p q)) y)
+    (elimBit (fun b => ConstantOn b1 b)
+      (fun p q => apartBack p (Path (Path Bit b1 b0) p q)) (fun p q => refl) y) x
+
+-- Based path induction, using the prefix of p at i.
+def Fixes : (x y : Bit) -> Path Bit x y -> Type 0 :=
+  fun x y p => Path (Path Bit x y) (canonical x y p) p
+def fixesPoint : (x : Bit) -> Fixes x x refl :=
+  fun x => elimBit (fun a => Fixes a a refl) refl refl x
+def fixes : (x y : Bit) -> (p : Path Bit x y) -> Fixes x y p :=
+  fun x y p => transp
+    (fun i => Fixes x (p @ i) (fun j => p @ (i /\ j))) bot (fixesPoint x)
+def bitSet : (x y : Bit) -> (p q : Path Bit x y) -> Path (Path Bit x y) p q :=
+  fun x y p q (i : I) => hcomp (Path Bit x y)
+    (on (at0 i) (fun j => fixes x y p @ j)
+      (on (at1 i) (fun j => fixes x y q @ j) emptySys))
+    (constantOn x y p q @ i)
+-- Relating representatives by their class map.
+def Respects : (X : Type 1) -> (C : Type 0) -> (X -> C) -> (Y : Type 0) ->
+  (X -> Y) -> Type 1 :=
+  fun X C q Y f => (x y : X) -> Path C (q x) (q y) -> Path Y (f x) (f y)
+-- Attach the two computation paths to a path between classes.
+def induced : (C Y : Type 0) -> (g : C -> Y) -> (a b : C) -> (u v : Y) ->
+  Path Y (g a) u -> Path Y (g b) v -> Path C a b -> Path Y u v :=
+  fun C Y g a b u v l r p (i : I) =>
+    hcomp Y (on (at0 i) (fun j => l @ j) (on (at1 i) (fun j => r @ j) emptySys))
+      (g (p @ i))
+def Coherence : (X : Type 1) -> (C : Type 0) -> (q : X -> C) -> (Y : Type 0) ->
+  (f : X -> Y) -> Respects X C q Y f -> (C -> Y) -> Type 1 :=
+  fun X C q Y f h g =>
+    (Sigma (beta : (x : X) -> Path Y (g (q x)) (f x))
+      (Prod ((x y : X) -> (p : Path C (q x) (q y)) ->
+        Path (Path Y (f x) (f y))
+          (induced C Y g (q x) (q y) (f x) (f y) (beta x) (beta y) p) (h x y p))
+        ((a b : C) -> (p r : Path C a b) ->
+          Path (Path Y (g a) (g b)) (fun i => g (p @ i)) (fun i => g (r @ i)))))
+def Descent : (X : Type 1) -> (C : Type 0) -> (q : X -> C) -> (Y : Type 0) ->
+  (f : X -> Y) -> Respects X C q Y f -> Type 1 :=
+  fun X C q Y f h => Sigma (g : C -> Y) (Coherence X C q Y f h g)
+def eliminate : (X : Type 1) -> (C : Type 0) -> (q : X -> C) -> (rep : C -> X) ->
+  ((c : C) -> Path C (q (rep c)) c) -> SetAt C -> (Y : Type 0) -> SetAt Y ->
+  (f : X -> Y) -> (h : Respects X C q Y f) -> Sigma (g : C -> Y) (Coherence X C q Y f h g) :=
+  fun X C q rep s cs Y ys f h => pack (fun c => f (rep c))
+    (pack (fun x => h (rep (q x)) x (s (q x)))
+      (pair (fun x y p => ys (f x) (f y)
+        (induced C Y (fun c => f (rep c)) (q x) (q y) (f x) (f y)
+          (h (rep (q x)) x (s (q x))) (h (rep (q y)) y (s (q y))) p)
+        (h x y p))
+        (fun a b p r (i j : I) => f (rep ((cs a b p r @ i) @ j)))))
+-- Two exhaustive index sets. A table has one row for each pair of bits.
+def Two : Type 0 := Prod Bit Bit
+def Table : Type 0 := Prod Two Two
+def Codes : Bit -> Type 0 := fun w => elimBit (fun b => Type 0) Bit Table w
+def sizeOf : Bit -> Nat := fun w => elimBit (fun b => Nat) 2 16 w
+def productSet : (A B : Type 0) -> SetAt A -> SetAt B -> SetAt (Prod A B) :=
+  fun A B sa sb x y p q (i j : I) =>
+    pair ((sa (first x) (first y) (fun k => first (p @ k))
+      (fun k => first (q @ k)) @ i) @ j)
+      ((sb (second x) (second y) (fun k => second (p @ k))
+      (fun k => second (q @ k)) @ i) @ j)
+def twoSet : SetAt Two := productSet Bit Bit bitSet bitSet
+def codesSet : (w : Bit) -> (x y : Codes w) -> (p q : Path (Codes w) x y) ->
+  Path (Path (Codes w) x y) p q :=
+  fun w => elimBit (fun b => SetAt (Codes b))
+    bitSet (productSet Two Two twoSet twoSet) w
+
+-- Observer, class map, explicit image, encoder and representatives.
+def DataAt : Type 1 -> Type 0 -> Bit -> Type 1 :=
+  fun X O w => Prod (X -> O) (Prod (X -> Codes w)
+    (Prod (Codes w -> O) (Prod (O -> Codes w) (Codes w -> X))))
+-- The finite code is the index itself. A left inverse of the image
+-- separates rows. Every row must also have a real representative.
+def Laws : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  (X -> O) -> (X -> Codes w) -> (Codes w -> O) -> (O -> Codes w) ->
+  (Codes w -> X) -> Type 1 :=
+  fun X O w obs q image code rep =>
+    Prod (Sigma (n : Nat) (Path Nat n (sizeOf w)))
+      (Prod (SetAt (Codes w))
+        (Prod ((c : Codes w) -> Path (Prod (Codes w) (Codes w))
+          (pair (code (image c)) (q (rep c))) (pair c c))
+          ((x : X) -> Path (Prod O (Codes w))
+            (pair (image (q x)) (code (obs x))) (pair (obs x) (q x)))))
+def LawsAt : (X : Type 1) -> (O : Type 0) -> (w : Bit) -> DataAt X O w -> Type 1 :=
+  fun X O w d => Laws X O w (first d) (first (second d)) (first (second (second d)))
+    (first (second (second (second d)))) (second (second (second (second d))))
+def Finite : Type 1 -> Type 0 -> Bit -> Type 1 :=
+  fun X O w => Sigma (d : DataAt X O w) (LawsAt X O w d)
+-- Project the same checked value throughout. No choice principle.
+def observe : (X : Type 1) -> (O : Type 0) -> (w : Bit) -> Finite X O w -> X -> O :=
+  fun X O w d => first (witness d)
+def classify : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  Finite X O w -> X -> Codes w :=
+  fun X O w d => first (second (witness d))
+def imageAt : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  Finite X O w -> Codes w -> O :=
+  fun X O w d => first (second (second (witness d)))
+def encodeAt : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  Finite X O w -> O -> Codes w :=
+  fun X O w d => first (second (second (second (witness d))))
+def represent : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  Finite X O w -> Codes w -> X :=
+  fun X O w d => second (second (second (second (witness d))))
+def rowsAt : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  (d : Finite X O w) -> (c : Codes w) -> Path (Prod (Codes w) (Codes w))
+    (pair (encodeAt X O w d (imageAt X O w d c))
+          (classify X O w d (represent X O w d c))) (pair c c) :=
+  fun X O w d => first (second (second (payload d)))
+def covers : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  (d : Finite X O w) -> (x : X) -> Path (Prod O (Codes w))
+    (pair (imageAt X O w d (classify X O w d x)) (encodeAt X O w d (observe X O w d x)))
+    (pair (observe X O w d x) (classify X O w d x)) :=
+  fun X O w d => second (second (second (payload d)))
+
+def distinct : (X : Type 1) -> (O : Type 0) -> (w : Bit) -> (d : Finite X O w) ->
+  (a b : Codes w) -> Path O (imageAt X O w d a) (imageAt X O w d b) ->
+    Path (Codes w) a b :=
+  fun X O w d a b p => induced O (Codes w) (encodeAt X O w d)
+    (imageAt X O w d a) (imageAt X O w d b) a b
+    (fun i => first (rowsAt X O w d a @ i)) (fun i => first (rowsAt X O w d b @ i)) p
+def identify : (X : Type 1) -> (O : Type 0) -> (w : Bit) -> (d : Finite X O w) ->
+  (x y : X) -> Path O (observe X O w d x) (observe X O w d y) ->
+    Path (Codes w) (classify X O w d x) (classify X O w d y) :=
+  fun X O w d x y p => induced O (Codes w) (encodeAt X O w d)
+    (observe X O w d x) (observe X O w d y) (classify X O w d x) (classify X O w d y)
+    (fun i => second (covers X O w d x @ i)) (fun i => second (covers X O w d y @ i)) p
+def reflect : (X : Type 1) -> (O : Type 0) -> (w : Bit) -> (d : Finite X O w) ->
+  (x y : X) -> Path (Codes w) (classify X O w d x) (classify X O w d y) ->
+    Path O (observe X O w d x) (observe X O w d y) :=
+  fun X O w d x y p => induced (Codes w) O (imageAt X O w d)
+    (classify X O w d x) (classify X O w d y) (observe X O w d x) (observe X O w d y)
+    (fun i => first (covers X O w d x @ i)) (fun i => first (covers X O w d y @ i)) p
+def descend : (X : Type 1) -> (O : Type 0) -> (w : Bit) -> (d : Finite X O w) ->
+  (Y : Type 0) -> SetAt Y -> (f : X -> Y) -> (h : Respects X (Codes w) (classify X O w d) Y f) ->
+  Descent X (Codes w) (classify X O w d) Y f h :=
+  fun X O w d Y ys f h => eliminate X (Codes w) (classify X O w d)
+    (represent X O w d) (fun c i => second (rowsAt X O w d c @ i))
+    (first (second (payload d))) Y ys f h
+-- Every two descents from the same observations agree pointwise.
+def onlyFactor : (X : Type 1) -> (C : Type 0) -> (q : X -> C) -> (rep : C -> X) ->
+  ((c : C) -> Path C (q (rep c)) c) -> (Y : Type 0) ->
+  (f : X -> Y) -> (g h : C -> Y) ->
+  ((x : X) -> Path Y (g (q x)) (f x)) -> ((x : X) -> Path Y (h (q x)) (f x)) ->
+  Path (C -> Y) g h :=
+  fun X C q rep s Y f g h u v (i : I) c => hcomp Y
+    (on (at0 i) (fun j => g (s c @ j)) (on (at1 i) (fun j => h (s c @ j)) emptySys))
+    (hcompBack Y
+      (on (at0 i) (fun j => u (rep c) @ j) (on (at1 i) (fun j => v (rep c) @ j) emptySys))
+      (f (rep c)))
+
+-- Numeric slots derived from the stored bound. Decoding is total,
+-- but no inverse law is assumed for out-of-range natural numbers.
+def digit : Bit -> Nat := fun x => elimBit (fun b => Nat) 0 1 x
+def digitPair : Two -> Nat :=
+  fun a => natAdd (natMul 2 (digit (first a))) (digit (second a))
+-- Pad to a fixed width before doing arithmetic. Its upper bound is
+-- visible even when the code family is still a variable.
+def widen : (w : Bit) -> Codes w -> Table :=
+  fun w => elimBit (fun v => Codes v -> Table)
+    (fun b => pair (pair b0 b0) (pair b0 b)) (fun t => t) w
+def rank : (w : Bit) -> Codes w -> Nat :=
+  fun w c => natAdd (natMul 4 (digitPair (first (widen w c)))) (digitPair (second (widen w c)))
+def takeBit : Nat -> Nat -> Nat :=
+  fun n k => natSub n (elimBit (fun b => Nat) 0 k (natLe k n))
+def lower : Nat -> Two := fun n => pair (natLe 2 n) (natLe 1 (takeBit n 2))
+def unrank : (w : Bit) -> Nat -> Codes w :=
+  fun w => elimBit (fun v => Nat -> Codes v) (fun n => natLe 1 n)
+    (fun n => pair (pair (natLe 8 n) (natLe 4 (takeBit n 8))) (lower (takeBit (takeBit n 8) 4))) w
+def fourCases : (P : Two -> Type 0) ->
+  P (pair b0 b0) -> P (pair b0 b1) -> P (pair b1 b0) -> P (pair b1 b1) -> (t : Two) -> P t :=
+  fun P a b c d t => elimBit (fun x => P (pair x (second t)))
+    (elimBit (fun y => P (pair b0 y)) a b (second t))
+    (elimBit (fun y => P (pair b1 y)) c d (second t)) (first t)
+def InRange : (w : Bit) -> Codes w -> Type 0 :=
+  fun w c => Path (Prod Bit (Codes w))
+    (pair (natLe (natAdd (rank w c) 1) (sizeOf w)) (unrank w (rank w c))) (pair b1 c)
+def slots : (w : Bit) -> (c : Codes w) -> Path (Prod Bit (Codes w))
+    (pair (natLe (natAdd (rank w c) 1) (sizeOf w)) (unrank w (rank w c))) (pair b1 c) :=
+  fun w => elimBit (fun v => (c : Codes v) -> InRange v c)
+    (fun x => elimBit (fun c => InRange b0 c) refl refl x)
+    (fun t => fourCases (fun a => (b : Two) -> InRange b1 (pair a b))
+      (fourCases (fun b => InRange b1 (pair (pair b0 b0) b)) refl refl refl refl)
+      (fourCases (fun b => InRange b1 (pair (pair b0 b1) b)) refl refl refl refl)
+      (fourCases (fun b => InRange b1 (pair (pair b1 b0) b)) refl refl refl refl)
+      (fourCases (fun b => InRange b1 (pair (pair b1 b1) b)) refl refl refl refl) (first t) (second t)) w
+def slotInjective : (w : Bit) -> (a b : Codes w) -> Path Nat (rank w a) (rank w b) ->
+    Path (Codes w) a b :=
+  fun w a b p => induced Nat (Codes w) (unrank w) (rank w a) (rank w b) a b
+    (fun i => second (slots w a @ i)) (fun i => second (slots w b @ i)) p
+def numberedRows : (X : Type 1) -> (O : Type 0) -> (w : Bit) ->
+  (d : Finite X O w) -> (c : Codes w) -> Path (Prod Bit (Codes w))
+    (pair (natLe (natAdd (rank w c) 1) (witness (first (payload d))))
+          (unrank w (rank w c))) (pair b1 c) :=
+  fun X O w d c (i : I) => hcompBack (Prod Bit (Codes w))
+    (on (at0 i) (fun j => pair (natLe (natAdd (rank w c) 1) (payload (first (payload d)) @ j))
+      (unrank w (rank w c)))
+    (on (at1 i) (fun j => pair b1 c) emptySys)) (slots w c @ i)

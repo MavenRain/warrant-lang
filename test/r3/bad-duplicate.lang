@@ -1,0 +1,2 @@
+def forgetFirst : (E A : Type 0) -> (s : Co E A) ->
+  Path (Co2 E A) (duplicate E A s) (fun u v => s v) := fun E A s => refl

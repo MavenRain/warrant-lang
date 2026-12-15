@@ -1,0 +1,1 @@
+def sameFuture : Path Bit (later zeroLog b1) (later twoLog b1) := refl

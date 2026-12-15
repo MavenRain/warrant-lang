@@ -1,0 +1,1 @@
+def changeArm : Path Table (bindQ (returnQ b1) returnQ) (returnQ b0) := refl

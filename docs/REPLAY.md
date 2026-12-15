@@ -15,8 +15,8 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-The S3 release changes the checker, rule inventory and input digest.
-Use fresh records with the unchanged independent goals. A record from
+S4 changes the inventory and embedded input digest. The M0 goals are
+unchanged. Use fresh records with those independent goals. A record from
 another release is stale even if the intended statement still agrees.
 
 ## Select the statement
@@ -125,6 +125,29 @@ binds the body that states the equality. All ordinary proof premises
 must typecheck. A failed proof does not establish its negation.
 Non-success verdicts exit 1 except tool errors, which exit 2. Invalid
 command lines print usage and exit 2. Discard interrupted runs.
+
+## R3 records
+
+After `make build`, run `make check-s4`. The [driver](../test/s4.c)
+checks the programs assembled by `make r3` against [reviewed declarations](../kernel/goals/r3).
+It writes one record per proved goal under `build/r3/`. The file
+`identities` in that directory lists the complete successful verdicts.
+The [counterexample](../test/r3/counter.lang) has its own goal.
+It yields `REFUTED BIT_WITNESS` and no proof record.
+
+Run the same check in a second clean directory. Copy just its records
+to a new directory called `build/received` in the first. Run from the
+first directory, then repeat in the opposite direction.
+
+```text
+build/s4-tests --offline build/received
+```
+
+This mode runs the local `build/langc replay` for each received file.
+It compares all four identities with the local results and checks the
+records byte for byte. It never uses the other checkout's checker,
+goals or database. Do this in both directions for M0 as well, using
+the individual commands under [Select the statement](#select-the-statement).
 
 ## Changing the release
 

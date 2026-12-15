@@ -1,5 +1,61 @@
 # Validation
 
+## S4, 2026-12-14
+
+S4 starts at `260753c6cea911121702b020c8c8e636d2856ed9`. It keeps
+the S3 review changes and all previous goals. Run `make check-s4`.
+The [TinyCC driver](../test/s4.c) starts one local checker per command.
+It logs arguments, exit status, output size, diagnostics, measurements
+and small results in `build/s4-tests.log`. It compares large views in
+full. The pinned candidate ran 353 commands.
+
+| Source | Proved and replayed | Rejected terms | Store bindings on add |
+|---|---:|---:|---:|
+| Commands | 35 | 19 | 128 |
+| Finite responses | 42 | 18 | 181 |
+| Two-sided contexts | 27 | 7 | 219 |
+
+The [ledger](R3.md) explains the statements. The [expected goals](../kernel/goals/r3)
+were selected from the declared types and their dependencies, before
+record generation. The tests never refresh them. Each successful
+proof and replay must agree on theorem, goal, assumptions and
+dependencies, with zero search. A low conversion budget gives
+`OPEN CONVERSION_LIMIT`. A substituted record or changed source gives
+`INVALID STALE`. A separate closed claim about zero and two events
+gives `REFUTED BIT_WITNESS` and no record. Recheck both directions
+using [offline replay](REPLAY.md#r3-records).
+
+Each [invalid term](../test/r3) is appended separately. Require its
+error code and declaration. Cases include missing induction, a lost
+reply or continuation, a non-set target without evidence, too few
+slots, a wrong decoder, a hidden counter, an incorrect residual,
+one-sided observation and reversed suffix order. Each proof program
+must refuse scalar lowering without creating or replacing output.
+
+The [independent finite model](../test/s4-model.h) checks all 16
+command classes with all 256 continuations and all pairs of them.
+For 32 monoid states it compares every state pair under all 1,024
+contexts. Exactly 64 ordered state pairs agree everywhere. These
+tests catch mistakes in the examples. Only the checker can prove
+the quantified claims.
+
+Each store case attaches a test and a specification. The command
+edit spells zero as `bitNot b1`. The context edit changes the private
+bit on all representatives. These edits reused three and five
+dependents respectively. In the response case the new transition
+changes a dependent interface. The checker requests a repair at
+`noChange` and accepts the update with the 36 response definitions
+resubmitted. The other three refusals change failure to success,
+ignore an event or erase the representative. All four refusals
+preserve the previous root and complete view. Reopen each obligation,
+read the old object at the new root and compare the exported snapshot.
+
+The reviewed release input changes cover the Makefile, trust inventory
+and replay guide. The prelude and implementation are unchanged. Two
+clean builds matched. Records made with the prior checker for the same
+adder and cell sources were stale under the new release. Run the full
+`make check` to include the earlier checks below.
+
 ## S3, 2026-12-14
 
 S3 starts at `11f0af43c9c9c0bf5c8d127dbe9ab4eeb7e4926d`.
@@ -46,7 +102,7 @@ rules. On other hosts the original scripts require their usual tools.
 ### Cumulative gate
 
 `make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
-the M0 and S3 gates and the original kit in separate build paths. Use
+the M0, S3 and S4 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
 The [C driver](../test/m0.c) checks 391 assertions including stale
 vendor inputs. The arithmetic,

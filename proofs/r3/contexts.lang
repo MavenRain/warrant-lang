@@ -1,0 +1,186 @@
+-- The first component composes bit maps. The second composes them
+-- in opposite order. Keep a third, unobserved, XOR coordinate.
+def End : Type 0 := Bit -> Bit
+def identity : End := fun x => x
+def compose : End -> End -> End := fun f g x => f (g x)
+def endos : Monoid End :=
+  pack identity (pack compose (pair (fun f => refl) (fun f g h => refl)))
+def Visible : Type 0 := Tw End
+def visible : Monoid Visible := twisted End endos
+def State : Type 0 := Prod Visible Bit
+def idle : State := pair (unit Visible visible) b0
+def times : State -> State -> State :=
+  fun x y => pair (mul Visible visible (first x) (first y)) (bitXor (second x) (second y))
+def states : Monoid State := pack idle (pack times (pair
+  (fun x i => pair
+    (pair (atLeft Visible visible (first x) @ i) (atLeft Bit xorMonoid (second x) @ i))
+    (pair (atRight Visible visible (first x) @ i) (atRight Bit xorMonoid (second x) @ i)))
+  (fun x y z i => pair (assoc Visible visible (first x) (first y) (first z) @ i)
+    (xorAssoc (second x) (second y) (second z) @ i))))
+def look : State -> Two := fun x => pair (first (first x) b0) (second (first x) b0)
+def bitsOf : End -> Two := fun f => pair (f b0) (f b1)
+def toTable : Visible -> Table := fun p => pair (bitsOf (first p)) (bitsOf (second p))
+def readTwo : Two -> End := fun a => row (first a) (second a)
+def decodeTable : Table -> Visible := fun c => pair (readTwo (first c)) (readTwo (second c))
+def codeM : State -> Table := fun x => toTable (first x)
+def encodeState : State -> Prod Table Bit := fun x => pair (codeM x) (second x)
+def decodeState : Prod Table Bit -> State := fun c => pair (decodeTable (first c)) (second c)
+def timesQ : Table -> Table -> Table :=
+  fun a b => toTable (mul Visible visible (decodeTable a) (decodeTable b))
+def actQ : Tw Table -> Table -> Table :=
+  fun p x => toTable (act Visible visible
+    (pair (decodeTable (first p)) (decodeTable (second p))) (decodeTable x))
+def lookQ : Table -> Two := fun c => pair (first (first c)) (first (second c))
+
+def const : Bit -> End := fun a x => a
+def leftBlind : State := pair (pair (const b0) identity) b0
+def rightBlind : State := pair (pair identity (const b0)) b0
+def forceRight : State := pair (pair (const b1) identity) b0
+def forceLeft : State := pair (pair identity (const b1)) b0
+def outer : Tw State := pair idle leftBlind
+def inner : Tw State := pair idle forceRight
+-- Two transformation tables and a hidden bit give exactly 32 states.
+def readBack : (v : Visible) -> Path Visible (decodeTable (toTable v)) v :=
+  fun v (i : I) => pair (asRow (first v) @ i) (asRow (second v) @ i)
+def stateTables : (x : State) -> Path State (decodeState (encodeState x)) x :=
+  fun x (i : I) => pair (readBack (first x) @ i) (second x)
+def stateCodes : (c : Prod Table Bit) ->
+  Path (Prod Table Bit) (encodeState (decodeState c)) c := fun c => refl
+def timesTable : (x y : State) ->
+  Path Table (codeM (times x y)) (timesQ (codeM x) (codeM y)) :=
+  fun x y => through Table (codeM (times x y)) (timesQ (codeM x) (codeM y))
+    (codeM (times x y)) refl
+    (fun i => toTable (mul Visible visible (readBack (first x) @ i) (readBack (first y) @ i)))
+def contextTable : (p : Tw State) -> (x : State) -> Path Table
+  (codeM (act State states p x)) (actQ (pair (codeM (first p)) (codeM (second p))) (codeM x)) :=
+  fun p x => through Table (codeM (act State states p x))
+    (actQ (pair (codeM (first p)) (codeM (second p))) (codeM x))
+    (codeM (act State states p x)) refl
+    (fun i => toTable (act Visible visible
+      (pair (readBack (first (first p)) @ i) (readBack (first (second p)) @ i))
+      (readBack (first x) @ i)))
+def projectTable : (x : State) -> Path Two (look x) (lookQ (codeM x)) := fun x => refl
+-- The neutral context probes both functions at zero. The second
+-- context probes both at one, one from each side.
+def recovers : (x y : State) -> Related State Two states look x y ->
+  Path Table (codeM x) (codeM y) :=
+  fun x y h (i : I) =>
+    pair (pair (first (h (pair idle idle) @ i)) (first (h (pair forceLeft forceRight) @ i)))
+         (pair (second (h (pair idle idle) @ i)) (second (h (pair forceLeft forceRight) @ i)))
+def allContexts : (x y : State) -> Path Table (codeM x) (codeM y) ->
+  (p : Tw State) -> Path Two (look (act State states p x)) (look (act State states p y)) :=
+  fun x y h p (i : I) => hcompBack Two
+    (on (at0 i) (fun j => lookQ (contextTable p x @ j))
+      (on (at1 i) (fun j => lookQ (contextTable p y @ j)) emptySys))
+    (lookQ (actQ (pair (codeM (first p)) (codeM (second p))) (h @ i)))
+def congruent : (a b x y : State) -> Path Table (codeM a) (codeM b) ->
+  Path Table (codeM x) (codeM y) ->
+  Path Table (codeM (times a x)) (codeM (times b y)) :=
+  fun a b x y h k => recovers (times a x) (times b y)
+    (multiplyRelated State Two states look a b x y (allContexts a b h) (allContexts x y k))
+def hideOnlyFlag : (v : Visible) ->
+  (p : Tw State) -> Path Two
+    (look (act State states p (pair v b0))) (look (act State states p (pair v b1))) :=
+  fun v p => refl
+
+-- Neither restriction detects all differences. The neutral opposite
+-- factor is fixed but the permitted context is completely arbitrary.
+def oneSide : (a : State) -> Path (Prod Two Two)
+  (pair (look (times a leftBlind)) (look (times rightBlind a)))
+  (pair (look (times a idle)) (look (times idle a))) := fun a => refl
+def separated : Path (Prod Table Table)
+  (pair (pair (look (times leftBlind forceRight)) (look (times forceLeft rightBlind)))
+        (pair (look (times idle forceRight)) (look (times forceLeft idle))))
+  (pair (pair (pair b0 b0) (pair b0 b0)) (pair (pair b1 b0) (pair b0 b1))) := refl
+def suffixOrder : Path (Prod Two Two)
+  (pair (look (act State states (twProduct State states outer inner) idle))
+        (look (act State states outer (act State states inner idle))))
+  (pair (pair b1 b0) (pair b1 b0)) := refl
+def unitQ : Table := codeM idle
+def classUnits : (c : Table) -> Path (Prod Table Table)
+  (pair (timesQ unitQ c) (timesQ c unitQ)) (pair c c) :=
+  fun c (i : I) => pair
+    (toTable (mul Visible visible (readBack (unit Visible visible) @ i) (decodeTable c)))
+    (toTable (mul Visible visible (decodeTable c) (readBack (unit Visible visible) @ i)))
+def productRead : (a b : Table) -> Path Visible
+  (decodeTable (timesQ a b)) (mul Visible visible (decodeTable a) (decodeTable b)) :=
+  fun a b => readBack (mul Visible visible (decodeTable a) (decodeTable b))
+def classAssoc : (a b c : Table) ->
+  Path Table (timesQ (timesQ a b) c) (timesQ a (timesQ b c)) :=
+  fun a b c (i : I) => hcompBack Table
+    (on (at0 i) (fun j => toTable (mul Visible visible (productRead a b @ j) (decodeTable c)))
+      (on (at1 i) (fun j => toTable (mul Visible visible (decodeTable a) (productRead b c @ j)))
+        emptySys))
+    (toTable (assoc Visible visible (decodeTable a) (decodeTable b) (decodeTable c) @ i))
+def classMonoid : Monoid Table :=
+  pack unitQ (pack timesQ (pair classUnits classAssoc))
+def onClasses : (p : Tw Table) -> (x : Table) ->
+  Path Table (act Table classMonoid p x) (actQ p x) :=
+  fun p x (i : I) => toTable
+    (mul Visible visible (decodeTable (first p)) (productRead x (second p) @ i))
+
+def history : Word State -> State := summarize State State states (fun x => x)
+def visibleHistory : Word State -> Visible := fun w => first (history w)
+def historyClass : Word State -> Table := fun w => codeM (history w)
+def makeHistory : Table -> Word State := fun c => single State (pair (decodeTable c) b0)
+def finiteHistory : Sigma (d : DataAt (Word State) Visible b1) (LawsAt (Word State) Visible b1 d) :=
+  pack (pair visibleHistory (pair historyClass (pair decodeTable (pair toTable makeHistory))))
+    (pair (pack 16 refl) (pair (codesSet b1)
+       (pair (fun c => refl)
+         (fun w i => pair (readBack (visibleHistory w) @ i) (historyClass w)))))
+def classEmpty : Path Table (historyClass (nil State)) unitQ := refl
+def classAppend : (u v : Word State) ->
+  Path Table (historyClass (append State u v)) (timesQ (historyClass u) (historyClass v)) :=
+  fun u v => chain Table (historyClass (append State u v)) (codeM (times (history u) (history v)))
+    (timesQ (historyClass u) (historyClass v))
+    (fun i => codeM (summaryAppend State State states (fun x => x) u v @ i))
+    (timesTable (history u) (history v))
+def classAction : (a x b : State) ->
+  Path Table (codeM (act State states (pair a b) x))
+    (act Table classMonoid (pair (codeM a) (codeM b)) (codeM x)) :=
+  fun a x b => through Table (codeM (act State states (pair a b) x))
+    (act Table classMonoid (pair (codeM a) (codeM b)) (codeM x))
+    (actQ (pair (codeM a) (codeM b)) (codeM x))
+    (contextTable (pair a b) x) (onClasses (pair (codeM a) (codeM b)) (codeM x))
+-- Keep both monoids, the observer and the projection in the
+-- signature. The evidence ties them to a reachable finite image.
+def Scheme : Type 0 :=
+  Prod (Monoid State) (Prod (State -> Two) (Prod (State -> Table) (Monoid Table)))
+def sourceM : Scheme -> Monoid State := fun s => first s
+def readM : Scheme -> State -> Two := fun s => first (second s)
+def sendM : Scheme -> State -> Table := fun s => first (second (second s))
+def targetM : Scheme -> Monoid Table := fun s => second (second (second s))
+def BiImage : Type 1 := Finite (Word State) Visible b1
+def classifyWord : BiImage -> Word State -> Table := classify (Word State) Visible b1
+def ContextRules : Scheme -> BiImage -> Type 1 :=
+  fun s d =>
+    Prod ((x y : State) -> Related State Two (sourceM s) (readM s) x y ->
+        Path Table (sendM s x) (sendM s y))
+    (Prod ((x y : State) -> Path Table (sendM s x) (sendM s y) ->
+        Related State Two (sourceM s) (readM s) x y)
+    (Prod ((w : Word State) -> Path Table (classifyWord d w)
+        (sendM s (summarize State State (sourceM s) (fun x => x) w)))
+    (Prod (Path Table (classifyWord d (nil State)) (unit Table (targetM s)))
+    (Prod ((u v : Word State) -> Path Table (classifyWord d (append State u v))
+        (mul Table (targetM s) (classifyWord d u) (classifyWord d v)))
+      ((a x b : State) -> Path Table (sendM s (act State (sourceM s) (pair a b) x))
+        (act Table (targetM s) (pair (sendM s a) (sendM s b)) (sendM s x)))))))
+def Contexts : Type 1 := Sigma (s : Scheme) (Sigma (d : BiImage) (ContextRules s d))
+def observerPair : Scheme := pair states (pair look (pair codeM classMonoid))
+def checkedContexts : Sigma (s : Scheme) (Sigma (d : BiImage) (ContextRules s d)) :=
+  pack observerPair (pack finiteHistory
+    (pair recovers (pair allContexts (pair (fun w => refl)
+      (pair classEmpty (pair classAppend classAction))))))
+def passContexts : (e : Contexts) -> (u v : Word State) -> Path Table
+  (classifyWord (witness (payload e)) (append State u v))
+  (mul Table (targetM (witness e))
+    (classifyWord (witness (payload e)) u) (classifyWord (witness (payload e)) v)) :=
+  fun e => first (second (second (second (second (payload (payload e))))))
+def joinClass : Contexts -> Word State -> Word State -> Table :=
+  fun e u v => mul Table (targetM (witness e))
+    (classifyWord (witness (payload e)) u) (classifyWord (witness (payload e)) v)
+def afterContexts : (u v : Word State) ->
+  Path Table (historyClass (append State u v)) (joinClass checkedContexts u v) :=
+  passContexts checkedContexts
+def contextTest : Bit :=
+  first (first (joinClass checkedContexts (single State forceRight) (single State leftBlind)))

@@ -1,0 +1,35 @@
+-- Every event counts, whatever bit it carries.
+def Log : Type 1 := Word Bit
+def mark : Bit -> Bit := fun e => b1
+def parity : Log -> Bit := summarize Bit Bit xorMonoid mark
+def extend : Log -> Bit -> Log := fun u e => append Bit u (single Bit e)
+def transition : Bit -> Bit -> Bit := fun s e => bitXor s (mark e)
+def surround : Log -> Log -> Log -> Log :=
+  fun a x b => append Bit a (append Bit x b)
+def zeroLog : Log := nil Bit
+def twoLog : Log := cons Bit b0 (single Bit b1)
+def short : Bit -> Log :=
+  fun b => elimBit (fun a => Log) zeroLog (single Bit b0) b
+-- Exact iteration. A proof can choose any small result type and
+-- successor. No unbounded addition is evaluated on a machine word.
+def Tally : Type 1 := (T : Type 0) -> (T -> T) -> T -> T
+def exact : Log -> Tally := fun w T tick z => witness w T (fun e => tick) z
+def CountsThrough : Type 1 :=
+  Sigma (f : Bit -> Tally) ((x : Log) -> Path Tally (f (parity x)) (exact x))
+-- One observation of that iterator distinguishes zero, one and two
+-- or more. Its two successor results are small constants.
+def probe : Tally -> Nat :=
+  fun n => n Nat (fun x => elimBit (fun b => Nat) 2 1 (natEq x 0)) 0
+def many : Tally -> Bit := fun n => natEq (probe n) 2
+-- Compare the two class results and the two count observations together.
+def countWitness : Path (Prod (Prod Bit Bit) (Prod Nat Nat))
+  (pair (pair (parity zeroLog) (parity twoLog))
+        (pair (probe (exact zeroLog)) (probe (exact twoLog))))
+  (pair (pair b0 b0) (pair 0 2)) := refl
+def impossibleCount : CountsThrough -> Path Bit b0 b1 :=
+  fun d (i : I) => hcomp Bit
+    (on (at0 i) (fun j => many (payload d zeroLog @ j))
+      (on (at1 i) (fun j => many (payload d twoLog @ j)) emptySys))
+    (many (witness d b0))
+def separateLogs : Path Log zeroLog twoLog -> Path Bit b0 b1 :=
+  fun p (i : I) => many (exact (p @ i))

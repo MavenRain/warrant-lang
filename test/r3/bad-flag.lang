@@ -1,0 +1,2 @@
+def leak : (x y : State) -> Related State Two states look x y ->
+  Path Bit (second x) (second y) := fun x y h => refl

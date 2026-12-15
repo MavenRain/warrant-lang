@@ -1,0 +1,90 @@
+-- The carrier pairs a raw fold with proof-relevant induction evidence.
+def Signature : Type 1 := Sigma (C : Type 0) (C -> Type 0)
+def Op : Signature -> Type 0 := fun S => witness S
+def Reply : (S : Signature) -> Op S -> Type 0 := fun S => payload S
+def Algebra : Signature -> Type 0 -> Type 0 :=
+  fun S X => (c : Op S) -> (Reply S c -> X) -> X
+
+-- A fold description alone gives no induction principle. Pair it with
+-- induction for small predicates on Raw S A (Built is not an h-prop).
+def Raw : Signature -> Type 0 -> Type 1 :=
+  fun S A => (X : Type 0) -> (A -> X) -> Algebra S X -> X
+def pureR : (S : Signature) -> (A : Type 0) -> A -> Raw S A :=
+  fun S A a X f g => f a
+def branchR : (S : Signature) -> (A : Type 0) ->
+  (c : Op S) -> (Reply S c -> Raw S A) -> Raw S A :=
+  fun S A c k X f g => g c (fun r => k r X f g)
+def Built : (S : Signature) -> (A : Type 0) -> Raw S A -> Type 1 :=
+  fun S A u => (P : Raw S A -> Type 0) ->
+    ((x : A) -> P (pureR S A x)) ->
+    ((c : Op S) -> (k : Reply S c -> Raw S A) ->
+      ((r : Reply S c) -> P (k r)) -> P (branchR S A c k)) -> P u
+def Tree : Signature -> Type 0 -> Type 1 :=
+  fun S A => Sigma (u : Raw S A) (Built S A u)
+def leaf : (S : Signature) -> (A : Type 0) -> A -> Tree S A :=
+  fun S A x => pack (pureR S A x) (fun P l n => l x)
+def nodeT : (S : Signature) -> (A : Type 0) ->
+  (c : Op S) -> (Reply S c -> Tree S A) -> Tree S A :=
+  fun S A c k => pack (branchR S A c (fun r => witness (k r)))
+    (fun P l n => n c (fun r => witness (k r)) (fun r => payload (k r) P l n))
+def foldT : (S : Signature) -> (A X : Type 0) ->
+  (A -> X) -> Algebra S X -> Tree S A -> X :=
+  fun S A X f g t => witness t X f g
+
+-- Substitute at leaves. Carry the induction argument through that
+-- same substitution, including a proof for every possible response.
+def substR : (S : Signature) -> (A B : Type 0) ->
+  Raw S A -> (A -> Tree S B) -> Raw S B :=
+  fun S A B u k X f g => u X (fun x => foldT S B X f g (k x)) g
+def bindT : (S : Signature) -> (A B : Type 0) ->
+  Tree S A -> (A -> Tree S B) -> Tree S B :=
+  fun S A B t k => pack (substR S A B (witness t) k)
+    (fun P l n => payload t (fun u => P (substR S A B u k))
+      (fun x => payload (k x) P l n)
+      (fun c h ih => n c (fun r => substR S A B (h r) k) ih))
+def mapT : (S : Signature) -> (A B : Type 0) ->
+  (A -> B) -> Tree S A -> Tree S B :=
+  fun S A B f t => bindT S A B t (fun x => leaf S B (f x))
+-- Different parameters for each of the three monad laws.
+def leftUnit : (S : Signature) -> (A B : Type 0) -> (x : A) ->
+  (k : A -> Tree S B) -> Path (Tree S B)
+    (bindT S A B (leaf S A x) k) (k x) :=
+  fun S A B x k => refl
+def rightUnit : (S : Signature) -> (A : Type 0) -> (t : Tree S A) ->
+  Path (Tree S A) (bindT S A A t (leaf S A)) t :=
+  fun S A t => refl
+def associate : (S : Signature) -> (A B C : Type 0) -> (t : Tree S A) ->
+  (k : A -> Tree S B) -> (l : B -> Tree S C) -> Path (Tree S C)
+    (bindT S B C (bindT S A B t k) l)
+    (bindT S A C t (fun x => bindT S B C (k x) l)) :=
+  fun S A B C t k l => refl
+def mapAsBind : (S : Signature) -> (A B : Type 0) -> (f : A -> B) ->
+  (t : Tree S A) -> Path (Tree S B)
+    (mapT S A B f t) (bindT S A B t (fun x => leaf S B (f x))) :=
+  fun S A B f t => refl
+
+def foldLeaf : (S : Signature) -> (A X : Type 0) -> (f : A -> X) ->
+  (g : Algebra S X) -> (a : A) ->
+  Path X (foldT S A X f g (leaf S A a)) (f a) := fun S A X f g a => refl
+def foldNode : (S : Signature) -> (A X : Type 0) -> (f : A -> X) ->
+  (g : Algebra S X) -> (c : Op S) -> (k : Reply S c -> Tree S A) ->
+  Path X (foldT S A X f g (nodeT S A c k))
+    (g c (fun r => foldT S A X f g (k r))) := fun S A X f g c k => refl
+def sequencing : (S : Signature) -> (A B X : Type 0) -> (f : B -> X) ->
+  (g : Algebra S X) -> (t : Tree S A) -> (k : A -> Tree S B) ->
+  Path X (foldT S B X f g (bindT S A B t k))
+    (foldT S A X (fun x => foldT S B X f g (k x)) g t) :=
+  fun S A B X f g t k => refl
+-- Uniqueness on generated trees for a candidate on Raw S A whose node
+-- equation holds for all raw child families, not arbitrary Tree S A -> X.
+def foldUnique : (S : Signature) -> (A X : Type 0) ->
+  (f : A -> X) -> (g : Algebra S X) -> (h : Raw S A -> X) ->
+  ((x : A) -> Path X (h (pureR S A x)) (f x)) ->
+  ((c : Op S) -> (k : Reply S c -> Raw S A) ->
+    Path X (h (branchR S A c k)) (g c (fun r => h (k r)))) ->
+  (t : Tree S A) -> Path X (h (witness t)) (foldT S A X f g t) :=
+  fun S A X f g h l n t => payload t (fun u => Path X (h u) (u X f g)) l
+    (fun c k ih (i : I) => hcomp X
+      (on (at0 i) (fun j => h (branchR S A c k))
+        (on (at1 i) (fun j => g c (fun r => ih r @ j)) emptySys))
+      (n c k @ i))

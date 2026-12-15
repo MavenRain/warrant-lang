@@ -1,0 +1,1 @@
+def smaller : Path Nat 8 (sizeOf b1) := refl

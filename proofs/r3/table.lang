@@ -1,0 +1,26 @@
+def Observation : Type 0 := (Bit -> Bit) -> Bit
+def row : Bit -> Bit -> Bit -> Bit := fun x y b => elimBit (fun a => Bit) x y b
+def tabulate : Observation -> Table :=
+  fun f => pair (pair (f (row b0 b0)) (f (row b0 b1))) (pair (f (row b1 b0)) (f (row b1 b1)))
+def lookup : Table -> Bit -> Bit -> Bit :=
+  fun c x y => row (row (first (first c)) (second (first c)) y)
+    (row (first (second c)) (second (second c)) y) x
+def readTable : Table -> Observation := fun c p => lookup c (p b0) (p b1)
+
+def asRow : (p : Bit -> Bit) -> Path (Bit -> Bit) (row (p b0) (p b1)) p :=
+  fun p (i : I) b => elimBit (fun a => Path Bit (row (p b0) (p b1) a) (p a))
+    refl refl b @ i
+def EntryAt : Observation -> Bit -> Bit -> Type 0 :=
+  fun f x y => Path Bit (lookup (tabulate f) x y) (f (row x y))
+def entryAt : (f : Observation) -> (x y : Bit) -> EntryAt f x y :=
+  fun f x y => elimBit (fun a => EntryAt f a y)
+    (elimBit (fun b => EntryAt f b0 b) refl refl y)
+    (elimBit (fun b => EntryAt f b1 b) refl refl y) x
+-- The four rows suffice for every continuation, including neutral ones.
+def tableCovers : (f : Observation) -> Path Observation (readTable (tabulate f)) f :=
+  fun f (i : I) p => hcomp Bit
+    (on (at0 i) (fun j => readTable (tabulate f) p)
+      (on (at1 i) (fun j => f (asRow p @ j)) emptySys))
+    (entryAt f (p b0) (p b1) @ i)
+def tableIndex : (c : Table) -> Path Table (tabulate (readTable c)) c :=
+  fun c => refl

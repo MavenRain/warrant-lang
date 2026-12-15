@@ -1,0 +1,11 @@
+def badOp : Bit -> Bit -> Bit := fun x y => bitNot (bitAnd x y)
+def BadAssocAt : Bit -> Bit -> Bit -> Type 0 :=
+  fun x y z => Path Bit (badOp (badOp x y) z) (badOp x (badOp y z))
+def notAssoc : Associative Bit badOp :=
+  fun x y z => elimBit (fun a => BadAssocAt a y z)
+    (elimBit (fun b => BadAssocAt b0 b z)
+      (elimBit (fun c => BadAssocAt b0 b0 c) refl refl z)
+      (elimBit (fun c => BadAssocAt b0 b1 c) refl refl z) y)
+    (elimBit (fun b => BadAssocAt b1 b z)
+      (elimBit (fun c => BadAssocAt b1 b0 c) refl refl z)
+      (elimBit (fun c => BadAssocAt b1 b1 c) refl refl z) y) x

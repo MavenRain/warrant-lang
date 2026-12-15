@@ -1,0 +1,1 @@
+def wrongIndex : Path Table (unrank b1 15) (pair (pair b1 b1) (pair b1 b0)) := refl

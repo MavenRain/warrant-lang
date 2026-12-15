@@ -1,0 +1,3 @@
+-- Substitution of a constant observer destroys the reverse direction.
+def constantView : Contexts :=
+  pack (pair states (pair (fun x => pair b0 b0) (pair codeM classMonoid))) (payload checkedContexts)

@@ -1,0 +1,2 @@
+def forgetSecond : Sigma (e : Contexts) (Sigma (out : Table -> Two) (ProbeLaws (witness e) out)) :=
+  pack checkedContexts (pack (fun c => pair (first (first c)) b0) (pair probeAnswers recoverProbes))

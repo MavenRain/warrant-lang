@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S3, 2026-12-14.** The [rulings](../SPEC.md#9-open-items) stand.
+**S4, 2026-12-14.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -16,7 +16,16 @@ reconstructs the expected statement and its dependencies offline.
 The [scalar gate](SAFETY.md) accepts a small total language. It checks
 both branches and all exported declarations, including unused ones.
 It refuses the original overflowing addition. The old kit runs only
-as a comparison in the tests. No R3 library is exposed.
+as a comparison in the tests.
+
+The [R3 derivations](R3.md) use ordinary proof terms. A cell with a
+dependent response family has 16 classes for all bit postconditions.
+A two-state responder implements parity for every finite request.
+The two-sided example has 32 states and 16 classes. A hidden bit can
+change without changing any permitted answer. The checker rejects a
+wrong suffix order and refutes the exact-count claim on parity.
+Each package passes through a function, a store edit and a snapshot.
+No public constructor, new kernel rule or ongoing process is claimed.
 
 The [C11 profile](../profiles/darwin-arm64-c11.json) pins the measured
 target and fixture bytes. The [S1 probe](../probe/CAPABILITY.md)
@@ -33,15 +42,14 @@ a pinned reader and a standalone snapshot with committed WAL pages.
 
 ## Next gate
 
-S4 must justify proposed surface forms through finite observations
-and their duals. Internal proof structure grants no surface constructors.
+S5 starts source verification with the unsigned carry proof at M1.
 Preserve the [trust boundary](../SPEC.md#8-host-and-target), the M0
-gate and the checked transactions.
+gate, the checked transactions and the R3 checks. Each proposed
+surface form or new observer still needs its own derivation.
 
 ## Later work
 
-- S5 starts source verification with the unsigned carry proof. S6 to
-  S8 end at the M7 source profile. C machine code is outside this plan.
+- S6 to S8 end at the M7 source profile. C machine code is outside this plan.
 - S9 must check a Wasm export, inputs and resources before entry.
   S10 and S11 use a common execution trace including checker replay.
   Neither prover exists here. There is no zero-knowledge claim.

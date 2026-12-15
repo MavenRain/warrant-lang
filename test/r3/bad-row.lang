@@ -1,0 +1,2 @@
+-- Agreement on the two constant continuations misses the mixed row.
+def missed : Path Table (tabulate (fun p => p b0)) (tabulate (fun p => p b1)) := refl
