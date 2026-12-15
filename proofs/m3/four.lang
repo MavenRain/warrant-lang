@@ -1,0 +1,10 @@
+-- Every entry, test, active body and final return carries its actual
+-- source-derived evaluation proof. The frame parameter is read-only.
+def initialized : (n : U64) -> Prefix n (start0 n) :=
+  fun n => enter n
+def enabledSafety : (n : U64) -> (v : QR) -> Path Bit (test0 n v) b1 ->
+  Total QR (body0 n v) :=
+  fun n v g => bodySafe0 n v g
+def leaving : (n : U64) -> (v : QR) -> Prefix n v -> Path Bit (test0 n v) b0 ->
+  Path (Prod QR U64) (pair v (observe0 n v)) (pair (withSum n) (sumBelow n)) :=
+  fun n v inv h j => pair (finish n v inv h @ j) (second (finish n v inv h @ j))

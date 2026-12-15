@@ -1,0 +1,13 @@
+-- The branch reaching the back edge has room for exactly one more
+-- index. The accumulator has no such restriction.
+def advanceBound : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  Path (Prod Bit Bit)
+    (pair (overflow i one64) (less64 n (increment i)))
+    (pair b0 b0) :=
+  fun n i h j => first (advance n i h @ j)
+
+def stopIndex : (n i : U64) -> Path Bit (less64 n i) b0 ->
+  Path Bit (less64 i n) b0 -> Path U64 n i :=
+  fun n i within done => eq64 n i within
+    (compose Bit (atMost64 n i) (bitNot (less64 i n)) b1
+      (reverseTest n i b0) (fun j => bitNot (done @ j)))

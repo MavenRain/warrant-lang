@@ -8,6 +8,7 @@
 #include "kernel/entry.h"
 #include "kernel/replay.h"
 #include "m1/m1.h"
+#include "flow/flow.h"
 #include "store/store.h"
 
 static int aliases(const struct stat *out, const char *path) {
@@ -15,11 +16,11 @@ static int aliases(const struct stat *out, const char *path) {
   return path && !stat(path,&in) && in.st_dev==out->st_dev && in.st_ino==out->st_ino;
 }
 
-/* Rename only a complete file. Preserve both inputs on success or failure. */
+/* Rename only a complete file. Preserve the inputs on success or failure. */
 void publish_file(Kernel *k, const char *path, const void *bytes, size_t n) {
   struct stat out;
   if (!stat(path,&out) && (!S_ISREG(out.st_mode) || aliases(&out,k->file) ||
-                            aliases(&out,k->goal_file)))
+                            aliases(&out,k->goal_file) || aliases(&out,k->spec_file)))
     refuse(k,"IO","need a regular destination distinct from the inputs");
   size_t len=strlen(path);
   char *tmp=allocate(k,len+sizeof ".XXXXXX");
@@ -79,13 +80,15 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
   }
   read_source(k);
   if (r) preflight(k,r);
-  if (r && r->m1) {
-    CUnit *u=c_import(k,r);
+  if (r && r->c_source) {
+    Flow *f=r->flow ? flow_import(k,r) : NULL;
+    CUnit *u=f ? &f->c : c_import(k,r);
     if (r->offline) check_submission(k,r);
     check_program(k);
-    if (!strcmp(argv[1],"c-import")) fputs(u->evidence.text,stdout);
-    else if (!strcmp(argv[1],"c-terms")) fputs(u->terms.text,stdout);
+    if (!strcmp(argv[1],"c-import") || !strcmp(argv[1],"flow-import")) fputs(u->evidence.text,stdout);
+    else if (!strcmp(argv[1],"c-terms") || !strcmp(argv[1],"flow-terms")) fputs(u->terms.text,stdout);
     else if (!strcmp(argv[1],"c-eval")) c_evaluate(u,argv[3],(unsigned)argc-4,argv+4);
+    else if (!strcmp(argv[1],"flow-eval")) flow_evaluate(f,argv[3],(unsigned)argc-4,argv+4);
     else if (!strcmp(argv[1],"c-bytes")) c_bytes(u);
     else {
       certify(k,r);
@@ -141,11 +144,18 @@ int main(int argc, char **argv) {
   }
   unsigned fuel=CHECK_FUEL, conversions=CHECK_FUEL;
   Replay args={0}, *r=NULL;
-  args.m1=argc>=2 && !strncmp(argv[1],"c-",2);
-  const char *op=argc>=2 ? argv[1]+(args.m1 ? 2 : 0) : "";
+  args.flow=argc>=2 && !strncmp(argv[1],"flow-",5);
+  if (args.flow && argc>=5 && !strcmp(argv[3],"--spec")) {
+    args.spec_file=argv[4];
+    memmove(argv+3,argv+5,(size_t)(argc-4)*sizeof *argv);
+    argc-=2;
+  }
+  args.c_source=args.flow || (argc>=2 && !strncmp(argv[1],"c-",2));
+  const char *op=argc>=2 ? argv[1]+(args.flow ? 5 : args.c_source ? 2 : 0) : "";
   if ((argc==3 && (!strcmp(argv[1],"c-import") || !strcmp(argv[1],"c-bytes"))) ||
-      ((argc==3 || argc==4) && !strcmp(argv[1],"c-terms")) ||
-      (argc>=4 && !strcmp(argv[1],"c-eval"))) {
+      (argc==3 && !strcmp(argv[1],"flow-import")) ||
+      ((argc==3 || argc==4) && args.c_source && !strcmp(op,"terms")) ||
+      (argc>=4 && args.c_source && !strcmp(op,"eval"))) {
     if (argc==4 && !strcmp(op,"terms")) args.name=argv[3];
     r=&args;
   } else if (argc==4 && !strcmp(op,"goal")) {
@@ -166,17 +176,23 @@ int main(int argc, char **argv) {
     fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
           "       langc c-import FILE | c-terms FILE [CLAIM] | c-eval FILE NAME [WORDS...]\n"
           "       langc c-bytes FILE | c-goal FILE NAME\n"
+          "       langc flow-import FILE | flow-terms FILE [CLAIM] | flow-goal FILE NAME\n"
+          "       All flow commands accept --spec SIDECAR immediately after FILE.\n"
+          "       langc flow-eval FILE NAME [WORDS...]\n"
+          "       langc flow-prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
+          "       langc flow-replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
           "       langc c-prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc c-replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
           "       langc goal FILE NAME\n"
           "       langc prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
-          "       langc --db FILE init | root | add | update | rename | c-add | c-update | query | export\n",stderr);
+          "       langc --db FILE init | root | add | update | rename | c-add | c-update | flow-add | flow-update | query | export\n",stderr);
     return 2;
   }
   Kernel k = {0};
   k.file = argv[2];
   k.goal_file=args.goal_file;
+  k.spec_file=args.spec_file;
   k.conversion_limit=conversions;
   k.fuel = k.budget = fuel;
   arena_init(&k.arena,(size_t)ARENA_MB << 20);

@@ -1,0 +1,5 @@
+-- The divisor is checked at its original width and then zero-extended.
+def wideLaw : (x : U64) -> (d : U32) ->
+  Path U64 (witness (flow0 x d))
+    (pick U64 (equal32 d zero32) zero64 (quotient x (pair d zero32))) :=
+  fun x d => refl

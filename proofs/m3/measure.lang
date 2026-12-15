@@ -1,0 +1,15 @@
+-- The distance is exact, including its change by one unit. Neither
+-- equation relies on subtraction in a bounded host integer.
+def distance : (n i : U64) -> Path Bit (less64 n i) b0 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (sub64 n i) (decode64 A s i z)) (decode64 A s n z) :=
+  fun n i h A s z => compose A
+    (decode64 A s (sub64 n i) (decode64 A s i z))
+    (decode64 A s n (tick A (base64 A s) (less64 n i) z))
+    (decode64 A s n z) (exactDifference n i A s z)
+    (removeTick A (base64 A s) (decode64 A s n) (less64 n i) h z)
+def decrease : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (sub64 n i) z)
+    (s (decode64 A s (sub64 n (increment i)) z)) :=
+  fun n i h A s z => gapTick n i h A s z

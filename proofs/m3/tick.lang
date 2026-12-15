@@ -1,0 +1,43 @@
+-- Zero is neutral for either ripple operation. For subtraction its
+-- output bit in particular proves that any word is nonnegative.
+def Neutral : (W : Type 0) -> Step W -> W -> Type 0 :=
+  fun W f z => (x : W) -> Path (Prod W Bit) (f x z b0) (pair x b0)
+def neutralTwice : (W : Type 0) -> (f : Step W) -> (z : W) -> Neutral W f z ->
+  Neutral (Prod W W) (ripple W f) (pair z z) :=
+  fun W f z p x => compose (Prod (Prod W W) Bit)
+    (ripple W f x (pair z z) b0) (stitch W (pair (first x) b0) (f (second x) z b0))
+    (pair x b0)
+    (fun j => stitch W (p (first x) @ j) (f (second x) z (second (p (first x) @ j))))
+    (fun j => stitch W (pair (first x) b0) (p (second x) @ j))
+def subtractNil : Neutral Bit subtractBit b0 :=
+  fun x => elimBit (fun a => Path Flags (subtractBit a b0 b0) (pair a b0)) refl refl x
+def nilMinus8 : Neutral U8 (minus U8 (witness block8)) zero8 :=
+  neutralTwice W4 (minus W4 (witness block4)) zero4
+    (neutralTwice W2 (minus W2 (witness block2)) zero2
+      (neutralTwice Bit subtractBit b0 subtractNil))
+def nilMinus64 : Neutral U64 (minus U64 (witness block64)) zero64 :=
+  neutralTwice U32 (minus U32 (witness block32)) zero32
+    (neutralTwice U16 (minus U16 (witness block16)) zero16
+      (neutralTwice U8 (minus U8 (witness block8)) zero8 nilMinus8))
+def floor64 : (n : U64) -> Path Bit (less64 n zero64) b0 :=
+  fun n j => second (nilMinus64 n @ j)
+
+-- Any successor action on any point, not just a machine counter.
+def tickAfter : (i : U64) -> (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s i (decode64 A s one64 z)) (s (decode64 A s i z)) :=
+  fun i A s z => compose A (decode64 A s i (decode64 A s one64 z))
+    (decode64 A s i (s z)) (s (decode64 A s i z))
+    (fun j => decode64 A s i (first (second (endpoints64 A s z @ j))))
+    (second (first valid64 A s s (fun x => refl)) i z)
+def tickNext : (i : U64) -> Path Bit (overflow i one64) b0 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (increment i) z) (s (decode64 A s i z)) :=
+  fun i bound A s z => compose A (decode64 A s (increment i) z)
+    (decode64 A s i (decode64 A s one64 z)) (s (decode64 A s i z))
+    (invert A (decode64 A s i (decode64 A s one64 z)) (decode64 A s (increment i) z)
+      (compose A (decode64 A s i (decode64 A s one64 z))
+        (decode64 A s (increment i) (tick A (base64 A s) (overflow i one64) z))
+        (decode64 A s (increment i) z)
+        (exactSum i one64 A s z)
+        (removeTick A (base64 A s) (decode64 A s (increment i)) (overflow i one64) bound z)))
+    (tickAfter i A s z)

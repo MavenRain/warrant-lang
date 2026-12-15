@@ -1,0 +1,3 @@
+def exhaustiveJoined : (x d : U64) ->
+  Path U64 (eval flow0 x d) (guardedQuotient x d) :=
+  fun x d => refl

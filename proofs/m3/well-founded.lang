@@ -1,0 +1,11 @@
+-- Only the immediate predecessor relation is needed. Its two
+-- endpoints include the outgoing flag, so wraparound is excluded.
+def Smaller : U64 -> U64 -> Type 0 :=
+  fun q r => Path wordAndBit (successor q) (pair r b0)
+def wellFounded : (P : U64 -> Type 0) ->
+  ((r : U64) -> ((q : U64) -> Smaller q r -> P q) -> P r) -> (r : U64) -> P r :=
+  fun P form => wordInduction P
+    (form zero64 (fun q h => impossible (P q) (noEarlier q h)))
+    (fun r bound p => form (increment r)
+      (fun q h => transp (fun j => P (cancelUnit r q
+        (invert U64 (increment q) (increment r) (fun k => first (h @ k))) @ j)) bot p))

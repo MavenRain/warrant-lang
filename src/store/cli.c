@@ -7,6 +7,8 @@ static int usage(void) {
         "       langc --db FILE update ROOT SOURCE | rename ROOT OLD NEW\n"
         "       langc --db FILE c-add ROOT FILE --expect GOAL\n"
         "       langc --db FILE c-update ROOT FILE --expect GOAL [--repair SOURCE]\n"
+        "       langc --db FILE flow-add ROOT FILE [--spec SPEC] --expect GOAL\n"
+        "       langc --db FILE flow-update ROOT FILE [--spec SPEC] --expect GOAL [--repair SOURCE]\n"
         "       langc --db FILE query ROOT c-record NAME\n"
         "       langc --db FILE query ROOT dump\n"
         "       langc --db FILE query ROOT (name|type|refs|callers|dependents|evidence) NAME\n"
@@ -47,7 +49,15 @@ static int command(Store *s, int argc, char **argv) {
   int init=!strcmp(op,"init"), root=!strcmp(op,"root");
   int query=!strcmp(op,"query"), save=!strcmp(op,"export");
   int add=!strcmp(op,"add"), update=!strcmp(op,"update"), rename=!strcmp(op,"rename");
-  int cadd=!strcmp(op,"c-add"), cupdate=!strcmp(op,"c-update");
+  int flow=!strcmp(op,"flow-add") || !strcmp(op,"flow-update");
+  int cadd=!strcmp(op,"c-add") || !strcmp(op,"flow-add");
+  int cupdate=!strcmp(op,"c-update") || !strcmp(op,"flow-update");
+  const char *spec=NULL;
+  if (flow && argc>=8 && !strcmp(argv[6],"--spec")) {
+    spec=argv[7];
+    memmove(argv+6,argv+8,(size_t)(argc-7)*sizeof *argv);
+    argc-=2;
+  }
   if (!(((init || root) && argc==4) || (query && argc>=6 && valid_query(argv[5],argc)) ||
         ((cadd || cupdate) && argc==8 && !strcmp(argv[6],"--expect")) ||
         (cupdate && argc==10 && !strcmp(argv[6],"--expect") && !strcmp(argv[8],"--repair")) ||
@@ -81,7 +91,9 @@ static int command(Store *s, int argc, char **argv) {
       if (cadd || cupdate) {
         s->claim=allocate(k,sizeof *s->claim);
         s->claim->goal_file=argv[7];
-        s->claim->m1=s->claim->to_store=1;
+        s->claim->c_source=s->claim->to_store=1;
+        s->claim->flow=flow;
+        s->claim->spec_file=spec;
       }
       read_submission(s,argv[5],add || cadd,s->claim ? 0 : argc-6,argv+6);
       if (cupdate && argc==10) {

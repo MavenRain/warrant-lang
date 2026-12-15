@@ -1,0 +1,12 @@
+-- The call follows both arguments. Neither argument can alter the other.
+def orderPair : (x y : U64) -> (s : Bit) ->
+  Path (Prod U64 U64)
+    (ordered U64 U64 (Prod U64 U64) (fun a b => pair a b) x y s)
+    (pair x y) :=
+  fun x y s => orderLaw U64 U64 (Prod U64 U64) (fun a b => pair a b) x y s
+
+def chosenOnly : (x : U64) -> (b : Bit) ->
+  Total U64 (pick U64 b x zero64) :=
+  fun x b => guarded U64 b x zero64 (leaf Bit b)
+    (fun h => demand U64 x (Path Bit b b1) h (leaf U64 x))
+    (fun h => demand U64 zero64 (Path Bit b b0) h (leaf U64 zero64))

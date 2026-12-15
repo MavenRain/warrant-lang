@@ -1,0 +1,8 @@
+-- Every finite prefix is safe, and every finite run which exits returns
+-- the modular sum. There is no termination premise here, even for the
+-- variant-free claim.
+def sumPartial : (n : U64) ->
+  Sigma (s : SafePhases QR (test0 n) (body0 n) (start0 n) (observe0 n))
+    ((t : QR) -> Exits QR (test0 n) (body0 n) (start0 n) t ->
+      Path U64 (observe0 n t) (sumBelow n)) :=
+  fun n => pack (phases0 n) (partial0 n)

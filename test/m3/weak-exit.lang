@@ -1,0 +1,4 @@
+-- Without the prefix conjunct, even equality of the two indices
+-- leaves an arbitrary accumulator.
+def missingExit : (n a : U64) -> Path U64 a (sumBelow n) :=
+  fun n a => refl

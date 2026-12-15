@@ -1,0 +1,31 @@
+-- This fold is the mathematical specification. Its second projection
+-- adds the old index, with the same 64-bit wrap as the unsigned sum.
+def startPair : QR := pair zero64 zero64
+def accumulate : End QR :=
+  fun v => pair (increment (first v)) (add64 (second v) (first v))
+def series : U64 -> QR := fun n => decode64 QR accumulate n startPair
+def sumBelow : U64 -> U64 := fun n => second (series n)
+def withSum : U64 -> QR := fun n => pair n (sumBelow n)
+def active : U64 -> QR -> Bit := fun n v => less64 (first v) n
+
+-- The first coordinate is also equal to the iteration count. Keeping
+-- the whole pair avoids any presumption that the counter cannot wrap.
+def Prefix : U64 -> QR -> Type 0 :=
+  fun n v => Prod (Path Bit (less64 n (first v)) b0) (Path QR v (series (first v)))
+def enter : (n : U64) -> Prefix n startPair :=
+  fun n => pair (floor64 n) (invert QR (series zero64) startPair
+    (fun j => first (endpoints64 QR accumulate startPair @ j)))
+def preserve : (n : U64) -> (v : QR) -> Prefix n v ->
+  Path Bit (active n v) b1 -> Prefix n (accumulate v) :=
+  fun n v inv guard => pair
+    (fun j => second (advanceBound n (first v) guard @ j))
+    (compose QR (accumulate v) (accumulate (series (first v))) (series (increment (first v)))
+      (fun j => accumulate (second inv @ j))
+      (invert QR (series (increment (first v))) (accumulate (series (first v)))
+        (tickNext (first v) (fun j => first (advanceBound n (first v) guard @ j))
+          QR accumulate startPair)))
+def finish : (n : U64) -> (v : QR) -> Prefix n v ->
+  Path Bit (active n v) b0 -> Path QR v (pair n (sumBelow n)) :=
+  fun n v inv done => compose QR v (pair (first v) (sumBelow (first v))) (pair n (sumBelow n))
+    (fun j => pair (first v) (second (second inv @ j)))
+    (fun j => withSum (invert U64 n (first v) (stopIndex n (first v) (first inv) done) @ j))

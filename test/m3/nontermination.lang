@@ -1,0 +1,4 @@
+-- A partial proof cannot serve as evidence of termination.
+def assumedTotal : (n : U64) ->
+  Halts QR (test0 n) (body0 n) (start0 n) :=
+  fun n => sumPartial n

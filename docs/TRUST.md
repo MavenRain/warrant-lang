@@ -1,11 +1,13 @@
 # Warrant trust inventory
 
-This is the rule inventory for the local S5 checker. Its exact bytes
+This is the rule inventory for the local S6 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
 has passed the R3 gate. A C theorem also depends on the
 [M1 source boundary](#m1-source-boundary) and [admission ledger](M1.md).
+For branches, calls and loops also review the [flow boundary](#flow-boundary)
+and [flow ledger](FLOW.md).
 
 ## Provenance and build
 
@@ -31,8 +33,9 @@ Copyright (c) 2026 Onyeka Obi under [MIT](../LICENSE-MIT) OR
 The [Makefile](../Makefile) lists the complete local closure in
 `INPUTS`. The M0 host uses C99 as specified in [PIN](../PIN),
 `-DWARRANT_KERNEL`, the local lexer, parser and arena,
-[src/kernel](../src/kernel), [src/store](../src/store) and
-[src/m1](../src/m1). The last directory translates C source.
+[src/kernel](../src/kernel), [src/store](../src/store),
+[src/m1](../src/m1) and [src/flow](../src/flow). The last two
+directories translate C source.
 SQLite is compiled separately. The port omits the other project's
 storage, evidence format and unrelated rules. It has its own driver,
 Bit eliminator, direction checks, bounded arithmetic, lowering and
@@ -130,7 +133,8 @@ code to the boundary for stored results.
   of resolved type force fresh checks through that closure. Enforce roles,
   conversions and [scalar bounds](SAFETY.md#stored-entries) before commit.
   No new type former or execution path is admitted here; C claims follow
-  the closed-group rules in [the M1 source boundary](#m1-source-boundary).
+  the closed-group rules in [the M1 source boundary](#m1-source-boundary)
+  and [flow boundary](#flow-boundary).
 - [Publication](../src/store/history.c) and [queries](../src/store/query.c)
   rely on the seals and indexes. A full read verifies the ordered
   root history, selected editions and resolved objects. The current
@@ -429,3 +433,53 @@ observation. It is a release input. Trust the following connections.
 The result concerns source execution under the stated P, H, E and O.
 No claim extends to compiled machine code, other targets or later
 milestones.
+
+## Flow boundary
+
+The [ledger](FLOW.md) states the first-use restrictions for M2 and
+M3. The kernel checks the same internal terms as before. There is
+no primitive C division, loop induction, recursion, mathematical
+integer or new executable form. Reuse the five M1 connections above
+with the following changes.
+
+1. Review the [structured parser](../src/flow/parse.c), its use of
+   the unchanged M1 scanner and conversion code, scope resolution
+   and the match between tokens, slots, calls and the original
+   bytes. Trust [the binding](../src/flow/import.c) to associate
+   each template with the intended signatures and observer. Check
+   [annotation resolution](../src/flow/contracts.c) against the
+   independently reviewed C source. A user name never supplies a
+   proof, a type or a trusted formula.
+2. Trust the translation of private state, joins and conditional
+   execution in [control](../src/flow/control.c) and
+   [values](../src/flow/values.c). Check that each reachable
+   evaluation and site premise appears in the correct context.
+   The kernel checks the generated premises. It cannot detect a
+   translator that silently omits an evaluation. The reduction of
+   every unsequenced pure execution to projections onto independent
+   operands relies on there being no observable interference.
+   Callees have no access to their callers' slots. The choice of
+   observation and the completeness of this projection are reviewed
+   C semantics.
+3. Check the C interpretation of shifts, promoted widths and the
+   mathematical meaning of word iteration. For nonzero divisors
+   the [reconstruction proof](../proofs/m2/reconstruct.lang) checks
+   the exact equation and strict remainder bound using successor
+   actions. The interpretation by mathematical naturals and the
+   uniqueness of Euclidean quotient and remainder connect this to
+   C. Neither host division nor a grid of results enters the proof.
+4. Trust [loop translation](../src/flow/loop.c) to cover all paths,
+   frame the bound, account for each live slot and associate entry,
+   test, body and exit with the given sidecar. The kernel checks
+   safety, preservation, exit, induction and any claimed descent
+   against those functions. Review the interpretation of finite
+   reachability by closed predicates and termination by induction
+   from leaves. No inference from C11's permission to assume loop
+   termination is made. The stuttering partial claim has no total
+   evaluator or compiled-code guarantee.
+5. The store checks a whole closed group with the supplied goal.
+   Changing a callee, loop, contract or sidecar requires rebinding.
+   Trust the record encoding and transaction checks as for M1.
+   Replay reconstructs all definitions from the local release and
+   supplied sources. A log, translation dump or database entry alone
+   cannot establish a statement.

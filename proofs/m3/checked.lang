@@ -1,0 +1,17 @@
+def phases0 : (n : U64) -> SafePhases QR (test0 n) (body0 n) (start0 n) (observe0 n) :=
+  fun n => pair (startSafe0 n) (pair (testSafe0 n) (pair (enabledSafety n) (observeSafe0 n)))
+def finite0 : (n : U64) -> Prod
+  (SafePhases QR (test0 n) (body0 n) (start0 n) (observe0 n))
+  ((t : QR) -> Exits QR (test0 n) (body0 n) (start0 n) t ->
+    Path (Prod QR U64) (pair t (observe0 n t)) (pair (withSum n) (sumBelow n))) :=
+  fun n => pair (phases0 n)
+    (invariantRule QR (test0 n) (body0 n) (start0 n)
+      (Prefix n) (initialized n) (preserved0 n)
+      (fun t => Path (Prod QR U64) (pair t (observe0 n t)) (pair (withSum n) (sumBelow n)))
+      (leaving n))
+def partial0 : (n : U64) -> (t : QR) ->
+  Exits QR (test0 n) (body0 n) (start0 n) t -> Path U64 (observe0 n t) (sumBelow n) :=
+  fun n t run j => second (second (finite0 n) t run @ j)
+def emptyTest : Path Bit (test0 zero64 (start0 zero64)) b0 := ties64 zero64 b0
+def emptyRun : Exits QR (test0 zero64) (body0 zero64) (start0 zero64) (start0 zero64) :=
+  pair (initial QR (test0 zero64) (body0 zero64) (start0 zero64)) emptyTest

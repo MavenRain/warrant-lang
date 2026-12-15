@@ -51,18 +51,26 @@ static void stale(Kernel *k, const char *what) {
   refuse(k,"STALE",what);
 }
 
-static void read_pin(Buffer *b, const char *path) {
+static void read_input(Buffer *b, const char *path, int annotations) {
   Kernel *k=b->k;
   FILE *f=fopen(path,"rb");
   if (!f) {
-    if (errno==ENOENT) stale(k,path);
-    refuse(k,"IO","cannot open replay input");
+    if (errno==ENOENT && !annotations) stale(k,path);
+    refuse(k,"IO",annotations ? "cannot open sidecar" : "cannot open replay input");
   }
   b->n=fread(b->p,1,b->cap+1,f);
   int failed=ferror(f);
-  if (fclose(f) || failed) refuse(k,"IO","cannot read replay input");
-  if (b->n>b->cap) stale(k,path);
+  if (fclose(f) || failed)
+    refuse(k,"IO",annotations ? "cannot read sidecar" : "cannot read replay input");
+  if (b->n>b->cap) {
+    if (annotations) refuse(k,"CHECK_LIMIT","sidecar exceeds 32768 bytes");
+    stale(k,path);
+  }
   b->p[b->n]=0;
+}
+
+static void read_pin(Buffer *b, const char *path) {
+  read_input(b,path,0);
 }
 
 static int equal(const Buffer *b, const char *s, size_t n) {
@@ -119,7 +127,8 @@ static void inventory(Kernel *k, Replay *r) {
     finish(&tmp,h);
     if (memcmp(s,h,64)) stale(k,path);
     if (!strcmp(path,"docs/TRUST.md")) memcpy(r->rules,h,65);
-    if (!strncmp(path,"src/m1/",7) || !strcmp(path,"docs/M1.md"))
+    if (!strncmp(path,"src/m1/",7) || !strcmp(path,"docs/M1.md") ||
+        (r->flow && (!strncmp(path,"src/flow/",9) || !strcmp(path,"docs/FLOW.md"))))
       format(&fragment,"%s  %s\n",h,path);
     if (!strncmp(path,"profiles/",9)) {
       format(&profile,"%s  %s\n",h,path);
@@ -131,15 +140,16 @@ static void inventory(Kernel *k, Replay *r) {
   if (!*r->rules || parts!=7 || !*r->prelude)
     refuse(k,"CHECK_INTERNAL","incomplete inventory");
   finish(&profile,r->profile);
-  if (r->m1 && !fragment.n) refuse(k,"CHECK_INTERNAL","missing M1 inventory");
+  if (r->c_source && !fragment.n) refuse(k,"CHECK_INTERNAL","missing C inventory");
   finish(&fragment,r->m1_rules);
 }
 
 static void header(Buffer *b, const Replay *r) {
-  format(b,"warrant-%s 1\nsource %s\nstatement %s %s\n",r->m1 ? "m1" : "m0",
+  format(b,"warrant-%s 1\nsource %s\nstatement %s %s\n",r->flow ? "cf" : r->c_source ? "m1" : "m0",
          r->source,r->name,r->expected);
   format(b,"checker %s\ninputs %s\nrules %s\nprelude %s\n",r->checker,r->inputs,r->rules,r->prelude);
   format(b,"profile darwin-arm64-c11 %s\n",r->profile);
+  if (r->flow) format(b,"annotations %s\n",r->spec_file ? r->spec_hash : "none");
   format(b,"limits search=0 check=%u conversions=%u depth=%u arena_mb=%u source_bytes=%lu "
            "record_bytes=%u declarations=%u spine=%u paths=%u directed=%u cover=%u\n",
          CHECK_FUEL,CHECK_FUEL,MAX_DEPTH,ARENA_MB,(unsigned long)SOURCE_MAX_BYTES,RECORD_MAX,
@@ -149,6 +159,16 @@ static void header(Buffer *b, const Replay *r) {
 void preflight(Kernel *k, Replay *r) {
   inventory(k,r);
   hash(k,k->source,k->source_len,r->source);
+  if (r->spec_file) {
+    const char *source_file=k->file;
+    k->file=r->spec_file;
+    Buffer input=buffer(k,32768);
+    read_input(&input,r->spec_file,1);
+    if (!input.n || memchr(input.p,0,input.n)) refuse(k,"BAD_SPEC","empty or binary sidecar");
+    hash(k,input.p,input.n,r->spec_hash);
+    r->spec=input.p;
+    k->file=source_file;
+  }
   if (!r->goal_file) return;
   Buffer g=buffer(k,FIELD_MAX);
   read_pin(&g,r->goal_file);
@@ -269,7 +289,7 @@ void certify(Kernel *k, Replay *r) {
   Buffer tmp=buffer(k,RECORD_MAX);
   Stamp *v=closure(k,root,bare,&tmp);
   char goal[65], assumptions[65], deps[65], theorem[65];
-  if (r->m1)
+  if (r->c_source)
     format(&tmp,"source-claim-1 %s %s\n%s",r->binding,r->semantics,r->contract);
   format(&tmp,"statement-1 %s %s\n",d->name,bare ? v[root].body : v[root].type);
   for (size_t i=0;i<root;i++) if (v[i].statement) dependency(&tmp,i,v);
@@ -283,12 +303,12 @@ void certify(Kernel *k, Replay *r) {
     if (r->offline) stale(k,"bare claim has no replay record");
     observation(k,j.x);
   }
-  if (r->m1) format(&tmp,"closed-M1-1\n%s",r->contract);
+  if (r->c_source) format(&tmp,"closed-%s-1\n%s",r->flow ? "CF" : "M1",r->contract);
   else format(&tmp,"assumptions-1 none\n");
   finish(&tmp,assumptions);
   format(&tmp,"dependencies-1\n");
   char program[65]={0};
-  if (r->m1) {
+  if (r->c_source) {
     hash(k,k->source,k->source_len,program);
     format(&tmp,"checked-program %s\ntranslation %s\n",program,r->binding);
   }
@@ -298,11 +318,11 @@ void certify(Kernel *k, Replay *r) {
   finish(&tmp,theorem);
 
   header(&tmp,r);
-  if (r->m1) submission(k,&tmp,r);
+  if (r->c_source) submission(k,&tmp,r);
   format(&tmp,"assumptions %s %s\ntheorem %s\nproof %s\ndependencies %s\n",
-         r->m1 ? "closed-M1" : "none",assumptions,theorem,v[root].body,deps);
+         r->flow ? "closed-CF" : r->c_source ? "closed-M1" : "none",assumptions,theorem,v[root].body,deps);
   for (size_t i=0;i<root;i++) if (v[i].needed) dependency(&tmp,i,v);
-  if (r->m1) {
+  if (r->c_source) {
     format(&tmp,"binding %s\nsemantic-rules %s\n%s",r->binding,r->m1_rules,r->contract);
     format(&tmp,"translation-bytes %lu\n%s",(unsigned long)strlen(r->translation),r->translation);
     format(&tmp,"checked-program %s %lu\n%s",program,(unsigned long)k->source_len,k->source);
@@ -339,7 +359,7 @@ int verdict(const Kernel *k) {
     result="ERROR";
   else if (!strcmp(code,"BIT_WITNESS"))
     result="REFUTED";
-  else if (!strcmp(code,"MISSING_PROOF") || !strcmp(code,"CHECK_BUDGET") ||
+  else if (!strncmp(code,"FLOW_",5) || !strcmp(code,"MISSING_PROOF") || !strcmp(code,"CHECK_BUDGET") ||
            !strcmp(code,"CONVERSION_LIMIT") ||
            !strcmp(code,"CHECK_DEPTH") || !strcmp(code,"CHECK_MEMORY") ||
            !strcmp(code,"OOM") || !strcmp(code,"PARSE_DEPTH") ||

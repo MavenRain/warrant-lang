@@ -1,0 +1,4 @@
+-- No exit evidence follows from a visit to the head alone.
+def oneVisit : (n : U64) ->
+  Exits QR (test0 n) (body0 n) (start0 n) (start0 n) :=
+  fun n => pair (initial QR (test0 n) (body0 n) (start0 n)) refl

@@ -1,0 +1,32 @@
+-- The mathematical interpretation and the immediate-predecessor
+-- derivation concern the same rank, guard and translated body.
+def Ranking0 : U64 -> Type 1 :=
+  fun n => Prod
+    ((v : QR) -> Prefix n v -> (A : Type 0) -> (s : End A) -> (z : A) ->
+      Path A (decode64 A s (rank0 n v) (decode64 A s (first v) z)) (decode64 A s n z))
+    (Prod ((v : QR) -> Path Bit (test0 n v) b1 -> (A : Type 0) -> (s : End A) -> (z : A) ->
+      Path A (decode64 A s (rank0 n v) z) (s (decode64 A s (rank0 n (body0 n v)) z)))
+      (Falls QR (test0 n) (body0 n) (Prefix n) (rank0 n)))
+def ranking0 : (n : U64) -> Ranking0 n :=
+  fun n => pair (rankExact0 n)
+    (pair (rankDrops0 n) (fun v inv guard => predecessor0 n v guard))
+def halt0 : (n : U64) -> Halts QR (test0 n) (body0 n) (start0 n) :=
+  fun n => terminationRule QR (test0 n) (body0 n) (start0 n) (Prefix n)
+    (initialized n) (preserved0 n) (rank0 n) (second (second (ranking0 n)))
+def complete0 : (n : U64) -> Exits QR (test0 n) (body0 n) (start0 n) (withSum n) :=
+  fun n => pair
+    (reachTarget QR (test0 n) (body0 n) (start0 n) (withSum n) (Prefix n)
+      (initialized n) (preserved0 n)
+      (fun v inv done j => first (leaving n v inv done @ j)) (halt0 n))
+    (ties64 n b0)
+
+-- Expose the pure result only after all phases, termination and the
+-- actual exit have been checked.
+def evaluation0 : (n : U64) -> Sigma (t : QR)
+  (Prod (SafePhases QR (test0 n) (body0 n) (start0 n) (observe0 n))
+    (Prod (Halts QR (test0 n) (body0 n) (start0 n))
+      (Exits QR (test0 n) (body0 n) (start0 n) t))) :=
+  fun n => pack (withSum n) (pair (phases0 n) (pair (halt0 n) (complete0 n)))
+def returned0 : U64 -> U64 := fun n => observe0 n (witness (evaluation0 n))
+def emptySum : Path U64 (returned0 zero64) zero64 :=
+  invert U64 zero64 (sumBelow zero64) (partial0 zero64 (start0 zero64) emptyRun)

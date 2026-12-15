@@ -1,0 +1,10 @@
+-- Decode into any successor action. Taking successor on naturals says
+-- the source quotient times d, plus the remainder, equals x exactly.
+def divideEuclidean : (x d : U64) -> Nonzero d ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path (Prod A Bit)
+    (pair (decode64 A s (modulus x d) (decode64 A (decode64 A s d) (eval flow0 x d) z))
+      (less64 (modulus x d) d))
+    (pair (decode64 A s x z) b1) :=
+  fun x d nz A s z => euclideanResult x d nz A s z (eval flow0 x d)
+    (fun j => first (divideNonzero x d nz @ j))

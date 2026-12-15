@@ -1,0 +1,3 @@
+-- Reusing a rank cannot be a strict decrease.
+def stuck : (i : U64) -> Path U64 (increment i) i :=
+  fun i => refl

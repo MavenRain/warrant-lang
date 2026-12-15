@@ -1,0 +1,6 @@
+-- A false disjunction discharges both negations. A true conjunction
+-- discharges both operands. This equality needs no hypothesis about d.
+def compoundLaw : (x d : U64) ->
+  Path U64 (eval flow0 x d) (eval flow1 x d) :=
+  fun x d => guardedBoth U64 (bitNot (equal64 d zero64)) (less64 d word64)
+    (left64 (quotient x d) d) zero64

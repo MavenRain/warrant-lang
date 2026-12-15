@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S5, 2026-12-14.** The [rulings](../SPEC.md#9-open-items) stand.
+**S6, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -35,6 +35,21 @@ changed comparison has a replayable counterexample at zero. Omitting
 the byte cast changes the promoted comparison. An old record for
 changed source is invalid even if the old proof still typechecks.
 
+The [M2 checker](FLOW.md#first-use-of-branches-and-calls) tracks
+local reads and writes, return paths, guards and acyclic calls.
+The two guarded divisions agree at every input. For positive
+divisors the exact quotient and remainder reconstruct the numerator.
+Moving the division above the test leaves its nonzero premise open.
+Changing a callee invalidates the earlier source record.
+
+The [M3 checker](FLOW.md#first-use-of-while) uses a sidecar for
+one outer loop. It proves the sum below every 64-bit bound with
+modular accumulation. The index cannot overflow while the guard
+holds. Its mathematical distance to the bound decreases by one.
+Partial proofs have separate records and can apply even to an
+unchanged loop state. A total proof also needs strict descent.
+Other loop forms and exits have no rule here.
+
 The [definition store](STORE.md) checks Warrant submissions and closed
 C proof groups. It can export the same C record as the file checker. Rename
 changes one binding. Updates reuse unchanged interfaces and replay
@@ -46,14 +61,14 @@ a pinned reader and a standalone snapshot with committed WAL pages.
 
 ## Next gate
 
-S6 covers branches and calls at M2, then loops at M3. Preserve the
+S7 covers arrays and structs at M4, then heap access at M5. Preserve the
 [trust boundary](../SPEC.md#8-host-and-target), M0, the checked
-transactions, the R3 checks and the M1 replay gate. Each proposed
+transactions, the R3 checks and the M1 through M3 replay gates. Each proposed
 surface form or new observer still needs its own derivation.
 
 ## Later work
 
-- S6 to S8 end at the M7 source profile. C machine code is outside this plan.
+- S7 and S8 end at the M7 source profile. C machine code is outside this plan.
 - S9 must check a Wasm export, inputs and resources before entry.
   S10 and S11 use a common execution trace including checker replay.
   Neither prover exists here. There is no zero-knowledge claim.

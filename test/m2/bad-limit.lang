@@ -1,0 +1,4 @@
+-- A count strictly below 64 need not be below 32.
+def wrongWidth : (d : U64) -> Path Bit (atMost64 word64 d) b0 ->
+  Path Bit (less64 d width32) b1 :=
+  fun d h => under64 d width32 h

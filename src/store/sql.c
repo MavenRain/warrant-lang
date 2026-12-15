@@ -232,7 +232,7 @@ void save_failure(Store *s) {
   int line=k->site ? k->site->line : 1, col=k->site ? k->site->col : 1;
   const char *file=k->file ? k->file : "store";
   /* Front-end failures can occur before the first Term exists. */
-  if (!k->site && s->submission && !strncmp(k->diag.msg,file,strlen(file))) {
+  if (!k->site && !strncmp(k->diag.msg,file,strlen(file))) {
     int x,y;
     if (sscanf(k->diag.msg+strlen(file),":%d:%d:",&x,&y)==2 && x>0 && y>0) {
       line=x;

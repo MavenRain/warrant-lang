@@ -1,0 +1,4 @@
+-- Even a complete wrap with a zero low word cannot decrease from zero.
+def wrapsAtZero : (x : U64) -> Path U64 (increment x) zero64 ->
+  Path Bit (overflow x one64) b1 -> Smaller x zero64 :=
+  fun x wraps carry j => pair (wraps @ j) (carry @ j)

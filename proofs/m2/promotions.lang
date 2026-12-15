@@ -1,0 +1,15 @@
+-- The first two guards concern the low byte and low halfword after
+-- narrowing. The second pair checks each shift at the left width.
+def width32 : U64 := pair (pair (pair (pair zero4 (pair (pair b0 b1) zero2)) zero8) zero16) zero32
+def mixedLaw : (x d : U64) ->
+  Path (Prod QR QR)
+    (pair (pair (eval flow0 x d) (eval flow1 x d)) (pair (eval flow2 x d) (eval flow3 x d)))
+    (pair (pair (pick U64 (nonzero8 (first (first (first d))))
+                  (quotient x (pair (pair (pair (first (first (first d))) zero8) zero16) zero32)) zero64)
+                (pick U64 (nonzero16 (first (first d)))
+                  (modulus x (pair (pair (first (first d)) zero16) zero32)) zero64))
+          (pair (pick U64 (atMost64 width32 d) zero64
+                  (pair (first (left64 (pair (first x) zero32) d)) zero32))
+                (pick U64 (atMost32 (pair (pair (pair zero4 (pair zero2 one2)) zero8) zero16)
+                  (first d)) zero64 (right64 x (pair (first d) zero32))))) :=
+  fun x d => refl

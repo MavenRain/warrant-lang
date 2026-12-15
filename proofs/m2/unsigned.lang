@@ -1,0 +1,49 @@
+-- Decode x by applying a mathematical successor x times. A full block
+-- of d units advances the quotient and resets the remainder. On the
+-- nonzero domain both counters fit through the last unit of any U64 x.
+def Nonzero : U64 -> Type 0 := fun d => Path Bit (equal64 d zero64) b0
+def increment : U64 -> U64 := fun x => add64 x one64
+def QR : Type 0 := Prod U64 U64
+def nextUnit : U64 -> QR -> QR :=
+  fun d z => pick QR (equal64 (increment (second z)) d)
+    (pair (increment (first z)) zero64) (pair (first z) (increment (second z)))
+def divideCount : U64 -> U64 -> QR :=
+  fun x d => decode64 QR (nextUnit d) x (pair zero64 zero64)
+def parts : U64 -> U64 -> QR :=
+  fun x d => pick QR (less64 x d) (pair zero64 x) (divideCount x d)
+def quotient : U64 -> U64 -> U64 := fun x d => first (parts x d)
+def modulus : U64 -> U64 -> U64 := fun x d => second (parts x d)
+def guardedQuotient : U64 -> U64 -> U64 :=
+  fun x d => pick U64 (equal64 d zero64) zero64 (quotient x d)
+
+def samePick : (A : Type 0) -> (b : Bit) -> (x : A) ->
+  Path A (pick A b x x) x :=
+  fun A b x => elimBit (fun c => Path A (pick A c x x) x) refl refl b
+def smallQuotient : (x d : U64) -> Path Bit (less64 x d) b1 ->
+  Path U64 (guardedQuotient x d) zero64 :=
+  fun x d h => compose U64 (guardedQuotient x d)
+    (pick U64 (equal64 d zero64) zero64 zero64) zero64
+    (fun i => pick U64 (equal64 d zero64) zero64
+      (first (pick QR (h @ i) (pair zero64 x) (divideCount x d))))
+    (samePick U64 (equal64 d zero64) zero64)
+
+-- One low digit is discarded. The high digit comes from the next
+-- block. At the top level, unsigned right shift supplies zero.
+def Down : Type 0 -> Type 0 := fun W => W -> Bit -> Prod W Bit
+def dropDigit : Down Bit := fun x c => pair c x
+def downTwice : (W : Type 0) -> Down W -> Down (Prod W W) :=
+  fun W down x c => pair
+    (pair (first (down (first x) (second (down (second x) c))))
+          (first (down (second x) c)))
+    (second (down (first x) (second (down (second x) c))))
+def down8 : Down U8 :=
+  downTwice W4 (downTwice W2 (downTwice Bit dropDigit))
+def down64 : Down U64 :=
+  downTwice U32 (downTwice U16 (downTwice U8 down8))
+def shiftUp : End U64 := fun x => add64 x x
+def shiftDown : End U64 := fun x => first (down64 x b0)
+def left64 : U64 -> U64 -> U64 := fun x d => decode64 U64 shiftUp d x
+def right64 : U64 -> U64 -> U64 := fun x d => decode64 U64 shiftDown d x
+def word64 : U64 := pair (pair (pair (pair zero4 (pair zero2 one2)) zero8) zero16) zero32
+def nilShift : (s : End U64) -> (x : U64) -> Path U64 (decode64 U64 s zero64 x) x :=
+  fun s x i => first (endpoints64 U64 s x @ i)

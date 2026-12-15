@@ -1,0 +1,6 @@
+-- A precondition must reach the call through the converted arguments.
+def callLaw : (x d : U64) ->
+  Path (Prod U64 U64)
+    (pair (eval flow1 x d) (eval flow2 x d))
+    (pair (guardedQuotient x d) (guardedQuotient x d)) :=
+  fun x d => refl

@@ -1,0 +1,7 @@
+-- Both calls need the narrowed denominator. The last result narrows again.
+def argsLaw : (x d : U64) ->
+  Path U64 (eval flow2 x d)
+    (pick U64 (equal32 (first d) zero32) zero64
+      (value1 d (value0 (first x) (first d))
+        (first (first (value0 one32 (first d)))))) :=
+  fun x d => refl

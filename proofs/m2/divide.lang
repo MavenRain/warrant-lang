@@ -1,0 +1,28 @@
+-- The proof concerns the two checked executions, including their domains.
+def divideLaw : (x d : U64) ->
+  Path (Prod U64 U64)
+    (pair (eval flow0 x d) (eval flow1 x d))
+    (pair (guardedQuotient x d) (guardedQuotient x d)) :=
+  fun x d => refl
+
+def divideEquivalent : Path (U64 -> U64 -> U64) (eval flow0) (eval flow1) :=
+  functionPath2 U64 U64 (eval flow0) (eval flow1)
+    (fun x d => joinProjections U64 (eval flow0 x d) (eval flow1 x d)
+      (guardedQuotient x d) (divideLaw x d))
+
+def divideZero : (x : U64) ->
+  Path (Prod U64 U64) (pair (eval flow0 x zero64) (eval flow1 x zero64))
+    (pair zero64 zero64) :=
+  fun x i => twiceWord (pick U64 (equalComplete zero64 zero64 refl @ i)
+    zero64 (quotient x zero64))
+
+def divideNonzero : (x d : U64) -> Nonzero d ->
+  Path (Prod U64 U64) (pair (eval flow0 x d) (eval flow1 x d))
+    (pair (quotient x d) (quotient x d)) :=
+  fun x d h i => twiceWord (pick U64 (h @ i) zero64 (quotient x d))
+
+-- A zero result need not mean a zero divisor.
+def divideSmall : (x d : U64) -> Path Bit (less64 x d) b1 ->
+  Path (Prod U64 U64) (pair (eval flow0 x d) (eval flow1 x d))
+    (pair zero64 zero64) :=
+  fun x d h i => twiceWord (smallQuotient x d h @ i)

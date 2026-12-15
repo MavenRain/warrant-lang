@@ -1,0 +1,83 @@
+-- Reach every word from zero by exact successors. The step hypothesis
+-- is required only where the outgoing bit is zero.
+def Growth : (W : Type 0) -> (W -> Type 0) -> W -> Prod W Bit -> Type 0 :=
+  fun W P x r => Path Bit (second r) b0 -> P x -> P (first r)
+def shiftGrowth : (W : Type 0) -> (P : W -> Type 0) -> (x : W) -> (r t : Prod W Bit) ->
+  Path (Prod W Bit) r t -> Growth W P x r -> Growth W P x t :=
+  fun W P x r t h step => transp (fun i => Growth W P x (h @ i)) bot step
+def ClosedUnder : (W : Type 0) -> Step W -> W -> (W -> Type 0) -> Type 0 :=
+  fun W f z P => (x : W) -> Growth W P x (f x z b1)
+def Count : (W : Type 0) -> Step W -> W -> Type 1 :=
+  fun W f z => (P : W -> Type 0) -> P z -> ClosedUnder W f z P -> (x : W) -> P x
+def Last : (W : Type 0) -> Step W -> W -> W -> Type 0 :=
+  fun W f z m => Path (Prod W Bit) (f m z b1) (pair z b1)
+
+-- Holding the high half h fixed, use all non-carrying steps in the
+-- low half. The high half sees an addition of zero.
+def lowStep : (W : Type 0) -> (f : Step W) -> (z : W) -> Neutral W f z ->
+  (x h : W) -> Path Bit (second (f x z b1)) b0 ->
+  Path (Prod (Prod W W) Bit) (ripple W f (pair x h) (pair z z) b1)
+    (pair (pair (first (f x z b1)) h) b0) :=
+  fun W f z quiet x h bound => compose (Prod (Prod W W) Bit)
+    (ripple W f (pair x h) (pair z z) b1)
+    (stitch W (f x z b1) (f h z b0))
+    (pair (pair (first (f x z b1)) h) b0)
+    (fun j => stitch W (f x z b1) (f h z (bound @ j)))
+    (fun j => stitch W (f x z b1) (quiet h @ j))
+def fillLow : (W : Type 0) -> (f : Step W) -> (z : W) ->
+  Neutral W f z -> Count W f z -> (P : Prod W W -> Type 0) ->
+  ClosedUnder (Prod W W) (ripple W f) (pair z z) P ->
+  (h : W) -> P (pair z h) -> (x : W) -> P (pair x h) :=
+  fun W f z quiet count P next h start =>
+    count (fun x => P (pair x h)) start
+      (fun x bound => shiftGrowth (Prod W W) P (pair x h)
+        (ripple W f (pair x h) (pair z z) b1) (pair (pair (first (f x z b1)) h) b0)
+        (lowStep W f z quiet x h bound) (next (pair x h)) refl)
+
+-- One carrying step at the low maximum reaches the next row. Its
+-- outgoing flag is exactly the flag of the high increment.
+def highStep : (W : Type 0) -> (f : Step W) -> (z m : W) -> Last W f z m ->
+  (h : W) -> Path (Prod (Prod W W) Bit) (ripple W f (pair m h) (pair z z) b1)
+    (pair (pair z (first (f h z b1))) (second (f h z b1))) :=
+  fun W f z m last h j => stitch W (last @ j) (f h z (second (last @ j)))
+def fillRows : (W : Type 0) -> (f : Step W) -> (z m : W) ->
+  Neutral W f z -> Last W f z m -> Count W f z -> (P : Prod W W -> Type 0) ->
+  ClosedUnder (Prod W W) (ripple W f) (pair z z) P ->
+  ClosedUnder W f z (fun h => P (pair z h)) :=
+  fun W f z m quiet last count P next h bound start =>
+    shiftGrowth (Prod W W) P (pair m h) (ripple W f (pair m h) (pair z z) b1)
+      (pair (pair z (first (f h z b1))) (second (f h z b1)))
+      (highStep W f z m last h) (next (pair m h)) bound
+      (fillLow W f z quiet count P next h start m)
+def countTwice : (W : Type 0) -> (f : Step W) -> (z m : W) ->
+  Neutral W f z -> Last W f z m -> Count W f z ->
+  Count (Prod W W) (ripple W f) (pair z z) :=
+  fun W f z m quiet last count P base next x =>
+    fillLow W f z quiet count P next (second x)
+      (count (fun h => P (pair z h)) base (fillRows W f z m quiet last count P next) (second x))
+      (first x)
+def lastTwice : (W : Type 0) -> (f : Step W) -> (z m : W) -> Last W f z m ->
+  Last (Prod W W) (ripple W f) (pair z z) (pair m m) :=
+  fun W f z m last => compose (Prod (Prod W W) Bit) (ripple W f (pair m m) (pair z z) b1)
+    (stitch W (pair z b1) (f m z b1)) (pair (pair z z) b1) (highStep W f z m last m)
+    (fun j => stitch W (pair z b1) (last @ j))
+
+def Counting : (W : Type 0) -> Ops W -> W -> Type 1 :=
+  fun W o z => Prod (Neutral W (plus W o) z)
+    (Prod (Last W (plus W o) z (ones W o)) (Count W (plus W o) z))
+def countMore : (W : Type 0) -> (o : Ops W) -> (z : W) -> Counting W o z ->
+  Counting (Prod W W) (twice W o) (pair z z) :=
+  fun W o z p => pair (neutralTwice W (plus W o) z (first p))
+    (pair (lastTwice W (plus W o) z (ones W o) (first (second p)))
+      (countTwice W (plus W o) z (ones W o) (first p) (first (second p)) (second (second p))))
+def countBit : Counting Bit digitOps b0 :=
+  pair (fun x => elimBit (fun a => Path Flags (fullAdd a b0 b0) (pair a b0)) refl refl x)
+    (pair refl (fun P base next x => elimBit P base (next b0 refl base) x))
+def counting8 : Counting U8 (witness block8) zero8 :=
+  countMore W4 (witness block4) zero4 (countMore W2 (witness block2) zero2
+    (countMore Bit digitOps b0 countBit))
+def counting64 : Counting U64 (witness block64) zero64 :=
+  countMore U32 (witness block32) zero32 (countMore U16 (witness block16) zero16
+    (countMore U8 (witness block8) zero8 counting8))
+def count64 : Count U64 (plus U64 (witness block64)) zero64 :=
+  second (second counting64)

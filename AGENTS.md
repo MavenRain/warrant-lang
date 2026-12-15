@@ -1,4 +1,4 @@
-# Working on warrant-lang at S5
+# Working on warrant-lang at S6
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -28,6 +28,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make r3` | Assemble the ordered proof sources and controls under `build/r3/`. |
 | `make check-s4` | Prove and replay the finite laws, reject bad terms and test the three stored packages. |
 | `make check-m1` | Check the closed C fragment, carry laws, negative controls, replay and stored updates. |
+| `make check-m2` | Check guarded division, scopes, conversions, calls, sequencing and callee edits. |
+| `make check-m3` | Check the sidecar, inductive sum, termination proof and partial claims. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -40,9 +42,19 @@ former. Keep the first-use gates in SPEC sections 5 and 6.
 Read the [M1 ledger](docs/M1.md) before editing a C rule. Check
 the frozen profile with `make check-profile`. Compare the source,
 typed nodes, terms and independent [goals](kernel/goals/m1).
-Do not run submitted C. Keep the fixed C models under `test/m1/`.
-Keep the proof terms under `proofs/m1/`. Any admitted change must
-preserve the explicit order and definedness obligations.
+Do not run submitted C. Keep fixed C models under `test/m1/`,
+`test/m2/` and `test/m3/`. Keep proof terms in the corresponding
+directories under `proofs/`. Preserve every order and definedness
+obligation. Keep host tests in C99 and target comparisons in C11.
+
+Read the [control flow ledger](docs/FLOW.md) for the `flow-*`
+commands. Check the actual division or shift site after conversions.
+Inspect the callee arguments, contract and dependency edges. Bind
+loop sidecars to the original bytes and the position of `while`.
+Review the proof at each back edge and the measure separately.
+An exit law alone cannot justify a total result. Recompute each
+[M2](kernel/goals/m2) and [M3](kernel/goals/m3) goal from the
+source and any sidecar before writing a record.
 
 Read the [R3 ledger](docs/R3.md) before extending an observer.
 Edit the sources in `proofs/r3/`. Keep counterexamples in `test/r3/`.
@@ -61,7 +73,8 @@ Use [the store guide](docs/STORE.md) for `build/langc --db FILE`.
 Keep a specific root for reads and edits. Inspect changes before
 retrying a stale edit. Never use a copy of the live main file as a
 snapshot. Keep store fixtures under `build/`. Do not stage databases,
-sidecars or generated files. Use one thread per SQLite process.
+SQLite sidecars or generated files. The small `.spec` files in
+`test/` are source inputs. Use one thread per SQLite process.
 Keep source checking and the frozen C11 profile independent of the
 host SQLite build.
 

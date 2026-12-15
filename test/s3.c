@@ -861,8 +861,21 @@ static void corruption(void) {
   HAS("STORE_INVALID");
   HAS("missing dependency edge");
 
-  static const struct { const char *name, *ev, *why; int role; } cbad[]={
+  char cf_trunc[512], cf_badann[1024];
+  const char *z64="0000000000000000000000000000000000000000000000000000000000000000";
+  blen=snprintf(cf_trunc,sizeof cf_trunc,
+    "m1-member-1 croot\nwarrant-cf 1\nsource %s\nstatement croot %s\nchecker %s\ninputs %s\nend\n",
+    z64,z64,z64,rel);
+  CHECK(blen>0 && (size_t)blen<sizeof cf_trunc);
+  blen=snprintf(cf_badann,sizeof cf_badann,
+    "m1-member-1 croot\nwarrant-cf 1\nsource %s\nstatement croot %s\nchecker %s\ninputs %s\n"
+    "rules %s\nprelude %s\nprofile darwin-arm64-c11 %s\nannotations bad\nend\n",
+    z64,z64,z64,rel,z64,z64,z64);
+  CHECK(blen>0 && (size_t)blen<sizeof cf_badann);
+  const struct { const char *name, *ev, *why; int role; } cbad[]={
     {"bad-c-root","m1-member-1 croot\nwarrant-m1 1\n","incomplete C record",5},
+    {"bad-cf-trunc",cf_trunc,"incomplete C record",5},
+    {"bad-cf-ann",cf_badann,"incomplete C record",5},
     {"bad-c-tail","m1-member-1 cmem\ntrailing","unexpected C member payload",4},
     {"bad-c-name","m1-member-1 bad name!\n","invalid C member label",4}
   };

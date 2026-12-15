@@ -1,9 +1,12 @@
 # M0 scalar safety
 
-The [M1 C model](M1.md#execution-and-safety) has its own source
-rules. Its modular word operations add no wrapping arithmetic to
-Warrant scalar entries. The checker never runs submitted C or emits
-it as an executable entry.
+The [M1 C model](M1.md#execution-and-safety) and [flow model](FLOW.md)
+have separate source rules. Modular operations, partial correctness
+and `while` induction add no wrapping arithmetic or loops to Warrant
+scalar entries. The checker can interpret its bounded typed model
+for diagnostics. It never runs a submitted C binary or emits it as
+an executable entry. A source termination proof supplies no Wasm
+resource reservation.
 
 Run `build/langc bounds proofs/safe.lang` from the root. One row
 describes one export on **every** admitted input. All rows name the

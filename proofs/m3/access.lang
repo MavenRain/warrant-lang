@@ -1,0 +1,39 @@
+-- Induction for a terminating execution. At an active state the next
+-- state must also terminate. Only an inactive state can be a leaf.
+def Halts : (S : Type 0) -> (S -> Bit) -> End S -> S -> Type 1 :=
+  fun S test body a => (P : S -> Type 0) ->
+    ((s : S) -> Path Bit (test s) b0 -> P s) ->
+    ((s : S) -> Path Bit (test s) b1 -> P (body s) -> P s) -> P a
+def Falls : (S : Type 0) -> (S -> Bit) -> End S -> (S -> Type 0) -> (S -> U64) -> Type 0 :=
+  fun S test body inv rank => (s : S) -> inv s -> Path Bit (test s) b1 ->
+    Smaller (rank (body s)) (rank s)
+def viaRank : (S : Type 0) -> (S -> Type 0) -> (S -> U64) -> (S -> Type 0) -> U64 -> Type 0 :=
+  fun S inv rank P r => (s : S) -> inv s -> Path U64 (rank s) r -> P s
+def replaceRank : (q a b : U64) -> Smaller q a -> Path U64 a b -> Smaller q b :=
+  fun q a b h eq => compose wordAndBit (successor q) (pair a b0) (pair b b0)
+    h (fun j => pair (eq @ j) b0)
+def terminationRule : (S : Type 0) -> (test : S -> Bit) -> (body : End S) ->
+  (a : S) -> (inv : S -> Type 0) -> inv a -> Preserves S test body inv ->
+  (rank : S -> U64) -> Falls S test body inv rank -> Halts S test body a :=
+  fun S test body a inv base next rank falls P leafCase stepCase =>
+    wellFounded (viaRank S inv rank P)
+      (fun r earlier s current eq => splitTest (P s) (test s)
+        (leafCase s)
+        (fun g => stepCase s g
+          (earlier (rank (body s))
+            (replaceRank (rank (body s)) (rank s) r (falls s current g) eq)
+            (body s) (next s current g) refl)))
+      (rank a) a base refl
+
+-- The reverse induction above builds an actual forward derivation
+-- for every proposed reachability predicate. This proves existence
+-- of a run, including the zero-step case, without assuming one.
+def reachTarget : (S : Type 0) -> (test : S -> Bit) -> (body : End S) ->
+  (a t : S) -> (inv : S -> Type 0) -> inv a -> Preserves S test body inv ->
+  ((s : S) -> inv s -> Path Bit (test s) b0 -> Path S s t) ->
+  Halts S test body a -> Reaches S test body a t :=
+  fun S test body a t inv base next goal halt P start step =>
+    halt (fun s => inv s -> P s -> P t)
+      (fun s h current seen => transp (fun j => P (goal s current h @ j)) bot seen)
+      (fun s h later current seen => later (next s current h) (step s seen h))
+      base start

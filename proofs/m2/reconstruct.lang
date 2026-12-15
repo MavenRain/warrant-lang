@@ -1,0 +1,50 @@
+def countZero : (A : Type 0) -> (s : End A) -> (z : A) -> (d : U64) -> Nonzero d ->
+  Counted A s z d zero64 (divideCount zero64 d) :=
+  fun A s z d nz => transp (fun j => Counted A s z d zero64
+    (invert QR (divideCount zero64 d) (pair zero64 zero64)
+      (fun k => first (endpoints64 QR (nextUnit d) (pair zero64 zero64) @ k)) @ j)) bot
+    (fun j => pair (decode64 A s zero64 (first (endpoints64 A (decode64 A s d) z @ j)))
+      (pair (positiveLimit d nz @ j) (ties64 zero64 b1 @ j)))
+def onCounters : (P : QR -> Type 0) -> ((q r : U64) -> P (pair q r)) ->
+  (v : QR) -> P v :=
+  fun P cases v => cases (first v) (second v)
+def tallyAdvance : (A : Type 0) -> (s : End A) -> (z : A) -> (d x : U64) ->
+  Nonzero d -> Path Bit (overflow x one64) b0 -> (v : QR) -> Counted A s z d x v ->
+  Counted A s z d (increment x) (nextUnit d v) :=
+  fun A s z d x nz fits =>
+    onCounters (fun v => Counted A s z d x v -> Counted A s z d (increment x) (nextUnit d v))
+      (fun q r inv => tallyStep A s z d x q r nz
+        (roomForUnit q x (fun j => second (second (inv @ j))) fits)
+        (fun j => second (advanceBound d r (fun k => first (second (inv @ k))) @ j))
+        (nextTally A s z d x q r fits inv))
+def countUnits : (A : Type 0) -> (s : End A) -> (z : A) -> (d : U64) -> Nonzero d ->
+  (x : U64) -> Counted A s z d x (divideCount x d) :=
+  fun A s z d nz => wordInduction (fun x => Counted A s z d x (divideCount x d))
+    (countZero A s z d nz)
+    (fun x fits inv => transp (fun j => Counted A s z d (increment x)
+      (invert QR (divideCount (increment x) d) (nextUnit d (divideCount x d))
+        (tickNext x fits QR (nextUnit d) (pair zero64 zero64)) @ j)) bot
+      (tallyAdvance A s z d x nz fits (divideCount x d) inv))
+
+-- Include the x < d shortcut, where a legitimate quotient is zero.
+def partsCase : (P : QR -> Type 0) -> (x d : U64) ->
+  P (divideCount x d) -> (Path Bit (less64 x d) b1 -> P (pair zero64 x)) ->
+  P (parts x d) :=
+  fun P x d general small => atPick P (less64 x d) (pair zero64 x) (divideCount x d)
+    (fun no => general) small
+def countParts : (A : Type 0) -> (s : End A) -> (z : A) -> (x d : U64) ->
+  Nonzero d -> Counted A s z d x (parts x d) :=
+  fun A s z x d nz => partsCase (Counted A s z d x) x d (countUnits A s z d nz x)
+    (fun h j => pair (decode64 A s x (first (endpoints64 A (decode64 A s d) z @ j)))
+      (pair (h @ j) (weakBound zero64 x (floor64 x) @ j)))
+def euclideanResult : (x d : U64) -> Nonzero d ->
+  (A : Type 0) -> (s : End A) -> (z : A) -> (q : U64) -> Path U64 q (quotient x d) ->
+  Path (Prod A Bit) (pair (decode64 A s (modulus x d) (blocks A s z d q)) (less64 (modulus x d) d))
+    (pair (decode64 A s x z) b1) :=
+  fun x d nz A s z q h => compose (Prod A Bit)
+    (pair (decode64 A s (modulus x d) (blocks A s z d q)) (less64 (modulus x d) d))
+    (pair (tally A s z d (parts x d)) (less64 (modulus x d) d))
+    (pair (decode64 A s x z) b1)
+    (fun j => pair (decode64 A s (modulus x d) (blocks A s z d (h @ j))) (less64 (modulus x d) d))
+    (fun j => pair (first (countParts A s z x d nz @ j))
+      (first (second (countParts A s z x d nz @ j))))

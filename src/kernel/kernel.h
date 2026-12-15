@@ -75,7 +75,7 @@ typedef struct {
   unsigned fuel, depth, serial;
   unsigned budget;
   unsigned conversions, conversion_limit;
-  const char *goal_file;
+  const char *goal_file, *spec_file;
   DeclList decls;
   Definition *defs;
   size_t done;

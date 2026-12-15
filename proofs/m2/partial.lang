@@ -1,0 +1,13 @@
+-- The divisor at the site cannot be the zero word. Equality is complete
+-- even for an arbitrary pair of input words.
+def excludesZero : (d : U64) -> Nonzero d -> Path U64 d zero64 -> Path Bit b0 b1 :=
+  fun d h z => compose Bit b0 (equal64 d zero64) b1
+    (invert Bit (equal64 d zero64) b0 h) (equalComplete d zero64 z)
+
+def smallerPair : (x d : U64) -> Path Bit (less64 x d) b1 ->
+  Path (Prod U64 U64) (pair (quotient x d) (modulus x d)) (pair zero64 x) :=
+  fun x d h i => pick (Prod U64 U64) (h @ i) (pair zero64 x) (divideCount x d)
+
+def zeroShift : (x : U64) -> Path (Prod U64 U64)
+  (pair (left64 x zero64) (right64 x zero64)) (pair x x) :=
+  fun x i => pair (nilShift shiftUp x @ i) (nilShift shiftDown x @ i)

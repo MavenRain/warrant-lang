@@ -1,0 +1,7 @@
+-- Same observer, two ways out of a nested scope.
+def blockLaw : (x d : U64) ->
+  Path (Prod U64 U64)
+    (pair (eval flow0 x d) (eval flow1 x d))
+    (pair (pick U64 (equal64 d zero64) one64 x)
+          (pick U64 (equal64 d zero64) one64 x)) :=
+  fun x d => refl

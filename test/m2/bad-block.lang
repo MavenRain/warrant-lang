@@ -1,0 +1,5 @@
+-- A partial block cannot justify resetting the remainder.
+def resetPartial : (A : Type 0) -> (s : End A) -> (z : A) -> (d q r : U64) ->
+  Path Bit (overflow q one64) b0 -> Path Bit (equal64 (increment r) d) b0 ->
+  Path A (tally A s z d (pair (increment q) zero64)) (tally A s z d (pair q (increment r))) :=
+  fun A s z d q r fits partial => newBlock A s z d q r fits partial

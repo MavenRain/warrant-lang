@@ -3,7 +3,7 @@
    Ordinary definitions may use it, never the reverse. */
 #include <string.h>
 #include "store/internal.h"
-#include "m1/m1.h"
+#include "flow/flow.h"
 
 #define LABEL "m1-member-1 "
 
@@ -57,7 +57,9 @@ const char *claim_record(Store *s, Binding *b) {
   const char *label=member(s,b);
   const char *rec=strchr(b->evidence,'\n')+1, *p=rec;
   size_t lname=strlen(label), rlen=strlen(rec);
-  if (strncmp(p,"warrant-m1 1\n",13)) invalid(s,"incomplete C record");
+  int cf=!strncmp(p,"warrant-cf 1\n",13);
+  if (!cf && strncmp(p,"warrant-m1 1\n",13))
+    invalid(s,"incomplete C record");
   p+=13;
   if (!expect_hash_line(&p,"source ")) invalid(s,"incomplete C record");
   if (strncmp(p,"statement ",10) || strncmp(p+10,label,lname) || p[10+lname]!=' ' ||
@@ -66,6 +68,28 @@ const char *claim_record(Store *s, Binding *b) {
   p+=11+lname+65;
   if (!expect_hash_line(&p,"checker ")) invalid(s,"incomplete C record");
   if (strncmp(p,"inputs ",7) || strncmp(p+7,s->release,64) || p[7+64]!='\n')
+    invalid(s,"incomplete C record");
+  p+=7+65;
+  if (!expect_hash_line(&p,"rules ") || !expect_hash_line(&p,"prelude ") ||
+      !expect_hash_line(&p,"profile darwin-arm64-c11 "))
+    invalid(s,"incomplete C record");
+  if (cf) {
+    if (!strncmp(p,"annotations none\n",17)) p+=17;
+    else if (!expect_hash_line(&p,"annotations ")) invalid(s,"incomplete C record");
+  }
+  if (strncmp(p,"limits ",7)) invalid(s,"incomplete C record");
+  const char *nl=strchr(p,'\n');
+  if (!nl) invalid(s,"incomplete C record");
+  p=nl+1;
+  if (strncmp(p,"submission ",11)) invalid(s,"incomplete C record");
+  p+=11;
+  for (int i=0;i<5;i++) {
+    if (!hex64(p) || p[64]!=(i<4 ? ' ' : '\n')) invalid(s,"incomplete C record");
+    p+=65;
+  }
+  if (!expect_hash_line(&p,cf ? "assumptions closed-CF " : "assumptions closed-M1 ") ||
+      !expect_hash_line(&p,"theorem ") || !expect_hash_line(&p,"proof ") ||
+      !expect_hash_line(&p,"dependencies "))
     invalid(s,"incomplete C record");
   if (rlen<5 || strcmp(rec+rlen-5,"\nend\n") || strcmp(b->source,hash_bytes(s,rec)))
     invalid(s,"incomplete C record");
@@ -82,7 +106,8 @@ void validate_claim_edition(Store *s, Binding *b) {
 void prepare_claim(Store *s, int add) {
   Kernel *k=&s->k;
   preflight(k,s->claim);
-  c_import(k,s->claim);
+  if (s->claim->flow) flow_import(k,s->claim);
+  else c_import(k,s->claim);
   if (s->claim->counterexample) refuse(k,"C_CLAIM","a refutation cannot be published");
   if (add) {
     for (int i=s->prelude+1;i<=s->count;i++)

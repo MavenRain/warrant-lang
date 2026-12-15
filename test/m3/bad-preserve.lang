@@ -1,0 +1,4 @@
+-- The old prefix is generally not a proof about the new head.
+def skippedUpdate : (n : U64) -> (v : QR) -> Prefix n v -> Path Bit (test0 n v) b1 ->
+  Prefix n (body0 n v) :=
+  fun n v h g => h

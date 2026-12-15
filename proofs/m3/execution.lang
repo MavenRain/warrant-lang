@@ -1,0 +1,29 @@
+-- Least closure under finite guarded steps, encoded by its eliminator.
+-- Step is a full body execution. An exit also needs a false guard.
+def Reaches : (S : Type 0) -> (S -> Bit) -> End S -> S -> S -> Type 1 :=
+  fun S test body a t => (P : S -> Type 0) -> P a ->
+    ((s : S) -> P s -> Path Bit (test s) b1 -> P (body s)) -> P t
+def initial : (S : Type 0) -> (test : S -> Bit) -> (body : End S) -> (a : S) ->
+  Reaches S test body a a :=
+  fun S test body a P base step => base
+def backEdge : (S : Type 0) -> (test : S -> Bit) -> (body : End S) -> (a t : S) ->
+  Reaches S test body a t -> Path Bit (test t) b1 -> Reaches S test body a (body t) :=
+  fun S test body a t seen guard P base step => step t (seen P base step) guard
+def Exits : (S : Type 0) -> (S -> Bit) -> End S -> S -> S -> Type 1 :=
+  fun S test body a t => Prod (Reaches S test body a t) (Path Bit (test t) b0)
+def Preserves : (S : Type 0) -> (S -> Bit) -> End S -> (S -> Type 0) -> Type 0 :=
+  fun S test body inv => (s : S) -> inv s -> Path Bit (test s) b1 -> inv (body s)
+def invariantRule : (S : Type 0) -> (test : S -> Bit) -> (body : End S) ->
+  (a : S) -> (inv : S -> Type 0) -> inv a -> Preserves S test body inv ->
+  (post : S -> Type 0) -> ((s : S) -> inv s -> Path Bit (test s) b0 -> post s) ->
+  (t : S) -> Exits S test body a t -> post t :=
+  fun S test body a inv base step post leave t run =>
+    leave t (first run inv base step) (second run)
+
+-- The deterministic projections above are justified at every head by
+-- their schedule-indexed proofs. Each finite prefix has a next action.
+def SafePhases : (S : Type 0) -> (S -> Bit) -> End S -> S -> (S -> U64) -> Type 1 :=
+  fun S test body a out => Prod (Total S a)
+    (Prod ((s : S) -> Total Bit (test s))
+      (Prod ((s : S) -> Path Bit (test s) b1 -> Total S (body s))
+            ((s : S) -> Path Bit (test s) b0 -> Total U64 (out s))))

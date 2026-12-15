@@ -1,0 +1,39 @@
+-- A full expression ends before control enters the continuation.
+-- Its schedule and definedness survive even when the value is unused.
+def thenPlan : (A B : Type 0) -> Execution A -> Execution B -> Execution B :=
+  fun A B p r => pack (Prod (Schedule A p) (Schedule B r))
+    (pair (fun q => run B r (second q))
+          (fun q => Prod (Defined A p (first q)) (Defined B r (second q))))
+
+def followed : (A B : Type 0) -> (x : A) -> (y : B) ->
+  Total A x -> Total B y -> Total B y :=
+  fun A B x y p r => pack (thenPlan A B (witness p) (witness r))
+    (pair (pair (progress A x p) (progress B y r))
+      (fun q => pair (pair (definedEverywhere A x p (first q))
+                           (definedEverywhere B y r (second q)))
+                     (resultAt B y r (second q))))
+
+-- Attach a checked site condition to every schedule, without changing
+-- the executed operation or admitting a new source of schedules.
+def demand : (A : Type 0) -> (x : A) -> (P : Type 0) -> P ->
+  Total A x -> Total A x :=
+  fun A x P h p => pack (pack (Choices A x p)
+      (pair (atChoice A x p) (fun q => Prod P (allowed A x p q))))
+    (pair (progress A x p)
+      (fun q => pair (pair h (definedEverywhere A x p q)) (resultAt A x p q)))
+
+-- Each run of the test yields the same bit by resultAt. Only the arm
+-- selected by that bit needs to supply a schedule. Neither arm gets the
+-- opposite path, and neither path is assumed outside its continuation.
+def Arm : (A : Type 0) -> Bit -> A -> A -> Type 1 :=
+  fun A b x y => (Path Bit b b1 -> Total A x) ->
+    (Path Bit b b0 -> Total A y) -> Total A (pick A b x y)
+
+def guarded : (A : Type 0) -> (b : Bit) -> (x y : A) -> Total Bit b ->
+  Arm A b x y :=
+  fun A b x y t p r =>
+    followed Bit A b (pick A b x y) t
+      (elimBit (fun c => Arm A c x y)
+        (fun yes no => no refl) (fun yes no => yes refl) b p r)
+
+def twiceWord : U64 -> Prod U64 U64 := fun x => pair x x

@@ -344,6 +344,22 @@ path. Replay the 64-bit source proof with search disabled.
   and type. Reject the binding as INVALID before checking the proof.
   A solver answer or the byte comparison cannot close M1.
 
+### Control flow and loop proofs (M2 and M3)
+
+The [S6 ledger](docs/FLOW.md) states the admitted forms, their C11
+clauses, checked constructions and refusals. Keep each test and
+earlier full expression in the execution. Check a partial operation
+under exactly the guards reaching it. Apply parameter conversions
+before proving a direct call's precondition. Bind all earlier
+definitions used by the call. The [division proof](proofs/m2/euclidean.lang)
+checks the mathematical equation and remainder bound together.
+
+An [inductive exit](proofs/m3/execution.lang) consists of a reachable
+head and a false guard. The partial result covers every such exit.
+For a [total claim](proofs/m3/total.lang), also check a well-founded
+predecessor for each active step and produce an actual exiting run.
+No rule for machine code, new surface type, memory or effects follows.
+
 ## 7. Target and instance encoding
 
 ### Executable (R5, 13A)

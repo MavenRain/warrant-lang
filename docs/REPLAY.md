@@ -3,9 +3,9 @@
 Use an independently reviewed checkout, the [pinned build](../PIN)
 and a goal obtained from the party stating the claim. Work in a
 stable directory. Preserve the source, record and expected goal as
-separate files. The proof term lives in Warrant source. M1 rebuilds
-that source from the C input and its checked library. The record is
-a reproducible description of what to check.
+separate files. The proof term lives in Warrant source. For C,
+rebuild it from the input, any annotation file and the checked
+library. The record is a reproducible description of what to check.
 
 ## Stored objects and proof goals
 
@@ -16,9 +16,10 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S5 changes the rule inventory and embedded input digest. The M0 and R3
-goals are unchanged. Use fresh records with those independent goals. A record from
-another release is stale even if the intended statement still agrees.
+S6 changes the rule inventory and embedded input digest. The M0,
+R3 and M1 goals are unchanged. The theorem identity includes the
+rule inventory. Use fresh records with the independent goals. A
+record from another release is stale even if the statement agrees.
 
 ## Select the statement
 
@@ -200,6 +201,53 @@ for the two corresponding `carryLaw` pins. The witness replay prints
 The seven proofs print `PROVED` and exit 0. Compare the complete
 identity lines in both directions. A stale record, unsupported
 operation or exhausted budget supplies no counterexample.
+
+## Flow records
+
+Run `make build`, `make check-pins` and `make check-profile` first.
+Read the [ledger](FLOW.md) and check each named statement against
+its test file. Use the exact relative path for each input. For
+example, run the following from the repository root.
+
+```text
+build/langc flow-import test/m2/divide.c
+build/langc flow-terms test/m2/divide.c divideEquivalent
+build/langc flow-goal test/m2/divide.c divideEquivalent
+build/langc flow-prove test/m2/divide.c --expect kernel/goals/m2/divideEquivalent.goal -o build/divide.record
+build/langc flow-replay test/m2/divide.c --expect kernel/goals/m2/divideEquivalent.goal --offline build/divide.record
+build/langc flow-import test/m3/sum.c --spec test/m3/sum.spec
+build/langc flow-terms test/m3/sum.c --spec test/m3/sum.spec sumLaw
+build/langc flow-goal test/m3/sum.c --spec test/m3/sum.spec sumLaw
+build/langc flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumLaw.goal -o build/sum.record
+build/langc flow-replay test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumLaw.goal --offline build/sum.record
+```
+
+`flow-goal` takes no record. Compare it with the corresponding
+[M2](../kernel/goals/m2) or [M3](../kernel/goals/m3) pin. Check the
+statement, observer, domain, guards and proof dependencies before
+accepting a new digest. Review partial claims separately. A variant
+changes the contract even for the same exit statement.
+
+The `warrant-cf 1` prefix adds the annotation digest or `none` to
+the release, profile, source, statement and limits. A prefix
+mismatch is stale before checking terms. Reprocess the C source
+locally. Rebuild the slot and node map, sidecar resolution,
+statement edges, guards, site proofs and callee identities. The
+semantic profile adds the flow importer and ledger to the M1
+inputs. Reconstruct the contract and translation and check the
+full Warrant program, including the induction and termination
+proofs where applicable. Compare the entire record. No step uses
+a proposed record to select a goal, an annotation or a path.
+
+Run `make check-m2` and `make check-m3` in both clean directories.
+For every [reviewed goal](FLOW.md#reviewed-goals), repeat
+`flow-replay` with the receiving directory's checker, source,
+sidecar and pin and the other directory's `build/m2/STEM.record`
+or `build/m3/STEM.record`. Exchange in both directions. Compare
+complete records and all four printed identities. Check for
+`search=0`. A changed callee, guard, sidecar or proof requires
+fresh verification. Lowering `--fuel` or `--conversion` can leave
+the result open. It supplies no evidence against the claim.
 
 ## Changing the release
 

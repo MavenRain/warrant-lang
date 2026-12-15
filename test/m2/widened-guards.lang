@@ -1,0 +1,3 @@
+def widenedSafety : (d : U32) -> Path Bit (equal32 d zero32) b0 ->
+  Nonzero (pair d zero32) :=
+  fun d h => zeroExtend d h

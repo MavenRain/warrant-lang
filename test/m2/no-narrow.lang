@@ -1,0 +1,3 @@
+-- Widening preserves nonzero. Narrowing has no corresponding rule.
+def narrowWrong : (d : U64) -> Nonzero d -> Path Bit (equal32 (first d) zero32) b0 :=
+  fun d h => h

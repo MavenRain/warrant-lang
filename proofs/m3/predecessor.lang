@@ -1,0 +1,54 @@
+-- Subtracting the incoming bit recovers the original word. The
+-- outgoing borrow agrees with the earlier carry, even across halves.
+def UndoAt : (W : Type 0) -> Ops W -> W -> W -> Bit -> Type 0 :=
+  fun W o z x c => Path (Prod W Bit)
+    (minus W o (lowSum W o x z c) z c) (pair x (outgoing W o x z c))
+def Undo : (W : Type 0) -> Ops W -> W -> Type 0 :=
+  fun W o z => (x : W) -> (c : Bit) -> UndoAt W o z x c
+def undoBit : Undo Bit digitOps b0 :=
+  fun x c => elimBit (fun a => UndoAt Bit digitOps b0 a c)
+    (elimBit (UndoAt Bit digitOps b0 b0) refl refl c)
+    (elimBit (UndoAt Bit digitOps b0 b1) refl refl c) x
+def undoTwice : (W : Type 0) -> (o : Ops W) -> (z : W) -> Undo W o z ->
+  Undo (Prod W W) (twice W o) (pair z z) :=
+  fun W o z p x c => compose (Prod (Prod W W) Bit)
+    (minus (Prod W W) (twice W o) (lowSum (Prod W W) (twice W o) x (pair z z) c) (pair z z) c)
+    (stitch W (pair (first x) (outgoing W o (first x) z c))
+      (minus W o (lowSum W o (second x) z (outgoing W o (first x) z c))
+        z (outgoing W o (first x) z c)))
+    (pair x (outgoing (Prod W W) (twice W o) x (pair z z) c))
+    (fun j => stitch W (p (first x) c @ j)
+      (minus W o (lowSum W o (second x) z (outgoing W o (first x) z c))
+        z (second (p (first x) c @ j))))
+    (fun j => stitch W (pair (first x) (outgoing W o (first x) z c))
+      (p (second x) (outgoing W o (first x) z c) @ j))
+def undo8 : Undo U8 (witness block8) zero8 :=
+  undoTwice W4 (witness block4) zero4 (undoTwice W2 (witness block2) zero2
+    (undoTwice Bit digitOps b0 undoBit))
+def undo64 : Undo U64 (witness block64) zero64 :=
+  undoTwice U32 (witness block32) zero32 (undoTwice U16 (witness block16) zero16
+    (undoTwice U8 (witness block8) zero8 undo8))
+def untick : U64 -> wordAndBit := fun x => minus U64 (witness block64) x zero64 b1
+def backOne : (x : U64) -> Path wordAndBit (untick (increment x)) (pair x (overflow x one64)) :=
+  fun x => compose wordAndBit (untick (increment x)) (untick (first (rippleUnit x)))
+    (pair x (overflow x one64)) (fun j => untick (first (carryIn64 x @ j)))
+    (compose wordAndBit (untick (first (rippleUnit x))) (pair x (second (rippleUnit x)))
+      (pair x (overflow x one64)) (undo64 x b1)
+      (invert wordAndBit (pair x (overflow x one64)) (pair x (second (rippleUnit x)))
+        (fun j => pair x (second (carryIn64 x @ j)))))
+def cancelUnit : (x y : U64) -> Path U64 (increment x) (increment y) -> Path U64 x y :=
+  fun x y h => compose U64 x (first (untick (increment x))) y
+    (invert U64 (first (untick (increment x))) x (fun j => first (backOne x @ j)))
+    (compose U64 (first (untick (increment x))) (first (untick (increment y))) y
+      (fun j => first (untick (h @ j))) (fun j => first (backOne y @ j)))
+def noEarlier : (x : U64) -> Path wordAndBit (successor x) (pair zero64 b0) ->
+  Path Bit b0 b1 :=
+  fun x h => compose Bit b0 (overflow x one64) b1
+    (invert Bit (overflow x one64) b0 (fun j => second (h @ j)))
+    (compose Bit (overflow x one64) (second (untick (increment x))) b1
+      (invert Bit (second (untick (increment x))) (overflow x one64)
+        (fun j => second (backOne x @ j)))
+      (compose Bit (second (untick (increment x))) (atMost64 zero64 zero64) b1
+        (fun j => second (untick (first (h @ j)))) (ties64 zero64 b1)))
+def impossible : (A : Type 0) -> Path Bit b0 b1 -> A :=
+  fun A p => transp (fun j => elimBit (fun b => Type 0) Bit A (p @ j)) bot b0

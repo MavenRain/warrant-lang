@@ -1,0 +1,38 @@
+-- Reversing a comparison complements its borrow if we complement the
+-- incoming borrow as well. Compose the low and high half equations.
+def ReverseAt : (W : Type 0) -> Ops W -> W -> W -> Bit -> Type 0 :=
+  fun W o x y c => Path Bit (lessWith W o x y (bitNot c))
+    (bitNot (lessWith W o y x c))
+def ReverseBits : (W : Type 0) -> Ops W -> Type 0 :=
+  fun W o => (x y : W) -> (c : Bit) -> ReverseAt W o x y c
+def reverseDigit : ReverseBits Bit digitOps :=
+  fun x y c => elimBit (fun a => ReverseAt Bit digitOps a y c)
+    (elimBit (fun b => ReverseAt Bit digitOps b0 b c)
+      (elimBit (ReverseAt Bit digitOps b0 b0) refl refl c)
+      (elimBit (ReverseAt Bit digitOps b0 b1) refl refl c) y)
+    (elimBit (fun b => ReverseAt Bit digitOps b1 b c)
+      (elimBit (ReverseAt Bit digitOps b1 b0) refl refl c)
+      (elimBit (ReverseAt Bit digitOps b1 b1) refl refl c) y) x
+def reverseTwice : (W : Type 0) -> (o : Ops W) -> ReverseBits W o ->
+  ReverseBits (Prod W W) (twice W o) :=
+  fun W o p x y c => compose Bit
+    (lessWith (Prod W W) (twice W o) x y (bitNot c))
+    (lessWith W o (second x) (second y) (bitNot (lessWith W o (first y) (first x) c)))
+    (bitNot (lessWith (Prod W W) (twice W o) y x c))
+    (fun j => lessWith W o (second x) (second y) (p (first x) (first y) c @ j))
+    (p (second x) (second y) (lessWith W o (first y) (first x) c))
+def reverse8 : ReverseBits U8 (witness block8) :=
+  reverseTwice W4 (witness block4) (reverseTwice W2 (witness block2)
+    (reverseTwice Bit digitOps reverseDigit))
+def reverse32 : ReverseBits U32 (witness block32) :=
+  reverseTwice U16 (witness block16) (reverseTwice U8 (witness block8) reverse8)
+def reverseTest : ReverseBits U64 (witness block64) :=
+  reverseTwice U32 (witness block32) reverse32
+
+-- A failed width <= count test proves count < width.
+def under32 : (x y : U32) -> Path Bit (atMost32 y x) b0 -> Path Bit (less32 x y) b1 :=
+  fun x y h => compose Bit (less32 x y) (bitNot (atMost32 y x)) b1
+    (reverse32 x y b1) (fun j => bitNot (h @ j))
+def under64 : (x y : U64) -> Path Bit (atMost64 y x) b0 -> Path Bit (less64 x y) b1 :=
+  fun x y h => compose Bit (less64 x y) (bitNot (atMost64 y x)) b1
+    (reverseTest x y b1) (fun j => bitNot (h @ j))

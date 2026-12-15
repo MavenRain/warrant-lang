@@ -128,6 +128,7 @@ void read_submission(Store *s, const char *file, int add, int argc, char **argv)
   if (memchr(buf,0,n)) refuse(k,"LEX_CHAR","embedded NUL");
   k->source=buf;
   k->source_len=n;
+  s->submission=hash_bytes(s,buf);
   if (s->claim) prepare_claim(s,add);
   const char *source=hash_bytes(s,k->source);
   k->file=s->submission=source;

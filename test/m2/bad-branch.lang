@@ -1,0 +1,4 @@
+def swappedGuard : (b : Bit) -> Total Bit (pick Bit b b0 b1) :=
+  fun b => guarded Bit b b0 b1 (leaf Bit b)
+    (fun h => demand Bit b0 (Path Bit b b0) h (leaf Bit b0))
+    (fun h => leaf Bit b1)

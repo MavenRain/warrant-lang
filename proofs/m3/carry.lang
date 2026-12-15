@@ -1,0 +1,24 @@
+def wordAndBit : Type 0 := Prod U64 Bit
+def successor : U64 -> wordAndBit := fun x => plus U64 (witness block64) x one64 b0
+def splitTest : (A : Type 0) -> (t : Bit) ->
+  (Path Bit t b0 -> A) -> (Path Bit t b1 -> A) -> A :=
+  fun A t no yes => elimBit (fun b => Path Bit t b -> A) no yes t refl
+
+-- Adding the literal one agrees with using carry-in one. Keep both
+-- the machine result and the overflow bit in the path.
+def AsCarry : (W : Type 0) -> Ops W -> W -> W -> Type 0 :=
+  fun W o z e => (x : W) -> Path (Prod W Bit) (plus W o x e b0) (plus W o x z b1)
+def carryDigit : AsCarry Bit digitOps b0 b1 :=
+  fun x => elimBit (fun a => Path (Prod Bit Bit) (fullAdd a b1 b0) (fullAdd a b0 b1))
+    refl refl x
+def carryTwice : (W : Type 0) -> (o : Ops W) -> (z e : W) -> AsCarry W o z e ->
+  AsCarry (Prod W W) (twice W o) (pair z z) (pair e z) :=
+  fun W o z e p x j => stitch W (p (first x) @ j)
+    (plus W o (second x) z (second (p (first x) @ j)))
+def carryIn8 : AsCarry U8 (witness block8) zero8 one8 :=
+  carryTwice W4 (witness block4) zero4 one4
+    (carryTwice W2 (witness block2) zero2 one2 (carryTwice Bit digitOps b0 b1 carryDigit))
+def carryIn64 : AsCarry U64 (witness block64) zero64 one64 :=
+  carryTwice U32 (witness block32) zero32 one32
+    (carryTwice U16 (witness block16) zero16 one16
+      (carryTwice U8 (witness block8) zero8 one8 carryIn8))

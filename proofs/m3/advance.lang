@@ -1,0 +1,26 @@
+def guardBorrow : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  Path Bit (atMost64 n i) b0 :=
+  fun n i h => compose Bit (atMost64 n i) (bitNot (less64 i n)) b0
+    (reverseTest n i b0) (fun j => bitNot (h @ j))
+def remaining : U64 -> U64 -> U64 :=
+  fun n i => lowDiff U64 (witness block64) n i b1
+def nextAndFlags : U64 -> Prod U64 Bit -> Prod Flags U64 :=
+  fun n p => pair (pair (second p) (less64 n (first p))) (sub64 n (first p))
+def rippleUnit : U64 -> Prod U64 Bit :=
+  fun i => plus U64 (witness block64) i zero64 b1
+def afterRipple : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  Path (Prod Flags U64) (nextAndFlags n (rippleUnit i))
+    (pair (pair b0 b0) (remaining n i)) :=
+  fun n i h j => pair
+    (exhausted (second (rippleUnit i)) (less64 n (first (rippleUnit i))) (atMost64 n i)
+      (fun k => second (advance64 n i b1 b0 b1 refl @ k)) (guardBorrow n i h) @ j)
+    (invert U64 (remaining n i) (sub64 n (first (rippleUnit i)))
+      (fun k => first (advance64 n i b1 b0 b1 refl @ k)) @ j)
+def advance : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  Path (Prod Flags U64)
+    (pair (pair (overflow i one64) (less64 n (increment i))) (sub64 n (increment i)))
+    (pair (pair b0 b0) (remaining n i)) :=
+  fun n i h => compose (Prod Flags U64)
+    (nextAndFlags n (plus U64 (witness block64) i one64 b0))
+    (nextAndFlags n (rippleUnit i)) (pair (pair b0 b0) (remaining n i))
+    (fun j => nextAndFlags n (carryIn64 i @ j)) (afterRipple n i h)

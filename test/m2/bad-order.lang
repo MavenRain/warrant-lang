@@ -1,0 +1,4 @@
+-- Permuting execution may never permute the actual parameter slots.
+def swapped : (x y : U64) -> Path QR
+  (ordered U64 U64 QR (fun a b => pair a b) x y b1) (pair y x) :=
+  fun x y => refl

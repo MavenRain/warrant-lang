@@ -10,6 +10,12 @@ identifies both returns with the same carry word for arbitrary inputs.
 Change `<` to `<=` and the first returns one at `(0, 0)`. The second
 still returns zero. Both results replay from source.
 
+The [guarded divide](test/m2/divide.c) also agrees with Errand's
+conditional for every pair of words. The proof checks why division
+is defined at the point of use. The [sum loop](test/m3/sum.c)
+returns the sum of all indices below its input, modulo 2^64. The
+checker proves termination even at the largest bound.
+
 The checker imports a [closed C11 fragment](docs/M1.md). It verifies
 cubical proofs and checks bounds before it emits scalar Wasm.
 The [definition store](docs/STORE.md) keeps checked versions and their
@@ -31,6 +37,7 @@ zero-knowledge proofs of executions without lattice assumptions.
 | Change a checked definition | This checkout | Query its callers, try an edit and retrieve the failing obligation by key. |
 | Try bounded arithmetic today | This checkout | Compare a capped `addPrice` in the evaluator and Wasm. |
 | Check a claim about C11 | This checkout and the [pinned host](PIN) | Reprocess the C files and replay the carry theorem offline. |
+| Review a guard or loop | This checkout and the [flow rules](docs/FLOW.md) | Locate a missing premise or replay a sum proof with its sidecar. |
 | Automate files, processes or HTTP today | errand-lang | Run a check and collect diagnostics. |
 
 ## Try the sample
@@ -60,6 +67,8 @@ build/langc prove build/r3/contexts.lang --expect kernel/goals/r3/suffixOrder.go
 build/langc replay build/r3/contexts.lang --expect kernel/goals/r3/suffixOrder.goal --offline build/suffix.record
 make check-s4
 make check-m1
+make check-m2
+make check-m3
 make check
 ```
 
@@ -85,6 +94,34 @@ Both runs print `42`. The compiler checks every export on all unsigned
 before entry belongs to the S9 loader. The original uncapped addition
 in `examples/entries.lang` is refused by M0. The separate S1 comparison
 still tests the old kit's matching traps.
+
+## Inspect a guard and a loop
+
+After the sample, use the records just checked by M2 and M3. These
+commands print the independent goal for each example and replay the
+proof with the local checker.
+
+```text
+build/langc flow-goal test/m2/divide.c divideEuclidean
+build/langc flow-replay test/m2/divide.c --expect kernel/goals/m2/divideEuclidean.goal --offline build/m2/divideEuclidean.record
+build/langc flow-goal test/m3/sum.c --spec test/m3/sum.spec sumLaw
+build/langc flow-replay test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumLaw.goal --offline build/m3/sumLaw.record
+```
+
+The first law establishes `x = q*d + r` and `r < d` for nonzero
+`d`. The second uses induction on the checked execution. See the
+[other goals](docs/FLOW.md#reviewed-goals) for the zero cases,
+function equality and the separate termination proof.
+
+To see what blocks a proof, run the next two commands separately.
+Each exits 1. The first reports `OPEN FLOW_DIVISOR` at the early
+division. The second reports `OPEN FLOW_DESCENT` at the loop
+with no increment.
+
+```text
+build/langc flow-import test/m2/early-divide.c
+build/langc flow-import test/m3/missing.c --spec test/m3/missing.spec
+```
 
 ## Why suffix order matters
 
@@ -116,7 +153,8 @@ the source file. Use `export` to move one complete database file.
 - [The design](design/DESIGN.md) gives the proof contract and C rules.
 - [S1 decisions](SPEC.md#9-open-items) distinguish rulings from open proofs.
 - [Trust](docs/TRUST.md), [replay](docs/REPLAY.md),
-  [scalar safety](docs/SAFETY.md) and the [C ledger](docs/M1.md)
+  [scalar safety](docs/SAFETY.md), [C expressions](docs/M1.md)
+  and [control flow](docs/FLOW.md)
   describe the guarantees and limits.
 - [The kit guide](docs/host/README.md), [type formers](formers/FORMERS.md)
   and [Wasm support](formers/tcc-wasm.md) describe the starting kit.

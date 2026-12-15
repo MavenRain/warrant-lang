@@ -1,5 +1,36 @@
 # Validation
 
+## S6, 2026-12-15
+
+S6 starts at `87af0bbba29a1d5d01570a04e9c11334eb9dc5ae` with
+the S5 review changes. Keep all earlier statement pins, the M0
+prelude and the seven target inputs. Review the [source ledger](FLOW.md),
+[trust boundary](TRUST.md#flow-boundary) and [release changes](REPLAY.md#changing-the-release)
+separately from the new goals.
+
+Run `make check-m2` and `make check-m3`. The [C99 driver](../test/flow.h)
+checks the pin inventory, derives each expected statement without a
+record and compares it with the reviewed pin. It checks the complete
+generated Warrant file again with `check`, proves the named claim,
+inspects the translation and compares all four identities after
+offline replay. Inspect `build/m2/` and `build/m3/` for `commands.log`,
+the translated programs, source maps, records and comparison tables.
+Use [fresh checkouts](REPLAY.md#flow-records) for cross replay.
+
+| Gate | Required checks |
+|---|---|
+| [M2](../test/m2.c) | 222 commands, 14 independent goals. Check equality, both divisor cases, a zero quotient below the divisor, exact reconstruction, the remainder bound, scopes, callers, repairs and mixed widths. |
+| [Defined expressions](../test/m2/grid.h) | Compare the typed interpreter in two orders with TinyCC and Clang on 19 fixed binary functions at all 256 input pairs, including both endpoints, promotion and shift boundaries. |
+| M2 refusals | Require the span and missing premise for early division, remainder, unsafe shifts, an unset read, missing return, narrowing and failed calls. Reject bad order, hidden functions, recursive and external calls. Check slot, statement, guard, visit and sidecar limits. |
+| [M3](../test/m3.c) | 138 commands, 11 independent goals. Check phase safety, preservation on one and two back edges, the partial result, descent, termination, actual execution, zero and the maximum bound. Compare both bodies at 0 through 255 for 512 cases. |
+| M3 refusals | Reject wrong source, location, frame, writes, initialization, guard, back edge, body safety and exit. Check the weak invariant and missing increment separately. Refuse other loop forms and exits. Attempt the rank proof on an unchanged body. |
+| Proof controls | Require kernel diagnostics for invalid guard, order, counter reset, width, rank, induction, exit and unrolling proofs. Exhausting the interpreter on maximum input cannot decide the theorem. |
+| Records and updates | Change source, sidecar, dependencies, terms and proof evidence. Require rejection, including after truncation. Check reduced budgets, failed output publication and atomic rollback. Check both old and new records after a successful update. |
+
+Only fixed, defined C11 models enter the two compiler comparisons.
+Do not compile the negative fixtures. The universal results come
+from checked terms. Run `make check` for all gates together.
+
 ## S5, 2026-12-14
 
 S5 starts at `ea66b9dc684a7fdd7bdbc2d6e7783e8fcd3deb13` with the
@@ -147,7 +178,7 @@ rules. On other hosts the original scripts require their usual tools.
 ### Cumulative gate
 
 `make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
-the M0, S3, S4 and M1 gates and the original kit in separate build paths. Use
+the M0, S3, S4, M1, M2 and M3 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
 The [C driver](../test/m0.c) checks 392 assertions including stale
 vendor inputs and bounded speculative conversion. The arithmetic,

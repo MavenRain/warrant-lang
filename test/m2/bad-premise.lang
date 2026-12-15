@@ -1,0 +1,1 @@
+def missingPremise : (d : U64) -> Nonzero d := fun d => refl

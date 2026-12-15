@@ -169,6 +169,34 @@ An edit to an input type requires explicit repair of its old dependent
 closure, including indirect callers. A failure rolls back all changes.
 Old records remain available under their historical roots.
 
+### Branches, calls and loops
+
+The [flow commands](FLOW.md) use the same closed group, transaction
+and query rules. Use `--spec` immediately after the C filename if
+the submission has a sidecar. Here it identifies the annotation file.
+
+```text
+build/langc --db FILE flow-add ROOT FILE.c [--spec SIDECAR] --expect GOAL
+build/langc --db FILE flow-update ROOT FILE.c [--spec SIDECAR] --expect GOAL [--repair SOURCE]
+build/langc --db FILE query ROOT c-record NAME
+```
+
+For [the callers](../test/m2/calls.c) use `test/m2/calls.spec` and
+`kernel/goals/m2/callLaw.goal`. At the returned root query
+`callers post0` and `dependents value0`. The arguments, premise
+proof, callee postcondition and safety point into the checked
+group. A change to the callee can preserve its type and still
+invalidate the old source goal. The [edited example](../test/m2/updated.c)
+has its own `updated.goal`. A bad contract must leave the old
+root and record available.
+
+For [the loop](../test/m3/sum.c) use `test/m3/sum.spec` and
+`kernel/goals/m3/sumLaw.goal`. Inspect `refs complete0` for the
+exit construction. An update with a missing descent or exit proof
+fails atomically. A successful two-edge replacement has a different
+record. Export either record by its root. Use [offline flow replay](REPLAY.md#flow-records)
+with the matching source, sidecar and independent goal.
+
 ## Identity and history
 
 The [codec](../src/store/codec.c) hashes the following byte sequence

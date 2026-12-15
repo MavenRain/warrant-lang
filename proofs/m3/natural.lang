@@ -1,0 +1,7 @@
+-- Induction from zero through the word, with no step from the maximum
+-- back to zero. This is a proof principle, not a runtime loop counter.
+def wordInduction : (P : U64 -> Type 0) -> P zero64 ->
+  ((x : U64) -> Path Bit (overflow x one64) b0 -> P x -> P (increment x)) ->
+  (x : U64) -> P x :=
+  fun P base next => count64 P base
+    (fun x => shiftGrowth U64 P x (successor x) (rippleUnit x) (carryIn64 x) (next x))

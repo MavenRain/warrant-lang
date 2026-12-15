@@ -1,0 +1,12 @@
+-- This specializes the translated loop to the largest 64-bit bound.
+-- Every active step increments without overflow, stays at or below
+-- UINT64_MAX and drops the mathematical rank by an exact predecessor.
+def largestBound : (v : QR) -> Path Bit (test0 max64 v) b1 ->
+  Path (Prod (Prod Bit Bit) (Prod U64 wordAndBit))
+    (pair (pair (overflow (first v) one64) (less64 max64 (first (body0 max64 v))))
+          (pair (first (body0 max64 v)) (successor (rank0 max64 (body0 max64 v)))))
+    (pair (pair b0 b0)
+          (pair (increment (first v)) (pair (rank0 max64 v) b0))) :=
+  fun v h j =>
+    pair (advanceBound max64 (first v) h @ j)
+         (pair (indexStep0 max64 v @ j) (predecessor0 max64 v h @ j))

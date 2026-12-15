@@ -1,0 +1,61 @@
+-- The induction invariant keeps the reconstruction equation and both
+-- counter bounds together. The iterates here have no modular truncation.
+def blocks : (A : Type 0) -> End A -> A -> U64 -> U64 -> A :=
+  fun A s z d q => decode64 A (decode64 A s d) q z
+def tally : (A : Type 0) -> End A -> A -> U64 -> QR -> A :=
+  fun A s z d v => decode64 A s (second v) (blocks A s z d (first v))
+def Counted : (A : Type 0) -> End A -> A -> U64 -> U64 -> QR -> Type 0 :=
+  fun A s z d x v => Path (Prod A Flags)
+    (pair (tally A s z d v) (pair (less64 (second v) d) (atMost64 (first v) x)))
+    (pair (decode64 A s x z) (pair b1 b1))
+def nextTally : (A : Type 0) -> (s : End A) -> (z : A) -> (d x q r : U64) ->
+  Path Bit (overflow x one64) b0 -> Counted A s z d x (pair q r) ->
+  Path A (tally A s z d (pair q (increment r))) (decode64 A s (increment x) z) :=
+  fun A s z d x q r fits inv => compose A
+    (tally A s z d (pair q (increment r))) (s (tally A s z d (pair q r)))
+    (decode64 A s (increment x) z)
+    (tickNext r (fun j => first (advanceBound d r (fun k => first (second (inv @ k))) @ j))
+      A s (blocks A s z d q))
+    (compose A (s (tally A s z d (pair q r))) (s (decode64 A s x z))
+      (decode64 A s (increment x) z) (fun j => s (first (inv @ j)))
+      (invert A (decode64 A s (increment x) z) (s (decode64 A s x z))
+        (tickNext x fits A s z)))
+def newBlock : (A : Type 0) -> (s : End A) -> (z : A) -> (d q r : U64) ->
+  Path Bit (overflow q one64) b0 -> Path Bit (equal64 (increment r) d) b1 ->
+  Path A (tally A s z d (pair (increment q) zero64)) (tally A s z d (pair q (increment r))) :=
+  fun A s z d q r fits full => compose A (tally A s z d (pair (increment q) zero64))
+    (blocks A s z d (increment q)) (tally A s z d (pair q (increment r)))
+    (fun j => first (endpoints64 A s (blocks A s z d (increment q)) @ j))
+    (compose A (blocks A s z d (increment q)) (decode64 A s d (blocks A s z d q))
+      (tally A s z d (pair q (increment r))) (tickNext q fits A (decode64 A s d) z)
+      (fun j => decode64 A s (invert U64 (increment r) d
+        (equalSound (increment r) d full) @ j) (blocks A s z d q)))
+def atPick : (P : QR -> Type 0) -> (t : Bit) -> (yes no : QR) ->
+  (Path Bit t b0 -> P no) -> (Path Bit t b1 -> P yes) -> P (pick QR t yes no) :=
+  fun P t yes no left right =>
+    elimBit (fun a => Path Bit t a -> P (pick QR a yes no)) left right t refl
+def nextCase : (P : QR -> Type 0) -> (d q r : U64) ->
+  (Path Bit (equal64 (increment r) d) b0 -> P (pair q (increment r))) ->
+  (Path Bit (equal64 (increment r) d) b1 -> P (pair (increment q) zero64)) ->
+  P (nextUnit d (pair q r)) :=
+  fun P d q r => atPick P (equal64 (increment r) d)
+    (pair (increment q) zero64) (pair q (increment r))
+def positiveLimit : (d : U64) -> Nonzero d -> Path Bit (less64 zero64 d) b1 :=
+  fun d nz => strictBelow zero64 d (floor64 d)
+    (denyTrue (equal64 zero64 d) (fun h => excludesZero d nz
+      (invert U64 zero64 d (equalSound zero64 d h))))
+def tallyStep : (A : Type 0) -> (s : End A) -> (z : A) -> (d x q r : U64) ->
+  Nonzero d -> Path Bit (less64 q (increment x)) b1 -> Path Bit (less64 d (increment r)) b0 ->
+  Path A (tally A s z d (pair q (increment r))) (decode64 A s (increment x) z) ->
+  Counted A s z d (increment x) (nextUnit d (pair q r)) :=
+  fun A s z d x q r nz room bound p =>
+    nextCase (Counted A s z d (increment x)) d q r
+      (fun no j => pair (p @ j) (pair (strictBelow (increment r) d bound no @ j)
+        (monotone64 q (increment x) b0 b1 (fun t => refl) room @ j)))
+      (fun yes j => pair
+          (compose A (tally A s z d (pair (increment q) zero64))
+            (tally A s z d (pair q (increment r))) (decode64 A s (increment x) z)
+            (newBlock A s z d q r (fun k => first (advanceBound (increment x) q room @ k)) yes) p @ j)
+          (pair (positiveLimit d nz @ j)
+            (weakBound (increment q) (increment x)
+              (fun k => second (advanceBound (increment x) q room @ k)) @ j)))

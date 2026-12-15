@@ -1,0 +1,18 @@
+-- The sidecar's mathematical measure is interpreted by arbitrary
+-- successor actions. The same translated body must satisfy all three
+-- checks, including an explicit predecessor with no carry.
+def indexStep0 : (n : U64) -> (v : QR) ->
+  Path U64 (first (body0 n v)) (increment (first v)) :=
+  fun n v => refl
+def rank0 : U64 -> QR -> U64 := fun n v => sub64 n (first v)
+def rankExact0 : (n : U64) -> (v : QR) -> Prefix n v ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (rank0 n v) (decode64 A s (first v) z)) (decode64 A s n z) :=
+  fun n v inv => distance n (first v) (first inv)
+def rankDrops0 : (n : U64) -> (v : QR) -> Path Bit (test0 n v) b1 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (rank0 n v) z) (s (decode64 A s (rank0 n (body0 n v)) z)) :=
+  fun n v h => decrease n (first v) h
+def predecessor0 : (n : U64) -> (v : QR) -> Path Bit (test0 n v) b1 ->
+  Path wordAndBit (successor (rank0 n (body0 n v))) (pair (rank0 n v) b0) :=
+  fun n v h => gapStep n (first v) h

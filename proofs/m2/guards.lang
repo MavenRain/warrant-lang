@@ -1,0 +1,19 @@
+-- These eliminations only expose information from a tested bit.
+def notIsZero : (x : Bit) -> Path Bit (bitNot x) b0 -> Path Bit x b1 :=
+  fun x => elimBit (fun a => Path Bit (bitNot a) b0 -> Path Bit a b1)
+    (fun p => invert Bit b1 b0 p) (fun p => refl) x
+def neither : (x y : Bit) -> Path Bit (bitOr x y) b0 ->
+  Path (Prod Bit Bit) (pair x y) (pair b0 b0) :=
+  fun x y => elimBit (fun a => Path Bit (bitOr a y) b0 ->
+      Path (Prod Bit Bit) (pair a y) (pair b0 b0))
+    (fun h i => pair b0 (h @ i))
+    (fun h i => pair (h @ i) (absurdBit Bit y b0 (invert Bit b1 b0 h) @ i)) x
+
+def guardedBoth : (A : Type 0) -> (a b : Bit) -> (x y : A) ->
+  Path A (pick A (bitAnd a b) x y)
+    (pick A (bitOr (bitNot a) (bitNot b)) y x) :=
+  fun A a b x y =>
+    elimBit (fun c => Path A (pick A (bitAnd c b) x y)
+      (pick A (bitOr (bitNot c) (bitNot b)) y x))
+      refl (elimBit (fun d => Path A (pick A d x y)
+        (pick A (bitNot d) y x)) refl refl b) a

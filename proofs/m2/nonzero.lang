@@ -1,0 +1,50 @@
+-- Refute the true endpoint of an equality test. A bound on a converted
+-- operand is useful only when it supplies the required endpoint.
+def denyTrue : (b : Bit) -> (Path Bit b b1 -> Path Bit b0 b1) -> Path Bit b b0 :=
+  fun b => elimBit (fun c => (Path Bit c b1 -> Path Bit b0 b1) -> Path Bit c b0)
+    (fun f => refl) (fun f => invert Bit b0 b1 (f refl)) b
+def complete32 : (x y : U32) -> Path U32 x y -> Path Bit (equal32 x y) b1 :=
+  fun x y h => compose Bit (equal32 x y) (equal32 y y) b1
+    (fun j => equal32 (h @ j) y)
+    (fun j => bitAnd (bitNot (tie32 y b0 @ j)) (tie32 y b1 @ j))
+def sound32 : (x y : U32) -> Path Bit (equal32 x y) b1 -> Path U32 x y :=
+  fun x y h => eq32 x y
+    (notIsOne (less32 x y) (andLeft (bitNot (less32 x y)) (atMost32 x y) h))
+    (andRight (bitNot (less32 x y)) (atMost32 x y) h)
+
+def NonzeroVia : (W : Type 0) -> (W -> W -> Bit) -> W -> Type 0 :=
+  fun W eq z => (x : W) -> (Path W x z -> Path Bit b0 b1) -> Path Bit (eq x z) b0
+def via32 : NonzeroVia U32 equal32 zero32 :=
+  fun x f => denyTrue (equal32 x zero32) (fun h => f (sound32 x zero32 h))
+def via64 : NonzeroVia U64 equal64 zero64 :=
+  fun x f => denyTrue (equal64 x zero64) (fun h => f (equalSound x zero64 h))
+def contrary : (b : Bit) -> Path Bit b b0 -> Path Bit b b1 -> Path Bit b0 b1 :=
+  fun b p q => compose Bit b0 b b1 (invert Bit b b0 p) q
+def zeroExtend : (d : U32) -> Path Bit (equal32 d zero32) b0 -> Nonzero (pair d zero32) :=
+  fun d h => via64 (pair d zero32) (fun z => contrary (equal32 d zero32) h
+    (complete32 d zero32 (fun j => first (z @ j))))
+def promoted8 : (d : U8) -> Path Bit (nonzero8 d) b1 ->
+  Path Bit (equal32 (promote8 d) zero32) b0 :=
+  fun d h => via32 (promote8 d) (fun z => contrary (nonzero8 d)
+    (fun j => nonzero8 (lowByte (z @ j))) h)
+def promoted16 : (d : U16) -> Path Bit (nonzero16 d) b1 ->
+  Path Bit (equal32 (promote16 d) zero32) b0 :=
+  fun d h => via32 (promote16 d) (fun z => contrary (nonzero16 d)
+    (fun j => nonzero16 (first (z @ j))) h)
+
+def backward32 : (d : U32) -> Path Bit (equal32 zero32 d) b0 ->
+  Path Bit (equal32 d zero32) b0 :=
+  fun d h => via32 d (fun z => contrary (equal32 zero32 d) h
+    (complete32 zero32 d (invert U32 d zero32 z)))
+def backward64 : (d : U64) -> Path Bit (equal64 zero64 d) b0 -> Nonzero d :=
+  fun d h => via64 d (fun z => contrary (equal64 zero64 d) h
+    (equalComplete zero64 d (invert U64 d zero64 z)))
+def positive32 : (d : U32) -> Path Bit (less32 zero32 d) b1 ->
+  Path Bit (equal32 d zero32) b0 :=
+  fun d h => via32 d (fun z => contrary (less32 zero32 d)
+    (compose Bit (less32 zero32 d) (less32 zero32 zero32) b0
+      (fun j => less32 zero32 (z @ j)) (tie32 zero32 b0)) h)
+def positive64 : (d : U64) -> Path Bit (less64 zero64 d) b1 -> Nonzero d :=
+  fun d h => via64 d (fun z => contrary (less64 zero64 d)
+    (compose Bit (less64 zero64 d) (less64 zero64 zero64) b0
+      (fun j => less64 zero64 (z @ j)) (ties64 zero64 b0)) h)

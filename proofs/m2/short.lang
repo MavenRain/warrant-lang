@@ -1,0 +1,13 @@
+-- These four functions have the same input domain. In particular, zero
+-- is handled by the guard, and the shift count is tested before use.
+def shortLaw : (x d : U64) ->
+  Path (Prod QR QR)
+    (pair (pair (eval flow0 x d) (eval flow1 x d))
+          (pair (eval flow2 x d) (eval flow3 x d)))
+    (pair (pair (pick U64 (equal64 d zero64) zero64 (modulus x d))
+                (pair (asInt (pick Bit (bitNot (equal64 d zero64))
+                  (bitNot (equal64 (quotient x d) zero64)) b0)) zero32))
+          (pair (pair (asInt (pick Bit (equal64 d zero64)
+                  b1 (equal64 (modulus x d) zero64))) zero32)
+                (pick U64 (less64 d word64) (right64 (left64 x d) d) zero64))) :=
+  fun x d => refl

@@ -1,0 +1,15 @@
+-- Termination, an actual exiting run, and the returned word are
+-- independent checks. A finite prefix cannot supply any of them.
+def sumTerminates : (n : U64) ->
+  Sigma (h : Halts QR (test0 n) (body0 n) (start0 n)) (Ranking0 n) :=
+  fun n => pack (halt0 n) (ranking0 n)
+def sumExecution : (n : U64) ->
+  Sigma (r : Exits QR (test0 n) (body0 n) (start0 n) (pair n (sumBelow n)))
+    (SafePhases QR (test0 n) (body0 n) (start0 n) (observe0 n)) :=
+  fun n => pack (complete0 n) (phases0 n)
+def sumLaw : (n : U64) -> Path U64 (returned0 n) (sumBelow n) :=
+  fun n => partial0 n (pair n (sumBelow n)) (witness (sumExecution n))
+def sumEmpty : Path (Prod Bit U64)
+  (pair (test0 zero64 (start0 zero64)) (returned0 zero64))
+  (pair b0 zero64) :=
+  fun j => pair (emptyTest @ j) (emptySum @ j)

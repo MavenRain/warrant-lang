@@ -1,0 +1,65 @@
+-- Split the outstanding unit between one addition to the remainder
+-- and the borrow on the original subtraction. Carry both channels
+-- through the block boundary. The reference borrow consumes the total.
+def RestoreAt : (W : Type 0) -> Ops W -> W -> W -> W -> Bit -> Bit -> Bit -> Type 0 :=
+  fun W o z n i c b t => Path (Prod W Flags)
+    (pair (lowDiff W o n i b) (share (lessWith W o n i t)
+      (outgoing W o (lowDiff W o n i t) z c)))
+    (pair (lowSum W o (lowDiff W o n i t) z c)
+      (pair (outgoing W o (lowDiff W o n i t) z c) (lessWith W o n i b)))
+def RestoreAtWord : (W : Type 0) -> Ops W -> W -> W -> W -> Type 0 :=
+  fun W o z n i => (c b t : Bit) -> Split c b t -> RestoreAt W o z n i c b t
+def Restores : (W : Type 0) -> Ops W -> W -> Type 0 :=
+  fun W o z => (n i : W) -> RestoreAtWord W o z n i
+def restoreDigit : Restores Bit digitOps b0 :=
+  fun n i => elimBit (fun a => RestoreAtWord Bit digitOps b0 a i)
+    (elimBit (RestoreAtWord Bit digitOps b0 b0)
+      (threeCases (RestoreAt Bit digitOps b0 b0 b0) refl refl refl)
+      (threeCases (RestoreAt Bit digitOps b0 b0 b1) refl refl refl) i)
+    (elimBit (RestoreAtWord Bit digitOps b0 b1)
+      (threeCases (RestoreAt Bit digitOps b0 b1 b0) refl refl refl)
+      (threeCases (RestoreAt Bit digitOps b0 b1 b1) refl refl refl) i) n
+def restoreHigh : (W : Type 0) -> (o : Ops W) -> (z : W) -> Restores W o z ->
+  (n i : Prod W W) -> (c b t : Bit) ->
+  RestoreAt W o z (first n) (first i) c b t ->
+  RestoreAt (Prod W W) (twice W o) (pair z z) n i c b t :=
+  fun W o z p n i c b t low j =>
+    stitchFlags W (low @ j)
+      (p (second n) (second i)
+        (outgoing W o (lowDiff W o (first n) (first i) t) z c)
+        (lessWith W o (first n) (first i) b)
+        (lessWith W o (first n) (first i) t) (fun k => second (low @ k)) @ j)
+def restoreTwice : (W : Type 0) -> (o : Ops W) -> (z : W) -> Restores W o z ->
+  Restores (Prod W W) (twice W o) (pair z z) :=
+  fun W o z p n i c b t h => restoreHigh W o z p n i c b t (p (first n) (first i) c b t h)
+def restore8 : Restores U8 (witness block8) zero8 :=
+  restoreTwice W4 (witness block4) zero4 (restoreTwice W2 (witness block2) zero2
+    (restoreTwice Bit digitOps b0 restoreDigit))
+def restore64 : Restores U64 (witness block64) zero64 :=
+  restoreTwice U32 (witness block32) zero32 (restoreTwice U16 (witness block16) zero16
+    (restoreTwice U8 (witness block8) zero8 restore8))
+
+def restored : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  Path wordAndBit (rippleUnit (remaining n i)) (pair (sub64 n i) b0) :=
+  fun n i h j => pair
+    (invert U64 (sub64 n i) (first (rippleUnit (remaining n i)))
+      (fun k => first (restore64 n i b1 b0 b1 refl @ k)) @ j)
+    (first (exhausted (second (rippleUnit (remaining n i))) (less64 n i) (atMost64 n i)
+      (fun k => second (restore64 n i b1 b0 b1 refl @ k)) (guardBorrow n i h) @ j))
+
+def nextGap : U64 -> U64 -> U64 := fun n i => sub64 n (increment i)
+def gapStep : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  Path wordAndBit (successor (nextGap n i)) (pair (sub64 n i) b0) :=
+  fun n i h => compose wordAndBit (successor (nextGap n i))
+    (rippleUnit (remaining n i)) (pair (sub64 n i) b0)
+    (compose wordAndBit (successor (nextGap n i)) (rippleUnit (nextGap n i))
+      (rippleUnit (remaining n i)) (carryIn64 (nextGap n i))
+      (fun j => rippleUnit (second (advance n i h @ j)))) (restored n i h)
+def gapTick : (n i : U64) -> Path Bit (less64 i n) b1 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (sub64 n i) z) (s (decode64 A s (nextGap n i) z)) :=
+  fun n i h A s z => compose A (decode64 A s (sub64 n i) z)
+    (decode64 A s (increment (nextGap n i)) z) (s (decode64 A s (nextGap n i) z))
+    (fun j => decode64 A s (invert U64 (increment (nextGap n i)) (sub64 n i)
+      (fun k => first (gapStep n i h @ k)) @ j) z)
+    (tickNext (nextGap n i) (fun j => second (gapStep n i h @ j)) A s z)

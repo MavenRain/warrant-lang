@@ -28,25 +28,45 @@ M1_LIB = test/kernel/adder.lang proofs/m1/words.lang proofs/m1/compare.lang \
          proofs/m1/condition.lang proofs/m1/returns.lang
 M1_CLAIMS = proofs/m1/edges.lang proofs/m1/witness.lang proofs/m1/carry.lang \
             proofs/m1/limits.lang proofs/m1/boundaries.lang proofs/m1/helpers.lang
-KERNEL = src/front/base.c src/front/lexer.c src/front/parser.c \
+FLOW = src/flow/parse.c src/flow/values.c src/flow/control.c src/flow/import.c \
+       src/flow/contracts.c src/flow/evaluate.c src/flow/loop.c
+FLOW_LIB = proofs/m2/sequence.lang proofs/m2/order.lang proofs/m2/unsigned.lang \
+           proofs/m2/partial.lang proofs/m2/blocks.lang proofs/m2/divide.lang \
+           proofs/m2/calls.lang proofs/m2/arguments.lang proofs/m2/short.lang \
+           proofs/m2/guards.lang proofs/m2/compound.lang proofs/m2/nonzero.lang \
+           proofs/m2/wide.lang proofs/m2/counters.lang proofs/m2/tally.lang \
+           proofs/m2/reconstruct.lang proofs/m2/euclidean.lang \
+           proofs/m2/comparison.lang proofs/m2/promotions.lang
+LOOP_LIB = proofs/m3/carry.lang proofs/m3/split.lang proofs/m3/advance.lang \
+           proofs/m3/bounds.lang proofs/m3/tick.lang proofs/m3/prefix.lang \
+           proofs/m3/four.lang proofs/m3/gap.lang proofs/m3/measure.lang \
+           proofs/m3/count.lang proofs/m3/natural.lang proofs/m3/predecessor.lang \
+           proofs/m3/well-founded.lang proofs/m3/rank.lang proofs/m3/boundary.lang \
+           proofs/m3/execution.lang proofs/m3/access.lang proofs/m3/checked.lang \
+           proofs/m3/partial.lang proofs/m3/completion.lang proofs/m3/total.lang
+KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE) $(M1)
+         src/kernel/replay.c $(STORE) $(M1) $(FLOW)
+# Both grammars use the file-private rules in the two M1 sources.
+# flow/parse.c includes them. Keep them in the inventory in S5 order.
+KERNEL = $(filter-out src/m1/parser.c src/m1/tokens.c,$(KERNEL_INPUTS))
 KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/front/parser.h src/kernel/digest.h src/kernel/dim.h src/kernel/entry.h \
      src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
-     src/store/store.h src/store/internal.h src/m1/m1.h
+     src/store/store.h src/store/internal.h src/m1/m1.h src/flow/flow.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
 PROFILE = profiles/darwin-arm64-c11.json profiles/compiler.sha256 profiles/headers.sha256 \
           profiles/fixture.sha256 profiles/carry.c profiles/words.c profiles/macros.c
 INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md docs/SAFETY.md docs/STORE.md \
-         docs/M1.md gen/embed.c \
-         kernel/prelude.lang $(PROFILE) $(KH) $(DRIVER) $(M1_LIB) $(M1_CLAIMS) $(SQLITE_INPUTS)
+         docs/M1.md docs/FLOW.md gen/embed.c \
+         kernel/prelude.lang $(PROFILE) $(KH) src/kernel/main.c $(KERNEL_INPUTS) build/prelude.c \
+         $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
-.PHONY: check-sqlite check-store r3 check-s4 check-m1
+.PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
 
 build: build/langc build/fronttool
 
@@ -107,6 +127,7 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS) | check-host
 
 check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) test/m1.c
+	$(CC) $(CLANG_FLAGS) test/m2.c test/m3.c
 	$(CC) $(CLANG_FLAGS) test/s4.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
@@ -206,7 +227,21 @@ check-m1: check-pins check-profile
 	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/model-clang test/m1/model.c
 	build/m1-tests
 
-check: check-clang check-profile check-m0 check-store check-s4 check-m1 kit
+check-m2: check-pins check-profile
+	mkdir -p build/m2
+	$(TCC) $(CFLAGS) -o build/m2-tests test/m2.c
+	$(TCC) -std=c11 -Wall -Werror -o build/m2/model-tcc test/m2/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m2/model-clang test/m2/model.c
+	build/m2-tests
+
+check-m3: check-pins check-profile
+	mkdir -p build/m3
+	$(TCC) $(CFLAGS) -o build/m3-tests test/m3.c
+	$(TCC) -std=c11 -Wall -Werror -o build/m3/model-tcc test/m3/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m3/model-clang test/m3/model.c
+	build/m3-tests
+
+check: check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 kit
 
 clean:
 	rm -rf build

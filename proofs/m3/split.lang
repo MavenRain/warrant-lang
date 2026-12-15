@@ -1,0 +1,60 @@
+-- A single outstanding unit can be in either channel, never both.
+-- A zero total therefore forces both outgoing flags to zero.
+def Flags : Type 0 := Prod Bit Bit
+def share : Bit -> Bit -> Flags :=
+  fun t c => pick Flags t (pick Flags c (pair b1 b0) (pair b0 b1)) (pair b0 b0)
+def Split : Bit -> Bit -> Bit -> Type 0 :=
+  fun c b t => Path Flags (share t c) (pair c b)
+def threeCases : (F : Bit -> Bit -> Bit -> Type 0) ->
+  F b0 b0 b0 -> F b0 b1 b1 -> F b1 b0 b1 ->
+  (c b t : Bit) -> Split c b t -> F c b t :=
+  fun F z left right c b t h =>
+    transp (fun j => F (first (h @ j)) (second (h @ j)) t) bot
+      (elimBit (fun a => F (first (share a c)) (second (share a c)) a)
+        z (elimBit (fun d => F (first (share b1 d)) (second (share b1 d)) b1)
+          left right c) t)
+def exhausted : (c b t : Bit) -> Split c b t -> Path Bit t b0 ->
+  Path Flags (pair c b) (pair b0 b0) :=
+  fun c b t h done => compose Flags (pair c b) (share t c) (pair b0 b0)
+    (invert Flags (share t c) (pair c b) h) (fun j => share (done @ j) c)
+
+-- Compare n - i - t with n - (i + c) - b. In the upper block the
+-- incoming flags come from the low block, with their Split proof.
+def AdvanceAt : (W : Type 0) -> Ops W -> W -> W -> W -> Bit -> Bit -> Bit -> Type 0 :=
+  fun W o z n i c b t => Path (Prod W Flags)
+    (pair (lowDiff W o n i t) (share (lessWith W o n i t) (outgoing W o i z c)))
+    (pair (lowDiff W o n (lowSum W o i z c) b)
+      (pair (outgoing W o i z c) (lessWith W o n (lowSum W o i z c) b)))
+def AdvanceAtWord : (W : Type 0) -> Ops W -> W -> W -> W -> Type 0 :=
+  fun W o z n i => (c b t : Bit) -> Split c b t -> AdvanceAt W o z n i c b t
+def Advances : (W : Type 0) -> Ops W -> W -> Type 0 :=
+  fun W o z => (n i : W) -> AdvanceAtWord W o z n i
+def advanceDigit : Advances Bit digitOps b0 :=
+  fun n i => elimBit (fun a => AdvanceAtWord Bit digitOps b0 a i)
+    (elimBit (AdvanceAtWord Bit digitOps b0 b0)
+      (threeCases (AdvanceAt Bit digitOps b0 b0 b0) refl refl refl)
+      (threeCases (AdvanceAt Bit digitOps b0 b0 b1) refl refl refl) i)
+    (elimBit (AdvanceAtWord Bit digitOps b0 b1)
+      (threeCases (AdvanceAt Bit digitOps b0 b1 b0) refl refl refl)
+      (threeCases (AdvanceAt Bit digitOps b0 b1 b1) refl refl refl) i) n
+def stitchFlags : (W : Type 0) -> Prod W Flags -> Prod W Flags -> Prod (Prod W W) Flags :=
+  fun W a b => pair (pair (first a) (first b)) (second b)
+def advanceHigh : (W : Type 0) -> (o : Ops W) -> (z : W) -> Advances W o z ->
+  (n i : Prod W W) -> (c b t : Bit) ->
+  AdvanceAt W o z (first n) (first i) c b t ->
+  AdvanceAt (Prod W W) (twice W o) (pair z z) n i c b t :=
+  fun W o z p n i c b t low j =>
+    stitchFlags W (low @ j)
+      (p (second n) (second i)
+        (outgoing W o (first i) z c)
+        (lessWith W o (first n) (lowSum W o (first i) z c) b)
+        (lessWith W o (first n) (first i) t) (fun k => second (low @ k)) @ j)
+def advanceTwice : (W : Type 0) -> (o : Ops W) -> (z : W) -> Advances W o z ->
+  Advances (Prod W W) (twice W o) (pair z z) :=
+  fun W o z p n i c b t h => advanceHigh W o z p n i c b t (p (first n) (first i) c b t h)
+def advance8 : Advances U8 (witness block8) zero8 :=
+  advanceTwice W4 (witness block4) zero4 (advanceTwice W2 (witness block2) zero2
+    (advanceTwice Bit digitOps b0 advanceDigit))
+def advance64 : Advances U64 (witness block64) zero64 :=
+  advanceTwice U32 (witness block32) zero32 (advanceTwice U16 (witness block16) zero16
+    (advanceTwice U8 (witness block8) zero8 advance8))
