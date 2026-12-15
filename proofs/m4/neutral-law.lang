@@ -1,0 +1,3 @@
+def zeroFirst : (x : U64) ->
+  Path wordAndBit (plus U64 (witness block64) zero64 x b0) (pair x b0) :=
+  neutralLeft64

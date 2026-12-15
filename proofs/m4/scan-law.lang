@@ -1,0 +1,14 @@
+-- Any exiting execution reaches the prefix sum and preserves both
+-- the input block and every disjoint frame.
+def blockPrefix : (b : Block4) -> (n : U64) -> (h : FitsBlock n) ->
+  (frame : Frame) -> (s : BlockState) ->
+  Exits BlockState (blockTest n) blockStep (blockStart b frame) s ->
+  Path (Prod (Prod U64 (Prod Block4 Frame)) (Prod U64 (Prod Block4 Frame)))
+    (pair (blockResult b n h frame) (blockObserve s))
+    (pair (pair (sumPrefix (asSequence b) n) (pair b frame))
+          (pair (sumPrefix (asSequence b) n) (pair b frame))) :=
+  fun b n h frame s done j =>
+    pair (blockObserve (blockPartial b n frame
+           (witness (blockEvaluation b n h frame))
+           (witness (payload (blockEvaluation b n h frame))) @ j))
+         (blockObserve (blockPartial b n frame s done @ j))

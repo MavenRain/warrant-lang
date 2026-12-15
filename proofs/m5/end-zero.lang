@@ -1,0 +1,5 @@
+-- At zero, pass back the input without forming a pointer. This also
+-- covers null, without requiring a region.
+def endZero : (p : Pointer) ->
+  Path (Prod Pointer Bit) (sourceEnd p zero64) (pair p b0) :=
+  fun p j => endBranch p zero64 (equalComplete zero64 zero64 refl @ j)

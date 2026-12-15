@@ -1,0 +1,46 @@
+def clearLeft : (x y : Bit) -> Path Bit (bitOr x y) b0 -> Path Bit x b0 :=
+  fun x y => elimBit (fun a => Path Bit (bitOr a y) b0 -> Path Bit a b0)
+    (fun h => refl) (fun h => h) x
+def clearRight : (x y : Bit) -> Path Bit (bitOr x y) b0 -> Path Bit y b0 :=
+  fun x y => elimBit (fun a => Path Bit (bitOr a y) b0 -> Path Bit y b0)
+    (fun h => h) (fun h => absurdBit Bit y b0 (invert Bit b1 b0 h)) x
+def clearFlags : (v : Flags) -> Path Bit (bitOr (first v) (second v)) b0 ->
+  Path Flags v (pair b0 b0) :=
+  fun v h j => pair (clearLeft (first v) (second v) h @ j)
+    (clearRight (first v) (second v) h @ j)
+def allLow : (v : Triple) -> Path Bit (anyHigh v) b0 ->
+  Path Triple v (pair b0 (pair b0 b0)) :=
+  fun v h j => pair
+    (clearLeft (first v) (bitOr (first (second v)) (second (second v))) h @ j)
+    (clearFlags (second v)
+      (clearRight (first v) (bitOr (first (second v)) (second (second v))) h) @ j)
+def noCarries : (n : U64) -> FitsBytes n -> Path Triple (carries n) (pair b0 (pair b0 b0)) :=
+  fun n fits => compose Triple (carries n) (highThree n) (pair b0 (pair b0 b0))
+    (carryDigits n) (allLow (highThree n) fits)
+
+def twiceAction : (A : Type 0) -> End A -> End A := fun A f z => f (f z)
+def eightActions : (A : Type 0) -> End A -> End A :=
+  fun A f => twiceAction A (twiceAction A (twiceAction A f))
+def twiceExact : (n : U64) -> Path Bit (carryOut n) b0 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (doubleWord n) z) (twiceAction A (decode64 A s n) z) :=
+  fun n h A s z => invert A (twiceAction A (decode64 A s n) z) (decode64 A s (doubleWord n) z)
+    (compose A (decode64 A s n (decode64 A s n z))
+      (decode64 A s (add64 n n) (tick A (base64 A s) (overflow n n) z))
+      (decode64 A s (add64 n n) z) (exactSum n n A s z)
+      (removeTick A (base64 A s) (decode64 A s (doubleWord n)) (carryOut n) h z))
+def repeatProof : (n : U64) -> Path Bit (carryOut n) b0 ->
+  (A : Type 0) -> (s f : End A) -> Path (End A) (decode64 A s n) f ->
+  Path (End A) (decode64 A s (doubleWord n)) (twiceAction A f) :=
+  fun n h A s f prior => compose (End A) (decode64 A s (doubleWord n))
+    (twiceAction A (decode64 A s n)) (twiceAction A f)
+    (fun j z => twiceExact n h A s z @ j) (fun j => twiceAction A (prior @ j))
+def byteProof : (n : U64) -> Path Triple (carries n) (pair b0 (pair b0 b0)) ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (byteCount n) z) (eightActions A (decode64 A s n) z) :=
+  fun n clear A s z j =>
+    (repeatProof (doubleWord (doubleWord n)) (fun t => second (second (clear @ t))) A s
+      (twiceAction A (twiceAction A (decode64 A s n)))
+      (repeatProof (doubleWord n) (fun t => first (second (clear @ t))) A s
+        (twiceAction A (decode64 A s n))
+        (repeatProof n (fun t => first (clear @ t)) A s (decode64 A s n) refl)) @ j) z

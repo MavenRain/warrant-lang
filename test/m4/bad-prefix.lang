@@ -1,0 +1,2 @@
+def skippedRead : Path U64 (second (scanStep (fun i => one64) startPair)) zero64 :=
+  refl

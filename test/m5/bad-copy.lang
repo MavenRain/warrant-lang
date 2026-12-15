@@ -1,0 +1,2 @@
+def skipsWrite : Path Cell (second (copyStep (fun i => typed one64) (copyStart (fun i => rawCell))) zero64) rawCell :=
+  refl

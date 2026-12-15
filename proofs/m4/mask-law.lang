@@ -1,0 +1,8 @@
+-- Each access is to a subobject of a live automatic object.
+-- Observe the selected bit first, then the three disjoint ones.
+def maskLaw : (id : Nat) -> (m : Quad Bit) -> (k : W2) ->
+  Path (Prod (Prod Nat Bit) (Prod (Quad Bit) (Prod Nat Bit)))
+    (lifeView (initialize (openObject id m) k) k)
+    (pair (pair id b1) (pair (observedWrite Bit m k b1) (pair id b0))) :=
+  fun id m k j =>
+    pair (pair id b1) (pair (quadUpdate Bit m k b1 @ j) (pair id b0))

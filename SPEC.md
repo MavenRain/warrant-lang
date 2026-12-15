@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S5, 2026-12-14. The S1 decisions stand. Statements about the kit
+S7, 2026-12-15. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [trust inventory](docs/TRUST.md) for the current checker.
 
@@ -360,6 +360,33 @@ For a [total claim](proofs/m3/total.lang), also check a well-founded
 predecessor for each active step and produce an actual exiting run.
 No rule for machine code, new surface type, memory or effects follows.
 
+### Typed memory proofs (M4 and M5)
+
+Use the [S7 ledger](docs/MEMORY.md) for the exact productions and
+first-use rules. The same kernel checks all paths. For [automatic
+objects](src/mem/layout.c) require matching target observations,
+fresh identities, fixed extents and initialized reads. Keep padding
+outside the field observer. Prove the selected update and all disjoint
+reads in [one path](proofs/m4/update-law.lang). Bound every enabled
+read of the [prefix](proofs/m4/run-law.lang) and check both endpoints
+against the source bodies.
+
+[Pointer formation](proofs/m5/pointers.lang) allows a justified
+one-past value. Access requires a strict bound and a live, aligned
+grant. Specialize the positive-length grants only under the caller's
+stated premises. A write requires exclusive access. Keep separation
+open until the contract or a fresh allocation establishes it. The
+[copy proof](proofs/m5/copy-law.lang) relates all initialized words
+to the original source and preserves a disjoint frame. Check the
+zero path without a storage premise.
+
+Assume the client services return according to the [wrapper contract](docs/MEMORY.md#the-wrapper-contract).
+Check zero and overflow before the call. Treat a null result as a
+completed failure. On success prove transfer before release, retirement
+of the owned object, preservation of remaining regions and no escape.
+Replay [both outcomes](docs/REPLAY.md#memory-records) independently.
+These are source claims. There is no general effect or trace rule.
+
 ## 7. Target and instance encoding
 
 ### Executable (R5, 13A)
@@ -568,7 +595,10 @@ target or observation still needs review before use.
 S3 checks typed transactions, conversion reuse, concurrency, recovery
 and export on the [definition store](docs/STORE.md). The tests cover
 the M0 language. S5 adds a closed [source submission](docs/STORE.md#source-claims)
-with replay evidence and atomic repair of ordinary callers.
+with replay evidence and atomic repair of ordinary callers. S6 extends
+stored claims and offline replay to [branches, calls and loops](docs/FLOW.md)
+(`flow-*`). S7 adds the C11 [layout probes](memory/layout.c) and
+[typed memory claims](docs/STORE.md#arrays-structs-and-regions) (`mem-*`).
 
 ### Evidence still owed
 
@@ -618,3 +648,7 @@ Keep local checking available. O8 selects a later job only.
 carry theorem. S4's R3 structures retain their original gates.
 [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) describe
 the checks. Branches, calls and loops belong to S6.
+
+**2026-12-15, S7.** S6 added branch, call and loop proofs. S7 adds
+[typed memory](docs/MEMORY.md) through M5. The M6 and M7 gates
+remain open. Keep the earlier release and replay checks in S8.

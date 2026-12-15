@@ -1,4 +1,4 @@
-# Working on warrant-lang at S6
+# Working on warrant-lang at S7
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -30,6 +30,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-m1` | Check the closed C fragment, carry laws, negative controls, replay and stored updates. |
 | `make check-m2` | Check guarded division, scopes, conversions, calls, sequencing and callee edits. |
 | `make check-m3` | Check the sidecar, inductive sum, termination proof and partial claims. |
+| `make check-m4` | Check measured layout, initialization, array updates, field copies and the block prefix. |
+| `make check-m5` | Check pointer bounds, permissions, framed copying, failure and cleanup. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -55,6 +57,15 @@ Review the proof at each back edge and the measure separately.
 An exit law alone cannot justify a total result. Recompute each
 [M2](kernel/goals/m2) and [M3](kernel/goals/m3) goal from the
 source and any sidecar before writing a record.
+
+Read the [memory ledger](docs/MEMORY.md) before changing an array,
+struct or pointer rule. The fixed C11 models in `test/m4/` and
+`test/m5/` are separate from the submitted C. Compare both layout
+probes with the pinned observations. Check local lifetimes and masks,
+the source of each grant, the zero path and both allocator outcomes.
+Review the wrapper assumptions and cleanup. Rebuild each
+[M4](kernel/goals/m4) and [M5](kernel/goals/m5) goal with `mem-goal`
+before proposing a record. Replay both ways between clean exports.
 
 Read the [R3 ledger](docs/R3.md) before extending an observer.
 Edit the sources in `proofs/r3/`. Keep counterexamples in `test/r3/`.

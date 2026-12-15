@@ -9,6 +9,7 @@
 #include "kernel/replay.h"
 #include "m1/m1.h"
 #include "flow/flow.h"
+#include "mem/mem.h"
 #include "store/store.h"
 
 static int aliases(const struct stat *out, const char *path) {
@@ -63,6 +64,10 @@ static void check_program(Kernel *k) {
   program(k);
 }
 
+static const char *operation(const Replay *r, const char *command) {
+  return command+(r->memory ? 4 : r->flow ? 5 : r->c_source ? 2 : 0);
+}
+
 static int run(Kernel *k, int argc, char **argv, Replay *r) {
   jmp_buf failure;
   k->abort = &failure;
@@ -82,13 +87,16 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
   if (r) preflight(k,r);
   if (r && r->c_source) {
     Flow *f=r->flow ? flow_import(k,r) : NULL;
-    CUnit *u=f ? &f->c : c_import(k,r);
+    Memory *m=r->memory ? mem_import(k,r) : NULL;
+    CUnit *u=f ? &f->c : m ? &m->c : c_import(k,r);
     if (r->offline) check_submission(k,r);
     check_program(k);
-    if (!strcmp(argv[1],"c-import") || !strcmp(argv[1],"flow-import")) fputs(u->evidence.text,stdout);
-    else if (!strcmp(argv[1],"c-terms") || !strcmp(argv[1],"flow-terms")) fputs(u->terms.text,stdout);
+    const char *op=operation(r,argv[1]);
+    if (!strcmp(op,"import")) fputs(u->evidence.text,stdout);
+    else if (!strcmp(op,"terms")) fputs(u->terms.text,stdout);
     else if (!strcmp(argv[1],"c-eval")) c_evaluate(u,argv[3],(unsigned)argc-4,argv+4);
     else if (!strcmp(argv[1],"flow-eval")) flow_evaluate(f,argv[3],(unsigned)argc-4,argv+4);
+    else if (!strcmp(argv[1],"mem-eval")) mem_evaluate(m,argv[3],(unsigned)argc-4,argv+4);
     else if (!strcmp(argv[1],"c-bytes")) c_bytes(u);
     else {
       certify(k,r);
@@ -145,23 +153,30 @@ int main(int argc, char **argv) {
   unsigned fuel=CHECK_FUEL, conversions=CHECK_FUEL;
   Replay args={0}, *r=NULL;
   args.flow=argc>=2 && !strncmp(argv[1],"flow-",5);
-  if (args.flow && argc>=5 && !strcmp(argv[3],"--spec")) {
-    args.spec_file=argv[4];
-    memmove(argv+3,argv+5,(size_t)(argc-4)*sizeof *argv);
-    argc-=2;
+  args.memory=argc>=2 && !strncmp(argv[1],"mem-",4);
+  int bad_spec=0;
+  if ((args.flow || args.memory) && argc>=4 && !strcmp(argv[3],"--spec")) {
+    if (argc<5) bad_spec=1;
+    else {
+      args.spec_file=argv[4];
+      memmove(argv+3,argv+5,(size_t)(argc-4)*sizeof *argv);
+      argc-=2;
+      if (argc>=4 && !strcmp(argv[3],"--spec")) bad_spec=1;
+    }
   }
-  args.c_source=args.flow || (argc>=2 && !strncmp(argv[1],"c-",2));
-  const char *op=argc>=2 ? argv[1]+(args.flow ? 5 : args.c_source ? 2 : 0) : "";
-  if ((argc==3 && (!strcmp(argv[1],"c-import") || !strcmp(argv[1],"c-bytes"))) ||
-      (argc==3 && !strcmp(argv[1],"flow-import")) ||
-      ((argc==3 || argc==4) && args.c_source && !strcmp(op,"terms")) ||
-      (argc>=4 && args.c_source && !strcmp(op,"eval"))) {
+  args.c_source=args.memory || args.flow || (argc>=2 && !strncmp(argv[1],"c-",2));
+  const char *op=argc>=2 ? operation(&args,argv[1]) : "";
+  if (!bad_spec &&
+      ((argc==3 && !strcmp(argv[1],"c-bytes")) ||
+       (argc==3 && args.c_source && !strcmp(op,"import")) ||
+       ((argc==3 || argc==4) && args.c_source && !strcmp(op,"terms")) ||
+       (argc>=4 && args.c_source && !strcmp(op,"eval")))) {
     if (argc==4 && !strcmp(op,"terms")) args.name=argv[3];
     r=&args;
-  } else if (argc==4 && !strcmp(op,"goal")) {
+  } else if (!bad_spec && argc==4 && !strcmp(op,"goal")) {
     args.name=argv[3];
     r=&args;
-  } else if ((argc==7 || argc==9) && !strcmp(argv[3],"--expect") &&
+  } else if (!bad_spec && (argc==7 || argc==9) && !strcmp(argv[3],"--expect") &&
              ((!strcmp(op,"prove") && !strcmp(argv[5],"-o")) ||
               (!strcmp(op,"replay") && !strcmp(argv[5],"--offline"))) &&
              (argc==7 || (!strcmp(argv[7],"--fuel") && parse_fuel(&fuel,argv[8])) ||
@@ -170,14 +185,16 @@ int main(int argc, char **argv) {
     args.goal_file=argv[4];
     args.record_file=argv[6];
     r=&args;
-  } else if (!((argc==3 && (!strcmp(argv[1],"check") || !strcmp(argv[1],"bounds"))) ||
+  } else if (bad_spec ||
+             !((argc==3 && (!strcmp(argv[1],"check") || !strcmp(argv[1],"bounds"))) ||
                (argc>=4 && !strcmp(argv[1],"eval")) ||
                (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")))) {
     fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
           "       langc c-import FILE | c-terms FILE [CLAIM] | c-eval FILE NAME [WORDS...]\n"
           "       langc c-bytes FILE | c-goal FILE NAME\n"
           "       langc flow-import FILE | flow-terms FILE [CLAIM] | flow-goal FILE NAME\n"
-          "       All flow commands accept --spec SIDECAR immediately after FILE.\n"
+          "       mem- uses the same forms as flow-, including eval, prove and replay.\n"
+          "       All flow and mem commands accept --spec SIDECAR immediately after FILE.\n"
           "       langc flow-eval FILE NAME [WORDS...]\n"
           "       langc flow-prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc flow-replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
@@ -186,7 +203,7 @@ int main(int argc, char **argv) {
           "       langc goal FILE NAME\n"
           "       langc prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
-          "       langc --db FILE init | root | add | update | rename | c-add | c-update | flow-add | flow-update | query | export\n",stderr);
+          "       langc --db FILE init | root | add | update | rename | c-add | c-update | flow-add | flow-update | mem-add | mem-update | query | export\n",stderr);
     return 2;
   }
   Kernel k = {0};

@@ -6,7 +6,7 @@
 typedef struct {
   const char *name, *goal_file, *record_file;
   int offline;
-  int c_source, flow, counterexample, to_store;
+  int c_source, flow, memory, counterexample, to_store;
   const char *spec_file, *spec;
   char spec_hash[65];
   char binding[65], semantics[65], m1_rules[65];

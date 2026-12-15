@@ -16,6 +16,10 @@ is defined at the point of use. The [sum loop](test/m3/sum.c)
 returns the sum of all indices below its input, modulo 2^64. The
 checker proves termination even at the largest bound.
 
+The [memory examples](#inspect-a-block-and-a-copy) cover a bounded
+array, a by-value struct and disjoint word regions. A successful
+allocation must be released before the copy client returns.
+
 The checker imports a [closed C11 fragment](docs/M1.md). It verifies
 cubical proofs and checks bounds before it emits scalar Wasm.
 The [definition store](docs/STORE.md) keeps checked versions and their
@@ -38,6 +42,7 @@ zero-knowledge proofs of executions without lattice assumptions.
 | Try bounded arithmetic today | This checkout | Compare a capped `addPrice` in the evaluator and Wasm. |
 | Check a claim about C11 | This checkout and the [pinned host](PIN) | Reprocess the C files and replay the carry theorem offline. |
 | Review a guard or loop | This checkout and the [flow rules](docs/FLOW.md) | Locate a missing premise or replay a sum proof with its sidecar. |
+| Check a memory claim | The [memory rules](docs/MEMORY.md) | Inspect a region contract and replay allocation failure or success. |
 | Automate files, processes or HTTP today | errand-lang | Run a check and collect diagnostics. |
 
 ## Try the sample
@@ -69,6 +74,8 @@ make check-s4
 make check-m1
 make check-m2
 make check-m3
+make check-m4
+make check-m5
 make check
 ```
 
@@ -123,6 +130,36 @@ build/langc flow-import test/m2/early-divide.c
 build/langc flow-import test/m3/missing.c --spec test/m3/missing.spec
 ```
 
+## Inspect a block and a copy
+
+The [block loop](test/m4/prefix.c) has a four-word array inside
+a struct passed by value. Its full prefix agrees with the four-term
+expression. The prefix and a disjoint frame stay unchanged. The
+[copy client](test/m5/client.c) checks the byte count and handles
+allocation failure. On success it copies the original source to
+fresh storage and releases it. Only its status escapes.
+
+After the sample, try a modular sum. The tag is 7. The first two
+words add to zero modulo 2^64, so the result is `word 5`. Then
+replay the edge law and both allocation outcomes.
+
+```text
+build/langc mem-eval test/m4/prefix.c --spec test/m4/prefix.spec sum_block 7 18446744073709551615 1 2 3 4
+build/langc mem-replay test/m4/prefix.c --spec test/m4/prefix.spec --expect kernel/goals/m4/blockEdges.goal --offline build/m4/blockEdges.record
+build/langc mem-replay test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientFailure.goal --offline build/m5/clientFailure.record
+build/langc mem-replay test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientSuccess.goal --offline build/m5/clientSuccess.record
+```
+
+The next two commands each exit 1. The non-strict guard permits
+index four. Without a separation premise the checker leaves the
+copy obligation open. See the [memory rules](docs/MEMORY.md) and
+[offline procedure](docs/REPLAY.md#memory-records).
+
+```text
+build/langc mem-import test/m4/weak.c --spec test/m4/weak.spec
+build/langc mem-import test/m5/copy.c --spec test/m5/alias.spec
+```
+
 ## Why suffix order matters
 
 Put one suffix around another. The inner suffix lies next to the history. The
@@ -153,8 +190,8 @@ the source file. Use `export` to move one complete database file.
 - [The design](design/DESIGN.md) gives the proof contract and C rules.
 - [S1 decisions](SPEC.md#9-open-items) distinguish rulings from open proofs.
 - [Trust](docs/TRUST.md), [replay](docs/REPLAY.md),
-  [scalar safety](docs/SAFETY.md), [C expressions](docs/M1.md)
-  and [control flow](docs/FLOW.md)
+  [scalar safety](docs/SAFETY.md), [C expressions](docs/M1.md),
+  [control flow](docs/FLOW.md) and [memory](docs/MEMORY.md)
   describe the guarantees and limits.
 - [The kit guide](docs/host/README.md), [type formers](formers/FORMERS.md)
   and [Wasm support](formers/tcc-wasm.md) describe the starting kit.

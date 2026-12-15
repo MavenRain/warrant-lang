@@ -1,0 +1,9 @@
+-- A concrete by-value input, a legal index and a disjoint frame.
+def blockAdmission : Path (Prod Bit (Prod U64 (Prod Bit U64)))
+  (pair (less64 zero64 four64)
+    (pair (read4 U64 (second exampleBlock) (slot4 zero64)) (exampleFrame zero64)))
+  (pair b1 (pair one64 (pair b1 max64))) :=
+  fun j => pair (aboveZero four64 (nonzeroAt
+    (fun x => first (second (first (first (first (first x)))))) refl four64 refl) @ j)
+    (pair one64 (pair b1 max64))
+def exampleSlot : BelowFour zero64 := fun j => first (blockAdmission @ j)

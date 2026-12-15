@@ -1,0 +1,5 @@
+-- At zero, return success before any call or pointer arithmetic.
+def clientZero : (h : Heap) -> (used : History) -> (src : Pointer) ->
+  Path EarlyView (earlyClient h used src zero64)
+    (pair zeroPlan (pair used h)) :=
+  fun h used src => zeroRoute h used src

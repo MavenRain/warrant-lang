@@ -1,0 +1,2 @@
+-- Alter only the first word's offset. The tag ends before the padding.
+def wrongOffset : Path Nat wordOffset 1 := refl

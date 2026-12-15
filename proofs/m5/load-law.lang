@@ -1,0 +1,4 @@
+def loadLaw : (h : Heap) -> (g : Grant) -> (p : Pointer) -> (ok : MayRead h g p) ->
+  Path (Prod U64 Heap) (loadWord h g p ok)
+    (pair (cellWord (h (owner p) (offset p))) h) :=
+  fun h g p ok => refl

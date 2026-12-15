@@ -197,6 +197,33 @@ fails atomically. A successful two-edge replacement has a different
 record. Export either record by its root. Use [offline flow replay](REPLAY.md#flow-records)
 with the matching source, sidecar and independent goal.
 
+### Arrays, structs and regions
+
+[Memory claims](MEMORY.md) use the same closed group. Use a fresh
+database for each example. The local array grammar has no sidecar.
+For the other productions supply the corresponding exact sidecar.
+
+```text
+build/langc --db FILE mem-add ROOT FILE.c [--spec SIDECAR] --expect GOAL
+build/langc --db FILE mem-update ROOT FILE.c [--spec SIDECAR] --expect GOAL [--repair SOURCE]
+build/langc --db FILE query ROOT c-record NAME
+```
+
+For [the locals](../test/m4/local.c) choose `localLaw.goal` under
+`kernel/goals/m4/`. Replace the unit with `test/m4/alternate.c`
+and the independently supplied `alternate.goal`. The same name
+has a new binding. Query `c-record localLaw` under both roots to see
+the difference. A missing initializer or stale pin leaves the prior
+root intact.
+
+For [the allocating client](../test/m5/client.c) use `test/m5/client.spec`
+and `kernel/goals/m5/clientSuccess.goal`. Query `c-record clientSuccess`.
+An update that loses cleanup or the alignment guarantee fails. Query
+the reported obligation key at the unchanged root. A record binds
+the layout, program, external assumptions and source. The database
+contains no actual pointer or live allocation. Check exported records
+by [offline memory replay](REPLAY.md#memory-records).
+
 ## Identity and history
 
 The [codec](../src/store/codec.c) hashes the following byte sequence

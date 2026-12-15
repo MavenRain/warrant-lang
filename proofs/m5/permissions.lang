@@ -1,0 +1,64 @@
+-- Status bits mean effective type uint64_t and initialized. An
+-- untyped cell has no readable word. Its filler is unobservable.
+def Cell : Type 0 := Prod Flags U64
+def typed : U64 -> Cell := fun x => pair (pair b1 b1) x
+def rawCell : Cell := pair (pair b0 b0) zero64
+def cellWord : Cell -> U64 := fun x => second x
+def initializedCell : Cell -> Bit := fun x => second (first x)
+def Cells : Type 0 := U64 -> Cell
+def Heap : Type 0 := U64 -> Cells
+def MayRead : Heap -> Grant -> Pointer -> Type 0 := fun h g p =>
+  Prod (IndexOK g p)
+    (Path (Prod Bit Flags)
+       (pair (first (second (second g))) (first (h (owner p) (offset p))))
+       (pair b1 (pair b1 b1)))
+def MayWrite : Grant -> Pointer -> Type 0 := fun g p =>
+  Prod (IndexOK g p) (Path Flags (second (second g)) owning)
+def loadWord : (h : Heap) -> (g : Grant) -> (p : Pointer) ->
+  MayRead h g p -> Prod U64 Heap :=
+  fun h g p ok => pair (cellWord (h (owner p) (offset p))) h
+
+-- During the borrow the callee receives only the read projections.
+-- Their lifetime is nested inside that of the exclusive grant.
+def readOnly : Grant -> Grant :=
+  fun g => pair (first g) (pair (first (second g)) (pair (first (second (second g))) b0))
+def splitRead : Grant -> Prod Grant Grant := fun g => pair (readOnly g) (readOnly g)
+def borrowView : Grant -> Prod (Prod Grant Grant) (Prod Flags Grant) :=
+  fun g => pair (splitRead g)
+    (pair (pair (canWrite (first (splitRead g))) (canWrite (second (splitRead g)))) g)
+
+-- Grant construction for an input is conditional on this region
+-- premise. No global heap invariant can substitute for a cell proof.
+def Readable : Heap -> Key -> U64 -> Type 0 :=
+  fun h k n => Prod (FitsBytes n)
+    ((i : U64) -> Path Bit (less64 i n) b1 ->
+      Path Flags (first (h (first k) i)) (pair b1 b1))
+def readAt : (h : Heap) -> (k : Key) -> (n i : U64) ->
+  Readable h k n -> Path Bit (less64 i n) b1 ->
+  MayRead h (liveGrant (pair k n) sharing) (pointing (pair k n) i) :=
+  fun h k n i r lt => pair (indexAt k n i sharing (first r) lt)
+    (fun j => pair b1 (second r i lt @ j))
+def writeAt : (k : Key) -> (n i : U64) -> FitsBytes n -> Path Bit (less64 i n) b1 ->
+  MayWrite (liveGrant (pair k n) owning) (pointing (pair k n) i) :=
+  fun k n i size lt => pair (indexAt k n i owning size lt) refl
+
+-- The region call rule projects the input heap and reinstalls one
+-- result. The caller proves separation before applying this rule.
+def replace : (A : Type 0) -> (U64 -> A) -> U64 -> A -> U64 -> A :=
+  fun A old i value j => pick A (equal64 i j) value (old j)
+def replaced : (A : Type 0) -> (old : U64 -> A) -> (i : U64) -> (v : A) ->
+  Path A (replace A old i v i) v :=
+  fun A old i v j => pick A (equalComplete i i refl @ j) v (old i)
+def untouched : (A : Type 0) -> (old : U64 -> A) -> (i : U64) -> (v : A) ->
+  (j : U64) -> Separate i j -> Path A (replace A old i v j) (old j) :=
+  fun A old i v j h t => pick A (h @ t) v (old j)
+def storeCells : Cells -> U64 -> U64 -> Cells :=
+  fun xs i v => replace Cell xs i (typed v)
+def storeWord : (h : Heap) -> (g : Grant) -> (p : Pointer) -> MayWrite g p -> U64 -> Heap :=
+  fun h g p ok v => replace Cells h (owner p) (storeCells (h (owner p)) (offset p) v)
+def afterStore : Heap -> Pointer -> U64 -> U64 -> Prod Cell (Prod Cell Cells) :=
+  fun h p j other => pair (h (owner p) (offset p)) (pair (h (owner p) j) (h other))
+def callRegion : Heap -> U64 -> U64 -> (Cells -> Cells -> Cells) -> Heap :=
+  fun h d s run => replace Cells h d (run (h d) (h s))
+def viewHeap : Heap -> U64 -> U64 -> U64 -> Prod Cells (Prod Cells Cells) :=
+  fun h dst src other => pair (h dst) (pair (h src) (h other))

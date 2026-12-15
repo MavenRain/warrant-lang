@@ -1,0 +1,9 @@
+-- A call sees only the granted projections. Reinstall its result
+-- under the exclusive key. The source and any caller frame survive.
+def regionCall : (h : Heap) -> (dst src frame : U64) ->
+  Separate dst src -> Separate dst frame -> (run : Cells -> Cells -> Cells) ->
+  Path (Prod Cells (Prod Cells Cells))
+    (viewHeap (callRegion h dst src run) dst src frame)
+    (pair (run (h dst) (h src)) (pair (h src) (h frame))) :=
+  fun h dst src frame apart separate run =>
+    replaceFrame h dst src frame apart separate (run (h dst) (h src))

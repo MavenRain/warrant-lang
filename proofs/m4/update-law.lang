@@ -1,0 +1,11 @@
+-- The first projection is the written word. The other three words
+-- and the tag must retain their input values, and the bounded index
+-- must round-trip without wrap to an initialized slot of auto1V0.
+def updateLaw : (b : Block4) -> (k v : U64) -> BelowFour k ->
+  Path (Prod (Prod (Quad U64) U8) (Prod U64 Bit))
+    (pair (editView (edited b k v) (slot4 k))
+      (pair (slotWord (slot4 k)) (read4 Bit (second auto1V0) (slot4 k))))
+    (pair (pair (observedWrite U64 (second b) (slot4 k) v) (first b)) (pair k b1)) :=
+  fun b k v h j =>
+    pair (pair (quadUpdate U64 (second b) (slot4 k) v @ j) (first b))
+         (slotRoundTrip k h @ j)

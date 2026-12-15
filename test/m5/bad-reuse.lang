@@ -1,0 +1,2 @@
+def reuseOld : (a n : U64) -> Path Bit (first (second (reuseView zero64 one64 a n))) b1 :=
+  fun a n => refl

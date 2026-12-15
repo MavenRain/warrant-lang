@@ -1,0 +1,122 @@
+-- The wrapper contract issues a never-used token or returns null.
+-- A failed call changes no grant, history or caller cell.
+def History : Type 0 := U64 -> Bit
+def Issued : History -> U64 -> Type 0 := fun used k => Path Bit (used k) b1
+def Fresh : History -> U64 -> Type 0 := fun used k => Path Bit (used k) b0
+def freshApart : (used : History) -> (a b : U64) -> Fresh used a -> Issued used b ->
+  Separate a b :=
+  fun used a b fresh old => splitTest (Separate a b) (equal64 a b)
+    (fun diff => diff)
+    (fun eq => absurdBit Bit (equal64 a b) b0
+      (compose Bit b0 (used a) b1 (invert Bit (used a) b0 fresh)
+        (compose Bit (used a) (used b) b1 (fun j => used (equalSound a b eq @ j)) old)))
+def rawWords : Cells := fun i => rawCell
+def Allocation : Type 0 := Prod (Prod Pointer Grant) (Prod History Heap)
+def grantOf : Allocation -> Grant := fun a => second (first a)
+def returnedPtr : Allocation -> Pointer := fun a => first (first a)
+def issuedNames : Allocation -> History := fun a => first (second a)
+def contentsOf : Allocation -> Heap := fun a => second (second a)
+def allocationId : Allocation -> U64 := fun a => first (first (first (grantOf a)))
+def failedReserve : Heap -> History -> Allocation :=
+  fun h used => pair (pair nullWord (deadGrant (regionOf nullWord))) (pair used h)
+def reserved : Heap -> (used : History) -> (k : Key) -> (n : U64) ->
+  FitsBytes n -> Nonzero n -> Fresh used (first k) -> Allocation :=
+  fun h used k n fits nz new =>
+    pair (pair (baseAt k n) (liveGrant (pair k n) owning))
+         (pair (replace Bit used (first k) b1) (replace Cells h (first k) rawWords))
+def Reserved : Type 0 :=
+  Prod (Prod Pointer Grant) (Prod (Prod Bit Cells) (Prod Bit Cells))
+def reserveView : Allocation -> U64 -> Reserved :=
+  fun a other => pair (first a)
+    (pair (pair (issuedNames a (allocationId a)) (contentsOf a (allocationId a)))
+          (pair (issuedNames a other) (contentsOf a other)))
+def PermitRelease : Prod Pointer Grant -> History -> Type 0 :=
+  fun pg used => Prod (Issued used (first (first (first (second pg)))))
+    (Prod (Form (second pg) (first pg))
+      (Prod (Nonzero (second (first (second pg))))
+        (Path (Prod U64 Flags)
+          (pair (offset (first pg)) (second (second (second pg))))
+          (pair zero64 owning))))
+def Releasable : Allocation -> Type 0 :=
+  fun a => PermitRelease (first a) (issuedNames a)
+def originLe : (n : U64) -> Path Bit (atMost64 zero64 n) b1 :=
+  fun n => compose Bit (atMost64 zero64 n) (bitNot (less64 n zero64)) b1
+    (reverseTest zero64 n b0) (fun j => bitNot (floor64 n @ j))
+def validReserve : (h : Heap) -> (used : History) -> (k : Key) -> (n : U64) ->
+  (fits : FitsBytes n) -> (nz : Nonzero n) -> (new : Fresh used (first k)) ->
+  Releasable (reserved h used k n fits nz new) :=
+  fun h used k n fits nz new => pair (replaced Bit used (first k) b1)
+    (pair (formAt k n zero64 owning fits (originLe n)) (pair nz refl))
+def bitCellPath : (u0 u1 : Bit) -> (c0 c1 : Cells) ->
+  Path Bit u0 u1 -> Path Cells c0 c1 ->
+  Path (Prod Bit Cells) (pair u0 c0) (pair u1 c1) :=
+  fun u0 u1 c0 c1 pu pc j => pair (pu @ j) (pc @ j)
+def reservePath : (pg : Prod Pointer Grant) -> (p0 p1 q0 q1 : Prod Bit Cells) ->
+  Path (Prod Bit Cells) p0 p1 -> Path (Prod Bit Cells) q0 q1 ->
+  Path Reserved (pair pg (pair p0 q0)) (pair pg (pair p1 q1)) :=
+  fun pg p0 p1 q0 q1 pp pq j => pair pg (pair (pp @ j) (pq @ j))
+def reservedFresh : (h : Heap) -> (used : History) -> (k : Key) -> (n : U64) ->
+  (fits : FitsBytes n) -> (nz : Nonzero n) -> (new : Fresh used (first k)) ->
+  (other : U64) -> Separate (first k) other ->
+  Path Reserved
+    (reserveView (reserved h used k n fits nz new) other)
+    (pair (pair (baseAt k n) (liveGrant (pair k n) owning))
+      (pair (pair b1 rawWords) (pair (used other) (h other)))) :=
+  fun h used k n fits nz new other apart =>
+    reservePath (pair (baseAt k n) (liveGrant (pair k n) owning))
+      (pair (replace Bit used (first k) b1 (first k))
+            (replace Cells h (first k) rawWords (first k)))
+      (pair b1 rawWords)
+      (pair (replace Bit used (first k) b1 other)
+            (replace Cells h (first k) rawWords other))
+      (pair (used other) (h other))
+      (bitCellPath (replace Bit used (first k) b1 (first k)) b1
+        (replace Cells h (first k) rawWords (first k)) rawWords
+        (replaced Bit used (first k) b1)
+        (replaced Cells h (first k) rawWords))
+      (bitCellPath (replace Bit used (first k) b1 other) (used other)
+        (replace Cells h (first k) rawWords other) (h other)
+        (untouched Bit used (first k) b1 other apart)
+        (untouched Cells h (first k) rawWords other apart))
+
+-- Release is defined only on the live exclusive base. Erase the
+-- internal view, retain all prior history and revoke both permissions.
+def release : (a : Allocation) -> Releasable a -> Allocation :=
+  fun a ok => pair (pair nullWord (deadGrant (first (grantOf a))))
+    (pair (issuedNames a) (replace Cells (contentsOf a) (allocationId a) rawWords))
+def Retired : Type 0 :=
+  Prod (Prod Pointer Grant) (Prod (Prod Bit History) (Prod Cells Cells))
+def retiredView : Allocation -> U64 -> Retired :=
+  fun a frame => pair (first a)
+    (pair (pair (issuedNames a (first (first (first (grantOf a))))) (issuedNames a))
+          (pair (contentsOf a (first (first (first (grantOf a))))) (contentsOf a frame)))
+def cellsPairPath : (c0 c1 f0 f1 : Cells) ->
+  Path Cells c0 c1 -> Path Cells f0 f1 ->
+  Path (Prod Cells Cells) (pair c0 f0) (pair c1 f1) :=
+  fun c0 c1 f0 f1 pc pf j => pair (pc @ j) (pf @ j)
+def retiredPath : (pg : Prod Pointer Grant) -> (u : Bit) -> (used : History) ->
+  (q0 q1 : Prod Cells Cells) -> Path Bit u b1 -> Path (Prod Cells Cells) q0 q1 ->
+  Path Retired
+    (pair pg (pair (pair u used) q0))
+    (pair pg (pair (pair b1 used) q1)) :=
+  fun pg u used q0 q1 pu pq j =>
+    pair pg (pair (pair (pu @ j) used) (pq @ j))
+def releaseFrame : (a : Allocation) -> (ok : Releasable a) -> (frame : U64) ->
+  Separate (allocationId a) frame ->
+  Path Retired
+    (retiredView (release a ok) frame)
+    (pair (pair nullWord (deadGrant (first (grantOf a))))
+      (pair (pair b1 (issuedNames a))
+            (pair rawWords (contentsOf a frame)))) :=
+  fun a ok frame apart =>
+    retiredPath (pair nullWord (deadGrant (first (grantOf a))))
+      (issuedNames a (allocationId a)) (issuedNames a)
+      (pair (replace Cells (contentsOf a) (allocationId a) rawWords (allocationId a))
+            (replace Cells (contentsOf a) (allocationId a) rawWords frame))
+      (pair rawWords (contentsOf a frame))
+      (first ok)
+      (cellsPairPath
+        (replace Cells (contentsOf a) (allocationId a) rawWords (allocationId a)) rawWords
+        (replace Cells (contentsOf a) (allocationId a) rawWords frame) (contentsOf a frame)
+        (replaced Cells (contentsOf a) (allocationId a) rawWords)
+        (untouched Cells (contentsOf a) (allocationId a) rawWords frame apart))

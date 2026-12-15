@@ -1,0 +1,47 @@
+-- Prove neutral leading zeros once. Propagate a single small
+-- addition through the high halves without evaluating a 64-bit tree.
+def LeftZero : (W : Type 0) -> Ops W -> W -> Type 0 :=
+  fun W o z => (x : W) -> Path (Prod W Bit) (plus W o z x b0) (pair x b0)
+def leftDigit : LeftZero Bit digitOps b0 :=
+  fun x => elimBit (fun a => Path Flags (fullAdd b0 a b0) (pair a b0)) refl refl x
+def leftDouble : (W : Type 0) -> (o : Ops W) -> (z : W) -> LeftZero W o z ->
+  LeftZero (Prod W W) (twice W o) (pair z z) :=
+  fun W o z p x => compose (Prod (Prod W W) Bit)
+    (plus (Prod W W) (twice W o) (pair z z) x b0)
+    (stitch W (pair (first x) b0) (plus W o z (second x) b0)) (pair x b0)
+    (fun j => stitch W (p (first x) @ j) (plus W o z (second x) (second (p (first x) @ j))))
+    (fun j => stitch W (pair (first x) b0) (p (second x) @ j))
+def neutralLeft4 : LeftZero W4 (witness block4) zero4 :=
+  leftDouble W2 (witness block2) zero2 (leftDouble Bit digitOps b0 leftDigit)
+def neutralLeft8 : LeftZero U8 (witness block8) zero8 :=
+  leftDouble W4 (witness block4) zero4 neutralLeft4
+def neutralLeft16 : LeftZero U16 (witness block16) zero16 :=
+  leftDouble U8 (witness block8) zero8 neutralLeft8
+def neutralLeft32 : LeftZero U32 (witness block32) zero32 :=
+  leftDouble U16 (witness block16) zero16 neutralLeft16
+def neutralLeft64 : LeftZero U64 (witness block64) zero64 :=
+  leftDouble U32 (witness block32) zero32 neutralLeft32
+
+def Step4 : W4 -> W4 -> Type 0 := fun x y =>
+  Path (Prod W4 Bit) (plus W4 (witness block4) x one4 b0) (pair y b0)
+def Wider : (W : Type 0) -> Ops W -> W -> (W4 -> W) -> Type 0 :=
+  fun W o e f => (x y : W4) -> Step4 x y ->
+    Path (Prod W Bit) (plus W o (f x) e b0) (pair (f y) b0)
+def widenStep : (W : Type 0) -> (o : Ops W) -> (z e : W) -> (f : W4 -> W) ->
+  LeftZero W o z -> Wider W o e f ->
+  Wider (Prod W W) (twice W o) (pair e z) (fun x => pair (f x) z) :=
+  fun W o z e f p w x y h => compose (Prod (Prod W W) Bit)
+    (plus (Prod W W) (twice W o) (pair (f x) z) (pair e z) b0)
+    (stitch W (pair (f y) b0) (plus W o z z b0)) (pair (pair (f y) z) b0)
+    (fun j => stitch W (w x y h @ j) (plus W o z z (second (w x y h @ j))))
+    (fun j => stitch W (pair (f y) b0) (p z @ j))
+def as8 : W4 -> U8 := fun x => pair x zero4
+def as16 : W4 -> U16 := fun x => pair (as8 x) zero8
+def as32 : W4 -> U32 := fun x => pair (as16 x) zero16
+def as64 : W4 -> U64 := fun x => pair (as32 x) zero32
+def liftStep : Wider U64 (witness block64) one64 as64 :=
+  widenStep U32 (witness block32) zero32 one32 as32 neutralLeft32
+    (widenStep U16 (witness block16) zero16 one16 as16 neutralLeft16
+      (widenStep U8 (witness block8) zero8 one8 as8 neutralLeft8
+        (widenStep W4 (witness block4) zero4 one4 (fun a => a) neutralLeft4
+          (fun x y h => h))))

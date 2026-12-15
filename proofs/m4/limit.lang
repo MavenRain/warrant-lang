@@ -1,0 +1,28 @@
+-- Incrementing a nonmaximal bound includes precisely one more index.
+def borrowOnly : (c b t : Bit) -> Split c b t -> Path Bit c b0 ->
+  Path Bit b t :=
+  threeCases (fun c b t => Path Bit c b0 -> Path Bit b t)
+    (fun h => refl) (fun h => refl)
+    (fun h => absurdBit Bit b0 b1 (invert Bit b1 b0 h))
+def belowNext : (i n : U64) -> Path Bit (overflow n one64) b0 ->
+  Path Bit (less64 i (increment n)) (atMost64 i n) :=
+  fun i n ok => compose Bit (less64 i (increment n))
+    (less64 i (first (rippleUnit n))) (atMost64 i n)
+    (fun j => less64 i (first (carryIn64 n @ j)))
+    (borrowOnly (second (rippleUnit n)) (less64 i (first (rippleUnit n)))
+      (atMost64 i n) (fun j => second (advance64 i n b1 b0 b1 refl @ j))
+      (compose Bit (second (rippleUnit n)) (overflow n one64) b0
+        (invert Bit (overflow n one64) (second (rippleUnit n))
+          (fun j => second (carryIn64 n @ j))) ok))
+def upTo : (P : U64 -> Type 0) -> U64 -> Type 0 :=
+  fun P n => (i : U64) -> Path Bit (less64 i n) b1 -> P i
+def extendBound : (P : U64 -> Type 0) -> (n : U64) -> Path Bit (overflow n one64) b0 ->
+  upTo P n -> P n -> upTo P (increment n) :=
+  fun P n ok prior last i h =>
+    elimBit (fun b => Path Bit (less64 i n) b -> P i)
+      (fun done => transp
+        (fun j => P (invert U64 i n (eq64 i n done
+          (compose Bit (atMost64 i n) (less64 i (increment n)) b1
+            (invert Bit (less64 i (increment n)) (atMost64 i n) (belowNext i n ok)) h)) @ j))
+        bot last)
+      (prior i) (less64 i n) refl

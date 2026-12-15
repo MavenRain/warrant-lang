@@ -1,0 +1,8 @@
+-- A copy preserves the visible tag and four words for any input
+-- padding and any fresh unspecified output padding.
+def fieldLaw : (b : Block4) -> (p1 p2 q1 q2 : U64) ->
+  Path (Prod Block4 Block4)
+    (pair (visible (keptFields (pair b p1) q1))
+          (visible (keptFields (pair b p2) q2)))
+    (pair b b) :=
+  fun b p1 p2 q1 q2 => refl

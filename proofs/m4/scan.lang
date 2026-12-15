@@ -1,0 +1,44 @@
+-- The abstract sequence is total. A memory interpretation must
+-- separately establish permission for every enabled index.
+def nextState : Words -> U64 -> U64 -> QR :=
+  fun xs i a => pair (increment i) (add64 a (xs i))
+def scanStep : Words -> End QR :=
+  fun xs v => nextState xs (first v) (second v)
+def scanSeries : Words -> U64 -> QR :=
+  fun xs n => decode64 QR (scanStep xs) n startPair
+def sumPrefix : Words -> U64 -> U64 := fun xs n => second (scanSeries xs n)
+def scanEnd : Words -> U64 -> QR := fun xs n => pair n (sumPrefix xs n)
+def Scanned : Words -> U64 -> QR -> Type 0 :=
+  fun xs n v => Prod (Path Bit (less64 n (first v)) b0)
+                    (Path QR v (scanSeries xs (first v)))
+def scanEnter : (xs : Words) -> (n : U64) -> Scanned xs n startPair :=
+  fun xs n => pair (floor64 n) (invert QR (scanSeries xs zero64) startPair
+    (fun j => first (endpoints64 QR (scanStep xs) startPair @ j)))
+def scanKeeps : (xs : Words) -> (n : U64) ->
+  Preserves QR (active n) (scanStep xs) (Scanned xs n) :=
+  fun xs n v inv g => pair
+    (fun j => second (advanceBound n (first v) g @ j))
+    (compose QR (scanStep xs v) (scanStep xs (scanSeries xs (first v)))
+      (scanSeries xs (increment (first v))) (fun j => scanStep xs (second inv @ j))
+      (invert QR (scanSeries xs (increment (first v))) (scanStep xs (scanSeries xs (first v)))
+        (tickNext (first v) (fun j => first (advanceBound n (first v) g @ j))
+          QR (scanStep xs) startPair)))
+def scanFinish : (xs : Words) -> (n : U64) -> (v : QR) -> Scanned xs n v ->
+  Path Bit (active n v) b0 -> Path QR v (scanEnd xs n) :=
+  fun xs n v inv h => compose QR v (scanEnd xs (first v)) (scanEnd xs n)
+    (fun j => pair (first v) (second (second inv @ j)))
+    (fun j => scanEnd xs (invert U64 n (first v) (stopIndex n (first v) (first inv) h) @ j))
+def scanPartial : (xs : Words) -> (n : U64) -> (v : QR) ->
+  Exits QR (active n) (scanStep xs) startPair v -> Path QR v (scanEnd xs n) :=
+  fun xs n => invariantRule QR (active n) (scanStep xs) startPair (Scanned xs n)
+    (scanEnter xs n) (scanKeeps xs n) (fun v => Path QR v (scanEnd xs n)) (scanFinish xs n)
+def scanHalts : (xs : Words) -> (n : U64) -> Halts QR (active n) (scanStep xs) startPair :=
+  fun xs n => terminationRule QR (active n) (scanStep xs) startPair
+    (Scanned xs n) (scanEnter xs n) (scanKeeps xs n) (fun v => sub64 n (first v))
+    (fun v inv g => gapStep n (first v) g)
+def scanExits : (xs : Words) -> (n : U64) ->
+  Exits QR (active n) (scanStep xs) startPair (scanEnd xs n) :=
+  fun xs n => pair
+    (reachTarget QR (active n) (scanStep xs) startPair (scanEnd xs n)
+      (Scanned xs n) (scanEnter xs n) (scanKeeps xs n) (scanFinish xs n) (scanHalts xs n))
+    (equalityInput64 n b0)

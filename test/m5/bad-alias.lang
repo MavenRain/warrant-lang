@@ -1,0 +1,2 @@
+def aliasSeparate : (d : U64) -> Separate d d :=
+  fun d => equalComplete d d refl

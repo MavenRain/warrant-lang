@@ -1,0 +1,14 @@
+-- The success branch produces an owned live aligned region. It is
+-- initially untyped, preserves prior history and leaves disjoint caller
+-- allocations untouched.
+def reserveLaw : (h : Heap) -> (used : History) -> (k : Key) -> (n : U64) ->
+  (fits : FitsBytes n) -> (positive : Nonzero n) -> (new : Fresh used (first k)) ->
+  (other : U64) -> (apart : Separate (first k) other) ->
+  Sigma (ok : Releasable (reserved h used k n fits positive new))
+    (Path Reserved
+      (reserveView (reserved h used k n fits positive new) other)
+      (pair (pair (baseAt k n) (liveGrant (pair k n) owning))
+        (pair (pair b1 rawWords) (pair (used other) (h other))))) :=
+  fun h used k n fits positive new other apart =>
+    pack (validReserve h used k n fits positive new)
+      (reservedFresh h used k n fits positive new other apart)

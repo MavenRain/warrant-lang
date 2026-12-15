@@ -1,0 +1,14 @@
+-- The caller supplies both grants over disjoint spans. An enabled
+-- step may read the borrowed source and write the owned destination.
+def CopyAccess : Heap -> Key -> Key -> U64 -> Type 0 := fun h d s n =>
+  Prod (Path (Prod Flags Heap) (copyEntry h (baseAt d n) (baseAt s n) n)
+         (pair (pair b1 b1) h))
+    (Prod (Separate (first d) (first s))
+      ((i : U64) -> Path Bit (less64 i n) b1 ->
+        Prod (MayRead h (liveGrant (pair s n) sharing) (pointing (pair s n) i))
+             (MayWrite (liveGrant (pair d n) owning) (pointing (pair d n) i))))
+def accessPair : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  Nonzero n -> Readable h s n -> Separate (first d) (first s) -> CopyAccess h d s n :=
+  fun h d s n pos read apart => pair
+    (fun j => copyBranch h (baseAt d n) (baseAt s n) (pos @ j))
+    (pair apart (fun i lt => pair (readAt h s n i read lt) (writeAt d n i (first read) lt)))

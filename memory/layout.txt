@@ -1,0 +1,4 @@
+u8 1 1 u64 8 8 array 32 8
+layout block 40 8 tag 0 words 8 8
+padding 1 7 tail 0
+word-pointer 8 8 const 8 8 size_t 8 8

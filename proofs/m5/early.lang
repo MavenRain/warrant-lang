@@ -1,0 +1,20 @@
+def earlyClient : Heap -> History -> Pointer -> U64 -> EarlyView :=
+  fun h used src n => pair (clientPlan n nullWord) (pair used h)
+def failedClient : Heap -> History -> Pointer -> U64 -> EarlyView :=
+  fun h used src n => pair (clientPlan n (returnedPtr (failedReserve h used)))
+    (second (failedReserve h used))
+def zeroRoute : (h : Heap) -> (used : History) -> (src : Pointer) ->
+  Path EarlyView (earlyClient h used src zero64) (pair zeroPlan (pair used h)) :=
+  fun h used src j => pair
+    (clientRoute (equalComplete zero64 zero64 refl @ j) (sizeOverflow zero64) b1 (byteCount zero64))
+    (pair used h)
+def overflowRoute : (h : Heap) -> (used : History) -> (src : Pointer) ->
+  (n : U64) -> Nonzero n -> Path Bit (sizeOverflow n) b1 ->
+  Path EarlyView (earlyClient h used src n) (pair overflowPlan (pair used h)) :=
+  fun h used src n nz large j => pair (clientRoute (nz @ j) (large @ j) b1 (byteCount n))
+    (pair used h)
+def failureRoute : (h : Heap) -> (used : History) -> (src : Pointer) ->
+  (n : U64) -> Nonzero n -> FitsBytes n ->
+  Path EarlyView (failedClient h used src n) (pair (failurePlan (byteCount n)) (pair used h)) :=
+  fun h used src n nz fits j => pair (clientRoute (nz @ j) (fits @ j) b1 (byteCount n))
+    (pair used h)

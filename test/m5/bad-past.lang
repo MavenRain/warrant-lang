@@ -1,0 +1,2 @@
+def takeEnd : (k : Key) -> Path Bit (inside (pointing (pair k one64) one64)) b1 :=
+  fun k => refl

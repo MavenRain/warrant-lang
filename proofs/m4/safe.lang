@@ -1,0 +1,63 @@
+-- n <= 4 is expressed extensionally. Each would-be iteration must
+-- use one of the four elements. No storage is touched at a false test.
+def FitsBlock : U64 -> Type 0 := upTo BelowFour
+def emptyFits : FitsBlock zero64 :=
+  fun i h => absurdBit Bit (less64 i four64) b1
+    (compose Bit b0 (less64 i zero64) b1 (invert Bit (less64 i zero64) b0 (floor64 i)) h)
+def fullFits : FitsBlock four64 := fun i h => h
+-- Thread the input block and disjoint frame through the loop state.
+-- Every exiting execution must obey this invariant and termination proof.
+def blockEnd : Block4 -> U64 -> Frame -> BlockState :=
+  fun b n f => pair (scanEnd (asSequence b) n) (pair b f)
+def BlockScanned : Block4 -> U64 -> Frame -> BlockState -> Type 0 :=
+  fun b n f s => Prod (Scanned (asSequence b) n (first s))
+    (Path (Prod Block4 Frame) (second s) (pair b f))
+def blockEnter : (b : Block4) -> (n : U64) -> (f : Frame) ->
+  BlockScanned b n f (blockStart b f) :=
+  fun b n f => pair (scanEnter (asSequence b) n) refl
+def blockKeeps : (b : Block4) -> (n : U64) -> (f : Frame) ->
+  Preserves BlockState (blockTest n) blockStep (BlockScanned b n f) :=
+  fun b n f s inv g => pair
+    (transp (fun j => Scanned (asSequence b) n
+      (pair (increment (first (first s)))
+        (add64 (second (first s))
+          (asSequence (first (invert (Prod Block4 Frame) (second s) (pair b f) (second inv) @ j))
+            (first (first s))))))
+      bot (scanKeeps (asSequence b) n (first s) (first inv) g))
+    (second inv)
+def blockFinish : (b : Block4) -> (n : U64) -> (f : Frame) -> (s : BlockState) ->
+  BlockScanned b n f s -> Path Bit (blockTest n s) b0 ->
+  Path BlockState s (blockEnd b n f) :=
+  fun b n f s inv h j =>
+    pair (scanFinish (asSequence b) n (first s) (first inv) h @ j) (second inv @ j)
+def blockPartial : (b : Block4) -> (n : U64) -> (f : Frame) -> (s : BlockState) ->
+  Exits BlockState (blockTest n) blockStep (blockStart b f) s ->
+  Path BlockState s (blockEnd b n f) :=
+  fun b n f => invariantRule BlockState (blockTest n) blockStep (blockStart b f)
+    (BlockScanned b n f) (blockEnter b n f) (blockKeeps b n f)
+    (fun s => Path BlockState s (blockEnd b n f)) (blockFinish b n f)
+def blockHalts : (b : Block4) -> (n : U64) -> (f : Frame) ->
+  Halts BlockState (blockTest n) blockStep (blockStart b f) :=
+  fun b n f => terminationRule BlockState (blockTest n) blockStep (blockStart b f)
+    (BlockScanned b n f) (blockEnter b n f) (blockKeeps b n f)
+    (fun s => sub64 n (first (first s)))
+    (fun s inv g => gapStep n (first (first s)) g)
+def blockExits : (b : Block4) -> (n : U64) -> (f : Frame) ->
+  Exits BlockState (blockTest n) blockStep (blockStart b f) (blockEnd b n f) :=
+  fun b n f => pair
+    (reachTarget BlockState (blockTest n) blockStep (blockStart b f) (blockEnd b n f)
+      (BlockScanned b n f) (blockEnter b n f) (blockKeeps b n f)
+      (blockFinish b n f) (blockHalts b n f))
+    (equalityInput64 n b0)
+def BlockSafety : Block4 -> U64 -> Frame -> Type 0 :=
+  fun b n f => (s : BlockState) -> BlockScanned b n f s -> Path Bit (blockTest n s) b1 ->
+    Prod (BelowFour (first (first s)))
+      (Path (Prod (Prod U64 Bit) U64)
+        (pair (pair (slotWord (slot4 (first (first s))))
+                    (read4 Bit (second auto1V0) (slot4 (first (first s)))))
+              (read4 U64 (second (first (second s))) (slot4 (first (first s)))))
+        (pair (pair (first (first s)) b1) (asSequence b (first (first s)))))
+def blockSafe : (b : Block4) -> (n : U64) -> FitsBlock n -> (f : Frame) -> BlockSafety b n f :=
+  fun b n h f s inv g => pair (h (first (first s)) g)
+    (fun j => pair (slotRoundTrip (first (first s)) (h (first (first s)) g) @ j)
+      (asSequence (first (second inv @ j)) (first (first s))))

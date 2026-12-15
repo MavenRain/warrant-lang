@@ -1,0 +1,2 @@
+def nullLoad : (h : Heap) ->
+  Path Bit (first (firstRead h nullWord zero64)) b1 := fun h => refl

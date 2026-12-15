@@ -1,0 +1,2 @@
+def outOfExtent : Path (Prod Bit Bit)
+  (accessBits (openObject 1 allSlots) blankMask zero2 b1) (pair b1 b1) := refl

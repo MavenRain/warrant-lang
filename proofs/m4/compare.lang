@@ -1,0 +1,5 @@
+def emptyBlock : (b : Block4) -> Path U64 (sumPrefix (asSequence b) zero64) zero64 :=
+  fun b j => second (baseSum (asSequence b) @ j)
+def fullBlock : (b : Block4) ->
+  Path U64 (sumPrefix (asSequence b) four64) (fourExpression b) :=
+  fun b => evaluateFour (asSequence b)

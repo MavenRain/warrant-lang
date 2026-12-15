@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S6, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
+**S7, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -50,6 +50,20 @@ Partial proofs have separate records and can apply even to an
 unchanged loop state. A total proof also needs strict descent.
 Other loop forms and exits have no rule here.
 
+The [M4 checker](MEMORY.md#automatic-objects) accepts short local
+arrays and a fixed struct passed by value. It checks lifetime, masks
+and layout. The block prefix proof covers zero through four words,
+modular addition, the unrolled expression and the unchanged block
+and frame. A guard that permits index four leaves a bounds obligation.
+
+The [M5 checker](MEMORY.md#word-regions) proves a read-only sum
+and a copy between disjoint word regions. It permits a one-past end
+pointer and rejects reads there. The client handles zero length,
+byte overflow and a null reserve. On success it copies the original
+source to fresh storage and releases it exactly once. Only a status
+escapes. This assumes the [two external contracts](MEMORY.md#the-wrapper-contract).
+Neither the allocator implementation nor arbitrary aliasing is covered.
+
 The [definition store](STORE.md) checks Warrant submissions and closed
 C proof groups. It can export the same C record as the file checker. Rename
 changes one binding. Updates reuse unchanged interfaces and replay
@@ -61,14 +75,14 @@ a pinned reader and a standalone snapshot with committed WAL pages.
 
 ## Next gate
 
-S7 covers arrays and structs at M4, then heap access at M5. Preserve the
-[trust boundary](../SPEC.md#8-host-and-target), M0, the checked
-transactions, the R3 checks and the M1 through M3 replay gates. Each proposed
-surface form or new observer still needs its own derivation.
+S8 covers effects and refinement at M6, then the checked C11
+profile and corpus at M7. Preserve the [trust boundary](../SPEC.md#8-host-and-target),
+M0, checked transactions, the R3 checks and the M1 through M5 replay
+gates. Each proposed surface form or observer still needs its own derivation.
 
 ## Later work
 
-- S7 and S8 end at the M7 source profile. C machine code is outside this plan.
+- The M7 profile covers source. C machine code is outside this plan.
 - S9 must check a Wasm export, inputs and resources before entry.
   S10 and S11 use a common execution trace including checker replay.
   Neither prover exists here. There is no zero-knowledge claim.

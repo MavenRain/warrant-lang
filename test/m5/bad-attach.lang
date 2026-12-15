@@ -1,0 +1,3 @@
+def attachStale : (a n : U64) ->
+  attached (liveGrant (pair (pair one64 a) n) owning) (baseAt (pair zero64 a) n) :=
+  fun a n => refl

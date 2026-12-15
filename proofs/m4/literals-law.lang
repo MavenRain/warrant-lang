@@ -1,0 +1,17 @@
+-- Carry and result for all four transitions used at full capacity.
+def stepTable : (f : W4 -> U64) -> Wider U64 (witness block64) one64 f ->
+  Path (Quad wordAndBit)
+  (pair (pair (successor (f zero4)) (successor (f one4)))
+        (pair (successor (f (pair slotTwo zero2))) (successor (f (pair slotThree zero2)))))
+  (pair (pair (pair (f one4) b0) (pair (f (pair slotTwo zero2)) b0))
+        (pair (pair (f (pair slotThree zero2)) b0) (pair (f (pair zero2 one2)) b0))) :=
+  fun f g j => pair
+    (pair (g zero4 one4 refl @ j) (g one4 (pair slotTwo zero2) refl @ j))
+    (pair (g (pair slotTwo zero2) (pair slotThree zero2) refl @ j)
+          (g (pair slotThree zero2) (pair zero2 one2) refl @ j))
+def literalSteps : Path (Quad wordAndBit)
+  (pair (pair (successor (as64 zero4)) (successor (as64 one4)))
+        (pair (successor (as64 (pair slotTwo zero2))) (successor (as64 (pair slotThree zero2)))))
+  (pair (pair (pair (as64 one4) b0) (pair (as64 (pair slotTwo zero2)) b0))
+        (pair (pair (as64 (pair slotThree zero2)) b0) (pair (as64 (pair zero2 one2)) b0))) :=
+  stepTable as64 liftStep

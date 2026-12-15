@@ -1,12 +1,13 @@
 # M0 scalar safety
 
-The [M1 C model](M1.md#execution-and-safety) and [flow model](FLOW.md)
-have separate source rules. Modular operations, partial correctness
-and `while` induction add no wrapping arithmetic or loops to Warrant
-scalar entries. The checker can interpret its bounded typed model
-for diagnostics. It never runs a submitted C binary or emits it as
-an executable entry. A source termination proof supplies no Wasm
-resource reservation.
+The [M1 C model](M1.md#execution-and-safety), [flow model](FLOW.md)
+and [memory model](MEMORY.md) have separate source rules. Modular
+operations, partial correctness, induction, pointers and conditional
+allocation add no new operations to Warrant scalar entries. The
+checker interprets a bounded model for diagnostics. It never runs
+submitted C or emits it as an executable entry. A source termination
+proof supplies no Wasm resource reservation. The M5 service contract
+does not authorize a host allocation on behalf of a submitted unit.
 
 Run `build/langc bounds proofs/safe.lang` from the root. One row
 describes one export on **every** admitted input. All rows name the

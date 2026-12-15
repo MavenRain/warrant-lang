@@ -1,0 +1,3 @@
+def freeAgain : (a : Allocation) -> (ok : Releasable a) ->
+  Path Bit (canWrite (grantOf (release a ok))) b1 :=
+  fun a ok => refl

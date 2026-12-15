@@ -1,0 +1,7 @@
+def wordEvaluation : (h : Heap) -> (k : Key) -> (n : U64) -> Readable h k n ->
+  Sigma (v : QR) (Sigma (e : Exits QR (wordTest n) (wordStep h k) wordStart v)
+    (Prod (Halts QR (wordTest n) (wordStep h k) wordStart) (ReadSteps h k n))) :=
+  fun h k n src => pack (scanEnd (sequenceAt h k) n) (wordsExecution h k n src)
+def wordResult : (h : Heap) -> (k : Key) -> (n : U64) -> Readable h k n ->
+  Prod U64 (Prod Bit Heap) :=
+  fun h k n src => pair (second (witness (wordEvaluation h k n src))) (pair wordWrites h)

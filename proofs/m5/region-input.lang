@@ -1,0 +1,16 @@
+-- At offset zero the initialized source and exclusive destination
+-- are usable. The frame may here be the complete source allocation.
+def regionAdmission : Path (Prod Bit (Prod Bit (Prod Cell Flags)))
+  (pair (equal64 (first exampleDst) (first exampleSrc))
+    (pair (less64 zero64 one64)
+      (pair (exampleHeap (first exampleSrc) zero64) (second (second exampleWrite)))))
+  (pair b0 (pair b1 (pair (typed max64) owning))) :=
+  fun j => pair (smallPositive @ j)
+    (pair (aboveZero one64 smallPositive @ j) (pair (typed max64) owning))
+def exampleApart : Separate (first exampleDst) (first exampleSrc) :=
+  fun j => first (regionAdmission @ j)
+def exampleIndex : Path Bit (less64 zero64 one64) b1 :=
+  fun j => first (second (regionAdmission @ j))
+def exampleRead : Readable exampleHeap exampleSrc one64 := pair smallFits (fun i lt => refl)
+def exampleStore : MayWrite exampleWrite (baseAt exampleDst one64) :=
+  writeAt exampleDst one64 zero64 smallFits exampleIndex

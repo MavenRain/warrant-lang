@@ -1,0 +1,6 @@
+-- Keys use abstract address labels. The presence bit distinguishes
+-- the zero label of a live allocation from the null pointer.
+def exampleSrc : Key := pair zero64 zero64
+def exampleDst : Key := pair one64 one64
+def exampleHeap : Heap := fun k i => typed max64
+def exampleWrite : Grant := liveGrant (pair exampleDst one64) owning

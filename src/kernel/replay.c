@@ -128,7 +128,9 @@ static void inventory(Kernel *k, Replay *r) {
     if (memcmp(s,h,64)) stale(k,path);
     if (!strcmp(path,"docs/TRUST.md")) memcpy(r->rules,h,65);
     if (!strncmp(path,"src/m1/",7) || !strcmp(path,"docs/M1.md") ||
-        (r->flow && (!strncmp(path,"src/flow/",9) || !strcmp(path,"docs/FLOW.md"))))
+        (r->flow && (!strncmp(path,"src/flow/",9) || !strcmp(path,"docs/FLOW.md"))) ||
+        (r->memory && (!strncmp(path,"src/mem/",8) || !strncmp(path,"memory/",7) ||
+                       !strcmp(path,"docs/MEMORY.md"))))
       format(&fragment,"%s  %s\n",h,path);
     if (!strncmp(path,"profiles/",9)) {
       format(&profile,"%s  %s\n",h,path);
@@ -145,11 +147,12 @@ static void inventory(Kernel *k, Replay *r) {
 }
 
 static void header(Buffer *b, const Replay *r) {
-  format(b,"warrant-%s 1\nsource %s\nstatement %s %s\n",r->flow ? "cf" : r->c_source ? "m1" : "m0",
+  format(b,"warrant-%s 1\nsource %s\nstatement %s %s\n",
+         r->memory ? "mm" : r->flow ? "cf" : r->c_source ? "m1" : "m0",
          r->source,r->name,r->expected);
   format(b,"checker %s\ninputs %s\nrules %s\nprelude %s\n",r->checker,r->inputs,r->rules,r->prelude);
   format(b,"profile darwin-arm64-c11 %s\n",r->profile);
-  if (r->flow) format(b,"annotations %s\n",r->spec_file ? r->spec_hash : "none");
+  if (r->flow || r->memory) format(b,"annotations %s\n",r->spec_file ? r->spec_hash : "none");
   format(b,"limits search=0 check=%u conversions=%u depth=%u arena_mb=%u source_bytes=%lu "
            "record_bytes=%u declarations=%u spine=%u paths=%u directed=%u cover=%u\n",
          CHECK_FUEL,CHECK_FUEL,MAX_DEPTH,ARENA_MB,(unsigned long)SOURCE_MAX_BYTES,RECORD_MAX,
@@ -303,7 +306,7 @@ void certify(Kernel *k, Replay *r) {
     if (r->offline) stale(k,"bare claim has no replay record");
     observation(k,j.x);
   }
-  if (r->c_source) format(&tmp,"closed-%s-1\n%s",r->flow ? "CF" : "M1",r->contract);
+  if (r->c_source) format(&tmp,"closed-%s-1\n%s",r->memory ? "MM" : r->flow ? "CF" : "M1",r->contract);
   else format(&tmp,"assumptions-1 none\n");
   finish(&tmp,assumptions);
   format(&tmp,"dependencies-1\n");
@@ -320,7 +323,7 @@ void certify(Kernel *k, Replay *r) {
   header(&tmp,r);
   if (r->c_source) submission(k,&tmp,r);
   format(&tmp,"assumptions %s %s\ntheorem %s\nproof %s\ndependencies %s\n",
-         r->flow ? "closed-CF" : r->c_source ? "closed-M1" : "none",assumptions,theorem,v[root].body,deps);
+         r->memory ? "closed-MM" : r->flow ? "closed-CF" : r->c_source ? "closed-M1" : "none",assumptions,theorem,v[root].body,deps);
   for (size_t i=0;i<root;i++) if (v[i].needed) dependency(&tmp,i,v);
   if (r->c_source) {
     format(&tmp,"binding %s\nsemantic-rules %s\n%s",r->binding,r->m1_rules,r->contract);
@@ -359,7 +362,7 @@ int verdict(const Kernel *k) {
     result="ERROR";
   else if (!strcmp(code,"BIT_WITNESS"))
     result="REFUTED";
-  else if (!strncmp(code,"FLOW_",5) || !strcmp(code,"MISSING_PROOF") || !strcmp(code,"CHECK_BUDGET") ||
+  else if (!strncmp(code,"MEM_",4) || !strncmp(code,"FLOW_",5) || !strcmp(code,"MISSING_PROOF") || !strcmp(code,"CHECK_BUDGET") ||
            !strcmp(code,"CONVERSION_LIMIT") ||
            !strcmp(code,"CHECK_DEPTH") || !strcmp(code,"CHECK_MEMORY") ||
            !strcmp(code,"OOM") || !strcmp(code,"PARSE_DEPTH") ||

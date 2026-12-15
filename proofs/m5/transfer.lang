@@ -1,0 +1,24 @@
+def Original : Heap -> U64 -> U64 -> U64 -> CopyView :=
+  fun h src j frame => pair (h src j) (pair (h src) (h frame))
+def Transfer : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  ClientInputs h used d s n -> U64 -> Type 0 :=
+  fun h used d s n ok frame => (j : U64) -> Path Bit (less64 j n) b1 ->
+    Path CopyView (copyView (contentsOf (filled h used d s n ok)) (first d) (first s) j frame)
+      (Original h (first s) j frame)
+def projectOriginal : (h : Heap) -> (dst src j frame : U64) ->
+  Separate dst src -> Separate dst frame ->
+  Path CopyView (Original (replace Cells h dst rawWords) src j frame) (Original h src j frame) :=
+  fun h dst src j frame apart outside t =>
+    pair ((untouched Cells h dst rawWords src apart @ t) j)
+      (pair (untouched Cells h dst rawWords src apart @ t)
+            (untouched Cells h dst rawWords frame outside @ t))
+def clientTransfer : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  (ok : ClientInputs h used d s n) -> (frame : U64) -> Separate (first d) frame ->
+  Transfer h used d s n ok frame :=
+  fun h used d s n ok frame apart j lt => compose CopyView
+    (copyView (contentsOf (filled h used d s n ok)) (first d) (first s) j frame)
+    (Original (contentsOf (obtain h used d s n ok)) (first s) j frame)
+    (Original h (first s) j frame)
+    (copyLaw (contentsOf (obtain h used d s n ok)) d s n (first ok)
+      (afterReserve h used d s n ok) (newIsSeparate h used d s n ok) j frame lt apart)
+    (projectOriginal h (first d) (first s) j frame (newIsSeparate h used d s n ok) apart)

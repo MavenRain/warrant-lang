@@ -1,0 +1,3 @@
+def stillLive : (id : Nat) ->
+  Path Bit (second (retire (openObject id blankMask))) b1 :=
+  fun id => refl

@@ -1,0 +1,5 @@
+-- No grant, allocation, alignment or non-null hypothesis at zero.
+def wordsZero : (h : Heap) -> (p : Pointer) ->
+  Path (Prod Bit (Prod Flags (Prod U64 Heap)))
+    (firstRead h p zero64) (pair b0 (pair (pair b0 b0) (pair zero64 h))) :=
+  fun h p => zeroRead h p

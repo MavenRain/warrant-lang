@@ -44,17 +44,49 @@ LOOP_LIB = proofs/m3/carry.lang proofs/m3/split.lang proofs/m3/advance.lang \
            proofs/m3/well-founded.lang proofs/m3/rank.lang proofs/m3/boundary.lang \
            proofs/m3/execution.lang proofs/m3/access.lang proofs/m3/checked.lang \
            proofs/m3/partial.lang proofs/m3/completion.lang proofs/m3/total.lang
+MEM = src/mem/import.c src/mem/layout.c src/mem/access.c src/mem/local.c \
+      src/mem/block.c src/mem/claim.c src/mem/evaluate.c src/mem/heap.c \
+      src/mem/client.c src/mem/program.c
+BLOCK_LIB = proofs/m4/objects.lang proofs/m4/slots.lang proofs/m4/views.lang \
+            proofs/m4/quad-law.lang proofs/m4/masks.lang proofs/m4/access-law.lang \
+            proofs/m4/mask-law.lang proofs/m4/limit.lang proofs/m4/constants.lang \
+            proofs/m4/lift.lang proofs/m4/literals-law.lang proofs/m4/neutral-law.lang \
+            proofs/m4/index.lang proofs/m4/index-law.lang proofs/m4/scan.lang \
+            proofs/m4/layout-law.lang proofs/m4/fields.lang proofs/m4/locals.lang \
+            proofs/m4/update-law.lang proofs/m4/scan-result.lang proofs/m4/safe.lang \
+            proofs/m4/run-law.lang proofs/m4/observe.lang proofs/m4/scan-law.lang \
+            proofs/m4/unroll.lang proofs/m4/evaluate-four.lang proofs/m4/compare.lang \
+            proofs/m4/ends.lang proofs/m4/inhabited.lang proofs/m4/input.lang \
+            proofs/m4/admit.lang
+HEAP_LIB = proofs/m5/pointers.lang proofs/m5/provenance-law.lang proofs/m5/end.lang \
+           proofs/m5/end-law.lang proofs/m5/end-zero.lang proofs/m5/permissions.lang \
+           proofs/m5/frame.lang proofs/m5/share-law.lang proofs/m5/load-law.lang \
+           proofs/m5/store-law.lang proofs/m5/call-law.lang proofs/m5/reads.lang \
+           proofs/m5/sum-run.lang proofs/m5/result.lang proofs/m5/sum-law.lang \
+           proofs/m5/sum-zero.lang proofs/m5/insert.lang proofs/m5/copy-invariant.lang \
+           proofs/m5/copy-access.lang proofs/m5/copy-run.lang proofs/m5/copy-zero.lang \
+           proofs/m5/copy-result.lang proofs/m5/copy-law.lang proofs/m5/high-bits.lang \
+           proofs/m5/guard-law.lang proofs/m5/scale.lang proofs/m5/bytes-law.lang \
+           proofs/m5/reserve.lang proofs/m5/fresh-law.lang proofs/m5/reserve-law.lang \
+           proofs/m5/release-law.lang proofs/m5/plans.lang proofs/m5/early.lang \
+           proofs/m5/client-zero.lang proofs/m5/client-overflow.lang \
+           proofs/m5/client-failure.lang proofs/m5/obtain.lang proofs/m5/transfer.lang \
+           proofs/m5/cleanup.lang proofs/m5/client-success.lang \
+           proofs/m5/lengths.lang proofs/m5/admit.lang proofs/m5/region-sample.lang \
+           proofs/m5/region-input.lang proofs/m5/alloc-sample.lang proofs/m5/alloc-input.lang \
+           proofs/m5/client-input.lang
 KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE) $(M1) $(FLOW)
+         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM)
 # Both grammars use the file-private rules in the two M1 sources.
 # flow/parse.c includes them. Keep them in the inventory in S5 order.
 KERNEL = $(filter-out src/m1/parser.c src/m1/tokens.c,$(KERNEL_INPUTS))
 KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/front/parser.h src/kernel/digest.h src/kernel/dim.h src/kernel/entry.h \
      src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
-     src/store/store.h src/store/internal.h src/m1/m1.h src/flow/flow.h
+     src/store/store.h src/store/internal.h src/m1/m1.h src/flow/flow.h \
+     src/mem/mem.h src/mem/heap.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
@@ -63,7 +95,8 @@ PROFILE = profiles/darwin-arm64-c11.json profiles/compiler.sha256 profiles/heade
 INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md docs/SAFETY.md docs/STORE.md \
          docs/M1.md docs/FLOW.md gen/embed.c \
          kernel/prelude.lang $(PROFILE) $(KH) src/kernel/main.c $(KERNEL_INPUTS) build/prelude.c \
-         $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS)
+         $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS) \
+         docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
 .PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
@@ -110,7 +143,7 @@ check-sqlite: build/sqlite/sqlite3.c build/sqlite/sqlite3.h
 $(SQLITE): build/sqlite/sqlite3.c build/sqlite/sqlite3.h Makefile vendor/sqlite/SHA256SUMS | check-sqlite
 	$(TCC) -std=c11 $(SQLITE_FLAGS) -c $< -o $@
 
-build/langc: $(DRIVER) $(KH) build/inputs.c Makefile $(SQLITE)
+build/langc: $(DRIVER) $(KH) build/inputs.c Makefile $(SQLITE) | build/layout.txt
 	$(TCC) $(CFLAGS) $(KFLAGS) -o $@ $(DRIVER) $(SQLITE)
 
 build/kit/build/langc: $(SRC) $(HEADERS) build/domain.c Makefile
@@ -127,7 +160,7 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS) | check-host
 
 check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) test/m1.c
-	$(CC) $(CLANG_FLAGS) test/m2.c test/m3.c
+	$(CC) $(CLANG_FLAGS) test/m2.c test/m3.c test/m4.c test/m5.c
 	$(CC) $(CLANG_FLAGS) test/s4.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
@@ -148,7 +181,18 @@ kit-run:
 
 # Relative names and line markers are part of the observed C11 stream.
 # Keep these target probes separate from the host builds.
-check-profile: check-host
+# Run the fixed layout probes on each build or profile check.
+build/layout.txt: memory/layout.c memory/layout.txt Makefile check-host
+	$(TCC) -std=c11 -Wall -Werror memory/layout.c -o build/layout-tcc
+	$(CC) -std=c11 -Wall -Werror memory/layout.c -o build/layout-clang
+	build/layout-tcc > build/layout.tcc
+	build/layout-clang > build/layout.clang
+	cmp memory/layout.txt build/layout.tcc
+	cmp memory/layout.txt build/layout.clang
+	cp build/layout.tcc $@
+
+check-profile: check-host build/layout.txt
+	cmp memory/layout.txt build/layout.txt
 	mkdir -p build/c11/evidence/profile build/c11/evidence/logs build/c11/scratch
 	cp profiles/carry.c profiles/words.c profiles/macros.c build/c11/evidence/profile/
 	ln -sfn /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/include build/c11/sdk
@@ -241,7 +285,23 @@ check-m3: check-pins check-profile
 	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m3/model-clang test/m3/model.c
 	build/m3-tests
 
-check: check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 kit
+.PHONY: check-m4
+check-m4: check-pins check-profile
+	mkdir -p build/m4
+	$(TCC) $(CFLAGS) -o build/m4-tests test/m4.c
+	$(TCC) -std=c11 -Wall -Werror -o build/m4/model-tcc test/m4/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m4/model-clang test/m4/model.c
+	build/m4-tests
+
+.PHONY: check-m5
+check-m5: check-pins check-profile
+	mkdir -p build/m5
+	$(TCC) $(CFLAGS) -o build/m5-tests test/m5.c
+	$(TCC) -std=c11 -Wall -Werror -o build/m5/model-tcc test/m5/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m5/model-clang test/m5/model.c
+	build/m5-tests
+
+check: check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 kit
 
 clean:
 	rm -rf build

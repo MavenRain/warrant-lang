@@ -1,0 +1,5 @@
+-- A slot is low bit first. views orders the result so the selected
+-- slot comes first and each other slot appears exactly once.
+def quadUpdate : (A : Type 0) -> (q : Quad A) -> (k : W2) -> (x : A) ->
+  Path (Quad A) (views A (put4 A q k x) k) (observedWrite A q k x) :=
+  fun A q k x => checkHigh A q x (first k) (second k)

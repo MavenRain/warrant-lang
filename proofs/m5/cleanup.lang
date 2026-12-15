@@ -1,0 +1,68 @@
+def Cleanup : Type 0 :=
+  Prod (Prod Pointer Grant)
+    (Prod (Prod Bit (Prod Bit Bit)) (Prod Cells (Prod Cells Cells)))
+def cleanupView : Allocation -> U64 -> U64 -> Cleanup :=
+  fun a src frame => pair (first a)
+    (pair (pair (issuedNames a (allocationId a))
+                (pair (issuedNames a src) (issuedNames a frame)))
+          (pair (contentsOf a (allocationId a))
+                (pair (contentsOf a src) (contentsOf a frame))))
+def cleanedUp : (a : Allocation) -> (ok : Releasable a) -> (src frame : U64) ->
+  Separate (allocationId a) src -> Separate (allocationId a) frame ->
+  Path Cleanup (cleanupView (release a ok) src frame)
+    (pair (pair nullWord (deadGrant (first (grantOf a))))
+      (pair (pair b1 (pair (issuedNames a src) (issuedNames a frame)))
+            (pair rawWords (pair (contentsOf a src) (contentsOf a frame))))) :=
+  fun a ok src frame disjoint apart j =>
+    pair (first (releaseLaw a ok src disjoint @ j))
+      (pair (pair (first (first (second (releaseLaw a ok src disjoint @ j))))
+                  (pair (second (first (second (releaseLaw a ok src disjoint @ j))) src)
+                        (second (first (second (releaseLaw a ok frame apart @ j))) frame)))
+            (pair (first (second (second (releaseLaw a ok src disjoint @ j))))
+                  (pair (second (second (second (releaseLaw a ok src disjoint @ j))))
+                        (second (second (second (releaseLaw a ok frame apart @ j)))))))
+def disposed : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  ClientInputs h used d s n -> Allocation :=
+  fun h used d s n ok => release (filled h used d s n ok) (mayDispose h used d s n ok)
+def keptOnRelease : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  (ok : ClientInputs h used d s n) -> (frame : U64) -> Separate (first d) frame ->
+  Path Cleanup (cleanupView (disposed h used d s n ok) (first s) frame)
+    (pair (pair nullWord (deadGrant (pair d n)))
+      (pair (pair b1 (pair b1 (used frame)))
+            (pair rawWords (pair (h (first s)) (h frame))))) :=
+  fun h used d s n ok frame apart => compose Cleanup
+    (cleanupView (disposed h used d s n ok) (first s) frame)
+    (pair (pair nullWord (deadGrant (pair d n)))
+      (pair (pair b1 (pair (issuedNames (filled h used d s n ok) (first s))
+                           (issuedNames (filled h used d s n ok) frame)))
+            (pair rawWords (pair (contentsOf (filled h used d s n ok) (first s))
+                                 (contentsOf (filled h used d s n ok) frame)))))
+    (pair (pair nullWord (deadGrant (pair d n)))
+      (pair (pair b1 (pair b1 (used frame)))
+            (pair rawWords (pair (h (first s)) (h frame)))))
+    (cleanedUp (filled h used d s n ok) (mayDispose h used d s n ok)
+      (first s) frame (newIsSeparate h used d s n ok) apart)
+    (fun j => pair (pair nullWord (deadGrant (pair d n)))
+      (pair (pair b1 (pair
+              (compose Bit (replace Bit used (first d) b1 (first s)) (used (first s)) b1
+                (untouched Bit used (first d) b1 (first s) (newIsSeparate h used d s n ok))
+                (first (second (second ok))) @ j)
+              (untouched Bit used (first d) b1 frame apart @ j)))
+            (pair rawWords
+              (second (clientTransfer h used d s n ok frame apart zero64
+                         (aboveZero n (first ok)) @ j)))))
+def ClientView : Type 0 := Prod ClientPlan Cleanup
+def successfulClient : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  ClientInputs h used d s n -> U64 -> ClientView :=
+  fun h used d s n ok frame => pair (clientPlan n (returnedPtr (obtain h used d s n ok)))
+    (cleanupView (disposed h used d s n ok) (first s) frame)
+def completedClient : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  (ok : ClientInputs h used d s n) -> (frame : U64) -> Separate (first d) frame ->
+  Path ClientView (successfulClient h used d s n ok frame)
+    (pair (successPlan (byteCount n))
+      (pair (pair nullWord (deadGrant (pair d n)))
+        (pair (pair b1 (pair b1 (used frame)))
+              (pair rawWords (pair (h (first s)) (h frame)))))) :=
+  fun h used d s n ok frame apart j =>
+    pair (clientRoute (first ok @ j) (first (first (second ok)) @ j) b0 (byteCount n))
+      (keptOnRelease h used d s n ok frame apart @ j)

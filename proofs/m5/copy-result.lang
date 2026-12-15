@@ -1,0 +1,51 @@
+-- Reinstall only the returned destination view. The caller carries
+-- its source and all external views through the same transition.
+def copyEvaluation : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  Nonzero n -> Readable h s n -> Separate (first d) (first s) ->
+  Sigma (v : CopyState)
+    (Sigma (e : Exits CopyState (copyTest n) (copyStep (h (first s))) (copyStart (h (first d))) v)
+      (Prod (Halts CopyState (copyTest n) (copyStep (h (first s))) (copyStart (h (first d))))
+        (CopyAccess h d s n))) :=
+  fun h d s n pos read apart => pack (copyEnd (h (first d)) (h (first s)) n)
+    (copyExecution h d s n pos read apart)
+def copyResult : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  Nonzero n -> Readable h s n -> Separate (first d) (first s) -> Heap :=
+  fun h d s n pos read apart =>
+    replace Cells h (first d) (second (witness (copyEvaluation h d s n pos read apart)))
+def CopyView : Type 0 := Prod Cell (Prod Cells Cells)
+def sampleView : Prod Cells (Prod Cells Cells) -> U64 -> CopyView :=
+  fun v j => pair (first v j) (second v)
+def copyView : Heap -> U64 -> U64 -> U64 -> U64 -> CopyView :=
+  fun h d s j frame => sampleView (viewHeap h d s frame) j
+def copiedCell : (d s : Cells) -> (n j : U64) -> Path Bit (less64 j n) b1 ->
+  Path Flags (first (s j)) (pair b1 b1) -> Path Cell (copied d s n j) (s j) :=
+  fun d s n j lt init => compose Cell (copied d s n j) (typed (cellWord (s j))) (s j)
+    (fun t => pick Cell (lt @ t) (typed (cellWord (s j))) (d j))
+    (invert Cell (s j) (typed (cellWord (s j))) (fun t => pair (init @ t) (cellWord (s j))))
+def copyFramed : (h : Heap) -> (d s n j frame : U64) -> Separate d s -> Separate d frame ->
+  Path Bit (less64 j n) b1 -> Path Flags (first (h s j)) (pair b1 b1) ->
+  Path CopyView (copyView (replace Cells h d (copied (h d) (h s) n)) d s j frame)
+    (pair (h s j) (pair (h s) (h frame))) :=
+  fun h d s n j frame apart outside lt init =>
+    compose CopyView (copyView (replace Cells h d (copied (h d) (h s) n)) d s j frame)
+      (pair (copied (h d) (h s) n j) (pair (h s) (h frame)))
+      (pair (h s j) (pair (h s) (h frame)))
+      (fun t => sampleView (regionCall h d s frame apart outside
+                  (fun old src => copied old src n) @ t) j)
+      (fun t => pair (copiedCell (h d) (h s) n j lt init @ t) (pair (h s) (h frame)))
+def copyObserved : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  (pos : Nonzero n) -> (read : Readable h s n) -> (apart : Separate (first d) (first s)) ->
+  (j frame : U64) -> Path Bit (less64 j n) b1 -> Separate (first d) frame ->
+  Path CopyView (copyView (copyResult h d s n pos read apart) (first d) (first s) j frame)
+    (pair (h (first s) j) (pair (h (first s)) (h frame))) :=
+  fun h d s n pos read apart j frame lt outside =>
+    compose CopyView (copyView (copyResult h d s n pos read apart) (first d) (first s) j frame)
+      (copyView (replace Cells h (first d) (copied (h (first d)) (h (first s)) n))
+        (first d) (first s) j frame)
+      (pair (h (first s) j) (pair (h (first s)) (h frame)))
+      (fun t => copyView (replace Cells h (first d)
+        (second (copyPartial (h (first d)) (h (first s)) n
+          (witness (copyEvaluation h d s n pos read apart))
+          (witness (payload (copyEvaluation h d s n pos read apart))) @ t)))
+        (first d) (first s) j frame)
+      (copyFramed h (first d) (first s) n j frame apart outside lt (second read j lt))

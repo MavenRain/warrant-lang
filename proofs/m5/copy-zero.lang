@@ -1,0 +1,5 @@
+-- Either input may be null. Return before forming a derived pointer
+-- or accessing a cell. No region or separation premise is needed.
+def copyZero : (h : Heap) -> (d s : Pointer) ->
+  Path (Prod Flags Heap) (copyEntry h d s zero64) (pair (pair b0 b0) h) :=
+  fun h d s j => copyBranch h d s (equalComplete zero64 zero64 refl @ j)

@@ -1,0 +1,3 @@
+def attachDead : (k : Key) -> (n : U64) ->
+  attached (deadGrant (pair k n)) (baseAt k n) :=
+  fun k n => refl

@@ -1,0 +1,10 @@
+-- The importer supplies a finite extent, actual byte offsets and mask.
+-- The certificate for each read also checks the slot's existence.
+def accessLaw : (id : Nat) -> (bounds init : Quad Bit) -> (k : W2) ->
+  Path Bit (read4 Bit bounds k) b1 ->
+  Path (Prod (Prod Bit Bit) (Prod Bit Bit))
+    (pair (accessBits (openObject id init) bounds k b0)
+          (accessBits (initialize (openObject id init) k) bounds k b1))
+    (pair (pair b1 b1) (pair b1 b1)) :=
+  fun id bounds init k h j => pair (pair (h @ j) b1)
+    (pair (h @ j) (writtenBit init k @ j))

@@ -1,0 +1,8 @@
+-- Mark the even names spent, including the source. The odd names remain fresh.
+def historyAdmission : Path Flags
+  (pair (exampleHistory (first exampleSrc)) (exampleHistory (first exampleDst))) (pair b1 b0) :=
+  refl
+def sourceIssued : Issued exampleHistory (first exampleSrc) :=
+  fun j => first (historyAdmission @ j)
+def destinationFresh : Fresh exampleHistory (first exampleDst) :=
+  fun j => second (historyAdmission @ j)

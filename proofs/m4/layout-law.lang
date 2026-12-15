@@ -1,0 +1,3 @@
+-- Size and alignment, field offsets, stride and internal padding.
+def layoutLaw : Path (Prod (Prod Nat Nat) (Prod (Prod Nat Nat) (Prod Nat Nat)))
+  sourceLayout (pair (pair 40 8) (pair (pair 0 8) (pair 8 7))) := refl

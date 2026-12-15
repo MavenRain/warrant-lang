@@ -1,0 +1,1 @@
+def lostMask : Path Bit (read4 Bit (marked blankMask zero2) zero2) b0 := refl

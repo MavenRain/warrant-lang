@@ -1,0 +1,8 @@
+-- Written value and type, every other index of this object, and
+-- every disjoint allocation, including its initialization bits.
+def storeLaw : (h : Heap) -> (g : Grant) -> (p : Pointer) -> (ok : MayWrite g p) ->
+  (v j other : U64) -> Separate (offset p) j -> Separate (owner p) other ->
+  Path (Prod Cell (Prod Cell Cells))
+    (afterStore (storeWord h g p ok v) p j other)
+    (pair (typed v) (pair (h (owner p) j) (h other))) :=
+  fun h g p ok v j other diff apart => storeFrame h p v j other diff apart

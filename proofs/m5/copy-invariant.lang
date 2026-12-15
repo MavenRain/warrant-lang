@@ -1,0 +1,39 @@
+def copyEnd : Cells -> Cells -> U64 -> CopyState := fun d s n => pair n (copied d s n)
+def CopyInv : Cells -> Cells -> U64 -> CopyState -> Type 0 := fun d s n t =>
+  Prod (Path Bit (less64 n (first t)) b0)
+       (Path Cells (second t) (copied d s (first t)))
+def emptyCopy : (d s : Cells) -> Path Cells (copied d s zero64) d :=
+  fun d s t j => pick Cell (floor64 j @ t) (typed (cellWord (s j))) (d j)
+def enterCopy : (d s : Cells) -> (n : U64) -> CopyInv d s n (copyStart d) :=
+  fun d s n => pair (floor64 n) (invert Cells (copied d s zero64) d (emptyCopy d s))
+def keepCopy : (d s : Cells) -> (n : U64) ->
+  Preserves CopyState (copyTest n) (copyStep s) (CopyInv d s n) :=
+  fun d s n t inv g =>
+    pair (fun j => second (advanceBound n (first t) g @ j))
+      (compose Cells (storeCells (second t) (first t) (cellWord (s (first t))))
+        (storeCells (copied d s (first t)) (first t) (cellWord (s (first t))))
+        (copied d s (increment (first t)))
+        (fun j => storeCells (second inv @ j) (first t) (cellWord (s (first t))))
+        (extendCopy d s (first t) (fun j => first (advanceBound n (first t) g @ j))))
+def finishCopy : (d s : Cells) -> (n : U64) -> (t : CopyState) ->
+  CopyInv d s n t -> Path Bit (copyTest n t) b0 -> Path CopyState t (copyEnd d s n) :=
+  fun d s n t inv done => compose CopyState t (copyEnd d s (first t)) (copyEnd d s n)
+    (fun j => pair (first t) (second inv @ j))
+    (fun j => copyEnd d s (invert U64 n (first t) (stopIndex n (first t) (first inv) done) @ j))
+def copyHalts : (d s : Cells) -> (n : U64) ->
+  Halts CopyState (copyTest n) (copyStep s) (copyStart d) :=
+  fun d s n => terminationRule CopyState (copyTest n) (copyStep s) (copyStart d)
+    (CopyInv d s n) (enterCopy d s n) (keepCopy d s n) (fun t => sub64 n (first t))
+    (fun t inv g => gapStep n (first t) g)
+def copyExits : (d s : Cells) -> (n : U64) ->
+  Exits CopyState (copyTest n) (copyStep s) (copyStart d) (copyEnd d s n) :=
+  fun d s n => pair
+    (reachTarget CopyState (copyTest n) (copyStep s) (copyStart d) (copyEnd d s n)
+      (CopyInv d s n) (enterCopy d s n) (keepCopy d s n) (finishCopy d s n) (copyHalts d s n))
+    (equalityInput64 n b0)
+def copyPartial : (d s : Cells) -> (n : U64) -> (v : CopyState) ->
+  Exits CopyState (copyTest n) (copyStep s) (copyStart d) v ->
+  Path CopyState v (copyEnd d s n) :=
+  fun d s n => invariantRule CopyState (copyTest n) (copyStep s) (copyStart d)
+    (CopyInv d s n) (enterCopy d s n) (keepCopy d s n)
+    (fun v => Path CopyState v (copyEnd d s n)) (finishCopy d s n)

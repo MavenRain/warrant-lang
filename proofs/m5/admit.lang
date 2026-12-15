@@ -1,0 +1,9 @@
+-- Both sides of the byte guard have admissible positive lengths.
+def lengthAdmission : Path (Prod Flags Flags)
+  (pair (exampleTest one64) (exampleTest max64))
+  (pair (pair b0 b0) (pair b0 b1)) :=
+  fun j => pair (pair (oddPositive one64 refl @ j) b0) (pair (oddPositive max64 refl @ j) b1)
+def smallPositive : Nonzero one64 := fun j => first (first (lengthAdmission @ j))
+def smallFits : FitsBytes one64 := fun j => second (first (lengthAdmission @ j))
+def largePositive : Nonzero max64 := fun j => first (second (lengthAdmission @ j))
+def tooLarge : Path Bit (sizeOverflow max64) b1 := fun j => second (second (lengthAdmission @ j))

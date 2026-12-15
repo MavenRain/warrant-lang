@@ -1,0 +1,1 @@
+def truncateIndex : Path U64 (slotWord (slot4 four64)) four64 := refl

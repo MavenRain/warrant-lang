@@ -4,6 +4,7 @@
 #include <string.h>
 #include "store/internal.h"
 #include "flow/flow.h"
+#include "mem/mem.h"
 
 #define LABEL "m1-member-1 "
 
@@ -58,7 +59,8 @@ const char *claim_record(Store *s, Binding *b) {
   const char *rec=strchr(b->evidence,'\n')+1, *p=rec;
   size_t lname=strlen(label), rlen=strlen(rec);
   int cf=!strncmp(p,"warrant-cf 1\n",13);
-  if (!cf && strncmp(p,"warrant-m1 1\n",13))
+  int mm=!strncmp(p,"warrant-mm 1\n",13);
+  if (!mm && !cf && strncmp(p,"warrant-m1 1\n",13))
     invalid(s,"incomplete C record");
   p+=13;
   if (!expect_hash_line(&p,"source ")) invalid(s,"incomplete C record");
@@ -73,7 +75,7 @@ const char *claim_record(Store *s, Binding *b) {
   if (!expect_hash_line(&p,"rules ") || !expect_hash_line(&p,"prelude ") ||
       !expect_hash_line(&p,"profile darwin-arm64-c11 "))
     invalid(s,"incomplete C record");
-  if (cf) {
+  if (cf || mm) {
     if (!strncmp(p,"annotations none\n",17)) p+=17;
     else if (!expect_hash_line(&p,"annotations ")) invalid(s,"incomplete C record");
   }
@@ -87,7 +89,8 @@ const char *claim_record(Store *s, Binding *b) {
     if (!hex64(p) || p[64]!=(i<4 ? ' ' : '\n')) invalid(s,"incomplete C record");
     p+=65;
   }
-  if (!expect_hash_line(&p,cf ? "assumptions closed-CF " : "assumptions closed-M1 ") ||
+  if (!expect_hash_line(&p,mm ? "assumptions closed-MM " :
+                       cf ? "assumptions closed-CF " : "assumptions closed-M1 ") ||
       !expect_hash_line(&p,"theorem ") || !expect_hash_line(&p,"proof ") ||
       !expect_hash_line(&p,"dependencies "))
     invalid(s,"incomplete C record");
@@ -106,7 +109,8 @@ void validate_claim_edition(Store *s, Binding *b) {
 void prepare_claim(Store *s, int add) {
   Kernel *k=&s->k;
   preflight(k,s->claim);
-  if (s->claim->flow) flow_import(k,s->claim);
+  if (s->claim->memory) mem_import(k,s->claim);
+  else if (s->claim->flow) flow_import(k,s->claim);
   else c_import(k,s->claim);
   if (s->claim->counterexample) refuse(k,"C_CLAIM","a refutation cannot be published");
   if (add) {

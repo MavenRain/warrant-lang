@@ -1,0 +1,8 @@
+-- Failure is a completed branch. It issues no name, leaks nothing,
+-- and neither reads the source nor alters any caller allocation.
+def clientFailure : (h : Heap) -> (used : History) -> (src : Pointer) ->
+  (n : U64) -> Nonzero n -> FitsBytes n ->
+  Sigma (size : ByteCheck n)
+    (Path EarlyView (failedClient h used src n)
+      (pair (failurePlan (byteCount n)) (pair used h))) :=
+  fun h used src n nz fits => pack (checkedBytes n fits) (failureRoute h used src n nz fits)

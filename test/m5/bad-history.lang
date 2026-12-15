@@ -1,0 +1,1 @@
+def recycled : Fresh exampleHistory (first exampleSrc) := refl

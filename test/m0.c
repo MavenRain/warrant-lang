@@ -474,7 +474,7 @@ static void mutations(void) {
   RUN(0,"PROVED ",NULL,REPLAY(CHAIN));
 }
 
-/* Only alter the temporary prelude and a private vendor link. */
+/* Only alter the temporary prelude and private inventory links. */
 static void stale_prelude(void) {
   char dir[]="build/check.XXXXXX", path[300], target[300];
   require(mkdtemp(dir)!=NULL,"mkdtemp");
@@ -484,7 +484,7 @@ static void stale_prelude(void) {
     require(!mkdir(path,0700),path);
   }
   const char *files[]={"Makefile","PIN","LICENSE-MIT","LICENSE-APACHE","docs","src",
-    "gen","profiles","test","proofs","build/langc","build/inputs.c","build/inputs.sha256",
+    "gen","profiles","memory","test","proofs","build/langc","build/inputs.c","build/inputs.sha256",
     "build/prelude.c","kernel/LOCK.sha256"};
   for (size_t i=0;i<COUNT(files);i++) {
     snprintf(path,sizeof path,"%s/%s",dir,files[i]);
@@ -499,6 +499,11 @@ static void stale_prelude(void) {
   snprintf(target,sizeof target,"%s/vendor",dir);
   require(!symlink("../../vendor",target),target);
   execute(dir,0,"PROVED ",NULL,args);
+  snprintf(path,sizeof path,"%s/memory",dir);
+  require(!unlink(path),path);
+  execute(dir,1,"INVALID STALE","memory/layout.c",args);
+  require(!symlink("../../memory",path),path);
+  snprintf(path,sizeof path,"%s/kernel/prelude.lang",dir);
   original[n]='\n';
   store(path,original,n+1);
   execute(dir,1,"INVALID STALE","kernel/prelude.lang",args);

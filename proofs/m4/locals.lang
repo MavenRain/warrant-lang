@@ -1,0 +1,5 @@
+-- Read after initialization, zero fill and a new inner lifetime.
+def localLaw : (x : U64) -> Path (Prod U64 (Prod U64 U64))
+  (pair (localStore x) (pair (localZero x) (localShadow x)))
+  (pair x (pair zero64 x)) :=
+  fun x => refl

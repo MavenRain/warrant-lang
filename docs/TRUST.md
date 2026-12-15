@@ -1,13 +1,14 @@
 # Warrant trust inventory
 
-This is the rule inventory for the local S6 checker. Its exact bytes
+This is the rule inventory for the local S7 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
 has passed the R3 gate. A C theorem also depends on the
 [M1 source boundary](#m1-source-boundary) and [admission ledger](M1.md).
 For branches, calls and loops also review the [flow boundary](#flow-boundary)
-and [flow ledger](FLOW.md).
+and [flow ledger](FLOW.md). For arrays, structs and heap operations see
+the [memory boundary](#memory-boundary) and [memory ledger](MEMORY.md).
 
 ## Provenance and build
 
@@ -34,8 +35,8 @@ The [Makefile](../Makefile) lists the complete local closure in
 `INPUTS`. The M0 host uses C99 as specified in [PIN](../PIN),
 `-DWARRANT_KERNEL`, the local lexer, parser and arena,
 [src/kernel](../src/kernel), [src/store](../src/store),
-[src/m1](../src/m1) and [src/flow](../src/flow). The last two
-directories translate C source.
+[src/m1](../src/m1), [src/flow](../src/flow) and [src/mem](../src/mem).
+The last three directories translate C source.
 SQLite is compiled separately. The port omits the other project's
 storage, evidence format and unrelated rules. It has its own driver,
 Bit eliminator, direction checks, bounded arithmetic, lowering and
@@ -132,9 +133,9 @@ code to the boundary for stored results.
   follow the whole old reverse closure and order the new graph. Changes
   of resolved type force fresh checks through that closure. Enforce roles,
   conversions and [scalar bounds](SAFETY.md#stored-entries) before commit.
-  No new type former or execution path is admitted here; C claims follow
-  the closed-group rules in [the M1 source boundary](#m1-source-boundary)
-  and [flow boundary](#flow-boundary).
+  No new type former or execution path is admitted here.
+  C claims follow the closed-group rules in the [M1 source boundary](#m1-source-boundary),
+  [flow boundary](#flow-boundary) and [memory boundary](#memory-boundary).
 - [Publication](../src/store/history.c) and [queries](../src/store/query.c)
   rely on the seals and indexes. A full read verifies the ordered
   root history, selected editions and resolved objects. The current
@@ -483,3 +484,61 @@ with the following changes.
    Replay reconstructs all definitions from the local release and
    supplied sources. A log, translation dump or database entry alone
    cannot establish a statement.
+
+## Memory boundary
+
+The [ledger](MEMORY.md) covers the M4 and M5 commands. No new kernel
+rule or scalar execution form is required. Review these additions to
+the C trust boundary.
+
+1. [Source reconstruction](../src/mem/import.c),
+   [local arrays](../src/mem/local.c) and [claim selection](../src/mem/claim.c)
+   use the M1 scanner, preprocessor checks, exact tokens and source
+   positions. Trust the closed productions, their resolution of
+   identifiers and source sites, conversions, action order, claim
+   selection and sidecar premises. Unlike M1 and M2, M4 and M5 do not
+   emit kernel-checked `Schedule` proofs for operand evaluation order;
+   operand-order independence rests on the closed productions'
+   effect-freedom and separation as a reviewed C11 semantics assumption.
+   Each accepts a restricted sequence of typed operations. The
+   translation records host decisions. The kernel checks their emitted
+   terms. There is no verified general C front end.
+2. [Layout](../src/mem/layout.c) reconstructs the array and struct
+   extents. Trust the choice of C11 declarations and the consistency
+   of TinyCC and Clang observations on this host. Unlike TinyCC
+   (`profiles/compiler.sha256`), Clang (`$(CC)`) is not hash-pinned or
+   version-checked by `check-host`, `c_profile` or `mem_layout`. At
+   import and replay time, `mem_layout` compares the computed result
+   with the pinned `memory/layout.txt` and the pre-existing static
+   `build/layout.tcc`, `build/layout.clang` and `build/layout.txt`
+   files produced by `make build` or `make check-profile` without
+   re-executing `memory/layout.c`. The [access checks](../src/mem/access.c)
+   use those offsets and alignments. They emit `access*` mask and
+   `endObject*` lifetime checks for the typed slots; for local arrays
+   and block units, those declarations are enforced by whole-program
+   checking (`checked-program` in the record) rather than as
+   dependencies inside `localLaw`, `fieldLaw` or `blockEdges`. The
+   [block rules](../src/mem/block.c) enumerate four choices for a
+   symbolic access. The proof recovers the original bounded selector.
+   Struct observations do not cover padding bytes.
+3. [Region rules](../src/mem/heap.c) require the indicated span and
+   permissions only on the specified paths. The host ties these
+   assumptions to concrete pointer uses and rejects unproved
+   separation. Trust that live regions denote actual aligned arrays,
+   distinct generation names identify disjoint live allocations and
+   the history covers issued names. This is a conditional proof.
+   The checker cannot inspect a caller's real heap.
+4. The [client grammar](../src/mem/client.c) requires two returning
+   services with their [published contract](MEMORY.md#the-wrapper-contract).
+   It checks zero, byte arithmetic, the null branch, the call with
+   separate regions and exactly one cleanup on success. It prevents
+   consumption of a spent grant. The kernel checks the byte identity,
+   history and frame laws, the typed copy, the four branches and the
+   return observations. The external implementation, exhaustion
+   policy and physical allocator internals remain outside the proof.
+5. [Elaboration](../src/mem/program.c) specializes the loop,
+   allocation and permission rules. Review all generated source
+   steps, grants and proofs with the [memory records](REPLAY.md#memory-records).
+   A fixed model comparison checks selected observations only.
+   Store transactions and offline reconstruction use the same
+   importer, assumptions and independent statement as a fresh proof.

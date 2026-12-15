@@ -1,0 +1,14 @@
+-- Splitting an owning or shared grant yields two shared views that
+-- preserve reads, forbid writes and keep the original grant intact.
+def shareLaw : (r : Region) -> (g : Grant) ->
+  Sigma (views : Path
+    (Prod (Prod (Prod Grant Grant) (Prod Flags Grant))
+          (Prod (Prod Grant Grant) (Prod Flags Grant)))
+    (pair (borrowView (liveGrant r owning)) (borrowView (liveGrant r sharing)))
+    (pair (pair (pair (liveGrant r sharing) (liveGrant r sharing))
+            (pair (pair b0 b0) (liveGrant r owning)))
+          (pair (pair (liveGrant r sharing) (liveGrant r sharing))
+            (pair (pair b0 b0) (liveGrant r sharing)))))
+    (Prod ((p : Pointer) -> MayWrite (readOnly g) p -> Path Bit b0 b1)
+          ((h : Heap) -> (p : Pointer) -> MayRead h g p -> MayRead h (readOnly g) p)) :=
+  fun r g => pack refl (pair (fun p w j => second (second w @ j)) (fun h p ok => ok))

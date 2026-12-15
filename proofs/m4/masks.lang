@@ -1,0 +1,6 @@
+def writtenBit : (m : Quad Bit) -> (k : W2) ->
+  Path Bit (read4 Bit (marked m k) k) b1 :=
+  fun m k j => first (first (quadUpdate Bit m k b1 @ j))
+def lifeView : Automatic -> W2 ->
+  Prod (Prod Nat Bit) (Prod (Quad Bit) (Prod Nat Bit)) :=
+  fun a k => pair (first a) (pair (views Bit (second a) k) (retire a))

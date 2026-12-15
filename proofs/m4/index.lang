@@ -1,0 +1,36 @@
+def SmallSlot : U64 -> Type 0 := fun i => Path (Prod U64 Bit)
+  (pair (slotWord (slot4 i)) (read4 Bit allSlots (slot4 i))) (pair i b1)
+def sameBound : (x y : U64) -> Path U64 x y -> upTo SmallSlot x -> upTo SmallSlot y :=
+  fun x y h p => transp (fun j => upTo SmallSlot (h @ j)) bot p
+def underNone : upTo SmallSlot zero64 :=
+  fun i h => absurdBit (Prod U64 Bit)
+    (pair (slotWord (slot4 i)) (read4 Bit allSlots (slot4 i))) (pair i b1)
+    (compose Bit b0 (less64 i zero64) b1 (invert Bit (less64 i zero64) b0 (floor64 i)) h)
+def small0 : upTo SmallSlot (as64 zero4) :=
+  sameBound zero64 (as64 zero4) refl underNone
+def nextSlot : (x y : U64) -> Path wordAndBit (plus U64 (witness block64) x one64 b0) (pair y b0) ->
+  upTo SmallSlot x -> SmallSlot x -> upTo SmallSlot y :=
+  fun x y h p l => transp (fun j => upTo SmallSlot (first (h @ j))) bot
+    (extendBound SmallSlot x (fun j => second (h @ j)) p l)
+def small1 : upTo SmallSlot (as64 one4) :=
+  nextSlot (as64 zero4) (as64 one4)
+    (liftStep zero4 one4 refl) small0 refl
+def small2 : upTo SmallSlot (as64 (pair slotTwo zero2)) :=
+  nextSlot (as64 one4) (as64 (pair slotTwo zero2))
+    (liftStep one4 (pair slotTwo zero2) refl) small1 refl
+def small3 : upTo SmallSlot (as64 (pair slotThree zero2)) :=
+  nextSlot (as64 (pair slotTwo zero2)) (as64 (pair slotThree zero2))
+    (liftStep (pair slotTwo zero2) (pair slotThree zero2) refl) small2 refl
+def fourSlots : upTo SmallSlot (as64 (pair zero2 one2)) :=
+  nextSlot (as64 (pair slotThree zero2)) (as64 (pair zero2 one2))
+    (liftStep (pair slotThree zero2) (pair zero2 one2) refl) small3 refl
+def small4 : upTo SmallSlot four64 :=
+  sameBound (as64 (pair zero2 one2)) four64 refl fourSlots
+
+-- Outside the footprint this total sequence has no observational role.
+def Words : Type 0 := U64 -> U64
+def Frame : Type 0 := U64 -> Prod Bit U64
+def asSequence : Block4 -> Words :=
+  fun b i => read4 U64 (second b) (slot4 i)
+def editView : Block4 -> W2 -> Prod (Quad U64) U8 :=
+  fun b k => pair (views U64 (second b) k) (first b)

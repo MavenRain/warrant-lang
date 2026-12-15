@@ -1,0 +1,1 @@
+def exampleHistory : History := fun k => bitNot (lastDigit k)

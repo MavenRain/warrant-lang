@@ -7,6 +7,37 @@ static void link_input(const char *path) {
   CHECK(n>0 && (size_t)n<sizeof dst && !symlink(source,dst));
 }
 
+/* Check both raw layout observations and the accepted copy in the
+   same private tree. Never write a shared profile or build product. */
+static void memory_probes(void) {
+  static const char *const names[]={"build/layout.tcc","build/layout.clang","build/layout.txt"};
+  char path[PATH_MAX], probe[256];
+  size_t n=load("memory/layout.txt",probe,sizeof probe);
+  CHECK(n>5);
+  for (size_t i=0;i<COUNT(names);i++) {
+    snprintf(path,sizeof path,"%s/%s",dir,names[i]);
+    save(path,probe,n);
+  }
+  RUN(0,"mem-import","test/m4/local.c");
+  HAS("layout-probe c11");
+  for (size_t i=0;i<COUNT(names);i++) {
+    snprintf(path,sizeof path,"%s/%s",dir,names[i]);
+    probe[5]^=1;
+    save(path,probe,n);
+    RUN(1,"mem-import","test/m4/local.c");
+    HAS("INVALID STALE");
+    DIAG("layout disagreement");
+    probe[5]^=1;
+    save(path,probe,n);
+  }
+  RUN(0,"mem-import","test/m5/end.c","--spec","test/m5/end.spec");
+  HAS("offset=n limit=n");
+  for (size_t i=0;i<COUNT(names);i++) {
+    snprintf(path,sizeof path,"%s/%s",dir,names[i]);
+    CHECK(!unlink(path));
+  }
+}
+
 static void profile_inputs(void) {
   static const char *const folders[]={
     "build","build/c11","build/c11/evidence","build/c11/evidence/logs",
@@ -14,7 +45,7 @@ static void profile_inputs(void) {
   };
   static const char *const links[]={
     "Makefile","PIN","LICENSE-MIT","LICENSE-APACHE","src","docs","vendor","gen",
-    "proofs/m2","proofs/m3",
+    "proofs/m2","proofs/m3","proofs/m4","proofs/m5","memory",
     "profiles","test","kernel","build/langc","build/inputs.c","build/prelude.c",
     "build/inputs.sha256","build/c11/sdk","build/c11/evidence/profile",
     "build/c11/evidence/logs/p-cpu.out","build/c11/evidence/logs/p-os.out",
@@ -65,6 +96,7 @@ static void profile_inputs(void) {
   CHECK(!setenv("PATH",saved_path,1));
   free(saved_path);
   work=dir;
+  memory_probes();
   RUN(0,"c-replay",CARRY,"--expect",MAIN_GOAL,"--offline","../../" MAIN_REC);
   same_file(M1 "carryLaw.identity");
   for (size_t i=0;i<COUNT(private_files);i++) {

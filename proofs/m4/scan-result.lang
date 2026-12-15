@@ -1,0 +1,5 @@
+-- Any actual run obeys the specification. Apply this to the run
+-- produced by the well-founded induction.
+def scanResult : (xs : Words) -> (n : U64) ->
+  Path U64 (second (scanEnd xs n)) (sumPrefix xs n) :=
+  fun xs n j => second (scanPartial xs n (scanEnd xs n) (scanExits xs n) @ j)

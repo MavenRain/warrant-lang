@@ -1,0 +1,9 @@
+-- The end is formable under the live-span premise. Its offset does
+-- not admit a load. The flag records actual pointer formation.
+def endLaw : (k : Key) -> (n : U64) -> FitsBytes n -> Nonzero n ->
+  Sigma (f : Form (liveGrant (pair k n) sharing)
+            (first (sourceEnd (baseAt k n) n)))
+    (Path (Prod (Prod Pointer Bit) Bit)
+      (pair (sourceEnd (baseAt k n) n) (inside (first (sourceEnd (baseAt k n) n))))
+      (pair (pair (pointing (pair k n) n) b1) b0)) :=
+  fun k n size nz => pack (endForm k n size nz) (endObservation k n nz)

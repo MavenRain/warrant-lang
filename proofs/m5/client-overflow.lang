@@ -1,0 +1,5 @@
+def clientOverflow : (h : Heap) -> (used : History) -> (src : Pointer) ->
+  (n : U64) -> Nonzero n -> Path Bit (sizeOverflow n) b1 ->
+  Path EarlyView (earlyClient h used src n)
+    (pair overflowPlan (pair used h)) :=
+  fun h used src n nz large => overflowRoute h used src n nz large

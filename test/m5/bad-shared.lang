@@ -1,0 +1,2 @@
+def sharedWrite : (r : Region) ->
+  Path Bit (canWrite (liveGrant r sharing)) b1 := fun r => refl

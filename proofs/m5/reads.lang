@@ -1,0 +1,23 @@
+-- Supply every enabled read together with its typed value and heap.
+def ReadSteps : Heap -> Key -> U64 -> Type 0 := fun h k n =>
+  (v : QR) -> Path Bit (wordTest n v) b1 ->
+  Sigma (ok : MayRead h (liveGrant (pair k n) sharing) (pointing (pair k n) (first v)))
+    (Path (Prod U64 Heap)
+      (loadWord h (liveGrant (pair k n) sharing) (pointing (pair k n) (first v)) ok)
+      (pair (sequenceAt h k (first v)) h))
+def safeReads : (h : Heap) -> (k : Key) -> (n : U64) -> Readable h k n -> ReadSteps h k n :=
+  fun h k n src v g => pack (readAt h k n (first v) src g)
+    (loadLaw h (liveGrant (pair k n) sharing) (pointing (pair k n) (first v))
+      (readAt h k n (first v) src g))
+
+-- Entry effect flags indicate pointer formation and a storage read.
+-- The input pointer is unused at the inactive head, even if null.
+def headRead : Heap -> Pointer -> Bit -> Prod Bit (Prod Flags (Prod U64 Heap)) :=
+  fun h p activeBit => pair activeBit
+    (pair (pick Flags activeBit (pair b1 b1) (pair b0 b0)) (pair (second wordStart) h))
+def firstRead : Heap -> Pointer -> U64 -> Prod Bit (Prod Flags (Prod U64 Heap)) :=
+  fun h p n => headRead h p (wordTest n wordStart)
+def zeroRead : (h : Heap) -> (p : Pointer) ->
+  Path (Prod Bit (Prod Flags (Prod U64 Heap)))
+    (firstRead h p zero64) (pair b0 (pair (pair b0 b0) (pair zero64 h))) :=
+  fun h p j => headRead h p (equalityInput64 zero64 b0 @ j)

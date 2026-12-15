@@ -1,0 +1,6 @@
+def wipedHistory :
+  Fresh (issuedNames (disposed exampleHeap exampleHistory exampleDst exampleSrc one64 clientExample))
+    (first exampleSrc) :=
+  fun j => first (second (first (second
+    (keptOnRelease exampleHeap exampleHistory exampleDst exampleSrc one64
+      clientExample (first exampleSrc) exampleApart @ j))))

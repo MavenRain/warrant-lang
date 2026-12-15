@@ -1,0 +1,7 @@
+-- The branch testing n >> 61u exactly detects an overflow in any
+-- of the three doublings used to interpret n * 8u.
+def byteGuard : (n : U64) ->
+  Path (Prod Triple Bit)
+    (pair (carries n) (anyHigh (carries n)))
+    (pair (highThree n) (sizeOverflow n)) :=
+  fun n j => pair (carryDigits n @ j) (anyHigh (carryDigits n @ j))

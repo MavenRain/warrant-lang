@@ -1,0 +1,26 @@
+def endForm : (k : Key) -> (n : U64) -> FitsBytes n -> Nonzero n ->
+  Form (liveGrant (pair k n) sharing) (first (sourceEnd (baseAt k n) n)) :=
+  fun k n size nz =>
+    transp (fun j => Form (liveGrant (pair k n) sharing)
+      (first (endBranch (baseAt k n) n (invert Bit (equal64 n zero64) b0 nz @ j)))) bot
+      (formAt k n n sharing size (equalityInput64 n b1))
+def irreflexive : (i : U64) -> Path Bit (less64 i i) b0 :=
+  fun i => equalityInput64 i b0
+def atEnd : (r : Region) -> Path Bit (inside (pointing r (second r))) b0 :=
+  fun r => irreflexive (second r)
+def observeEnd : (r : Region) -> (v : Prod Pointer Bit) ->
+  Path (Prod Pointer Bit) v (pair (pointing r (second r)) b1) ->
+  Path (Prod (Prod Pointer Bit) Bit)
+    (pair v (inside (first v))) (pair (pair (pointing r (second r)) b1) b0) :=
+  fun r v h => compose (Prod (Prod Pointer Bit) Bit)
+    (pair v (inside (first v)))
+    (pair (pair (pointing r (second r)) b1) (inside (pointing r (second r))))
+    (pair (pair (pointing r (second r)) b1) b0)
+    (fun j => pair (h @ j) (inside (first (h @ j))))
+    (fun j => pair (pair (pointing r (second r)) b1) (atEnd r @ j))
+def endObservation : (k : Key) -> (n : U64) -> Nonzero n ->
+  Path (Prod (Prod Pointer Bit) Bit)
+    (pair (sourceEnd (baseAt k n) n) (inside (first (sourceEnd (baseAt k n) n))))
+    (pair (pair (pointing (pair k n) n) b1) b0) :=
+  fun k n nz => observeEnd (pair k n) (sourceEnd (baseAt k n) n)
+    (fun j => endBranch (baseAt k n) n (nz @ j))

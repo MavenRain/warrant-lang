@@ -1,0 +1,3 @@
+def lostBlockFrame : Path (Prod Bit U64)
+  (second (second (blockStep (blockStart exampleBlock exampleFrame))) zero64)
+  (pair b0 zero64) := refl

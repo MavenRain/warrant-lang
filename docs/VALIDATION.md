@@ -1,5 +1,38 @@
 # Validation
 
+## S7, 2026-12-15
+
+The starting point is the reviewed S6 commit
+`6351e4641abc21f2bd9030ac1def625c395403f9`. Preserve every earlier
+statement pin, the prelude and the seven profile files. Review the
+[ledger](MEMORY.md), [trust additions](TRUST.md#memory-boundary),
+[lock](REPLAY.md#changing-the-release) and independent goals separately.
+
+Run `make check-profile`, `make check-m1`, `make check-m4` and
+`make check-m5`. Run `make check` for the cumulative gate. In each
+fresh export use the local `build/langc`. Recompute each goal from
+source and the matching sidecar before reading an offered record.
+The [driver](../test/flow.h) checks the complete pin directory,
+emitted proof terms, translation, proof and offline receipt. Inspect
+`commands.log`, `grid.txt`, programs, source maps and records under
+`build/m4/` and `build/m5/`. Use [cross replay](REPLAY.md#memory-records)
+in both directions. The prior release must fail the new identity check.
+
+| Gate | Required checks |
+|---|---|
+| Layout | Compare both C11 probes with the pinned text. In the [private profile test](../test/m1/profile.h) alter each measurement and the accepted copy separately. Require a stale result, then check clean import. |
+| [M4](../test/m4.c) | 224 commands, 12 independent goals. Check scopes, shadowing, zero fill, masks, retirement, the four disjoint update cases with index round-trip and `auto1V0` checks, padded struct copies, every prefix length with threaded `BlockState` and four-term equality. |
+| M4 refusals | Check the exact read at index four, an uninitialized read, a dead object, an unchanged variant and a wrong field offset. Exclude unions, bit-fields, variable extents, type punning, byte comparison, unsupported `local_` syntax, sidecars on locals, surplus annotations, dangling or repeated `--spec` and source, sidecar, scope and object ceilings. Change a returned word and a term of the unrolled expression and require proof failures. |
+| [M5](../test/m5.c) | 334 commands, 22 independent goals. Check provenance non-attachability against `attached`, end formation, `MayWrite`/`MayRead` sharing permissions, sum, disjoint copy, frames, fresh storage, prior-history preservation, byte count, both allocation outcomes, internal-view erasure, cleanup and no escape. |
+| M5 refusals | Require distinct `MEM_SEPARATION`, `MEM_ONE_PAST`, `MEM_AFTER_RELEASE`, `MEM_DOUBLE_RELEASE` and `MEM_CLEANUP` diagnostics with source locations (including pre-copy live-allocation exits). Also test raw storage, read-only writes in sidecars and C bodies, alignment, pointer casts, cross-object ordering at the operator token, missing or weak overflow guards, wrong byte count, surplus annotations, loop location, writes, variant and external-prototype or arity `mem-eval` refusals. |
+| [Fixed comparisons](../test/memory.h) | Compare TinyCC and Clang on 68 [M4](../test/m4/model.c) and 82 [M5](../test/m5/model.c) defined cases. Compare every row with the typed interpreter. Include zero, wrap, local arrays and `alternate.c`, the last byte count, the first overflow, simulated allocation failure and small real allocations. |
+| Controls | Check bad proofs of bounds, masks, type, frame, `BlockState` preservation, freshness, post-release history, stale and retired `attached` grants, permission and release with exact declaration and mismatch diagnostics. Change record body and header fields (`source`, `annotations`, `submission` at zero steps) and truncate records. Swap success and failure. Enforce both budgets and preserve an existing output on failure. Test [store updates](STORE.md#arrays-structs-and-regions) including `--spec`, `--repair`, `rename`, standalone `export` and offline replay of exported records, and inspect rollback obligations. |
+
+The fixed models are separate C11 programs. Never compile or run
+the submitted fixtures as tests. An example comparison cannot
+establish a quantified claim. The admission and execution proofs
+remain part of the checked programs.
+
 ## S6, 2026-12-15
 
 S6 starts at `87af0bbba29a1d5d01570a04e9c11334eb9dc5ae` with
@@ -42,7 +75,8 @@ fresh builds, records and identities.
 
 Run `make check-m1`. The [C driver](../test/m1.c) invokes the
 local checker and independent models in separate processes. The
-suite runs 308 commands and includes 70 grammar refusals. It checks
+suite runs 313 commands (including 5 S7 layout-probe commands in
+`test/m1/profile.h`) and includes 70 grammar refusals. It checks
 the inventory of goals and fixtures before testing. Read
 `build/m1-tests.log` for arguments, exits, sizes, diagnostics,
 measurements and small outputs. Inspect `build/m1/` for the complete
@@ -178,10 +212,10 @@ rules. On other hosts the original scripts require their usual tools.
 ### Cumulative gate
 
 `make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
-the M0, S3, S4, M1, M2 and M3 gates and the original kit in separate build paths. Use
+the M0, S3, S4, M1, M2, M3, M4 and M5 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
-The [C driver](../test/m0.c) checks 392 assertions including stale
-vendor inputs and bounded speculative conversion. The arithmetic,
+The [C driver](../test/m0.c) checks 393 assertions including stale
+vendor and memory inventory inputs and bounded speculative conversion. The arithmetic,
 digest, dimension and allocation tests also run as separate native binaries.
 
 | Gate | Checks |

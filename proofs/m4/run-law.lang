@@ -1,0 +1,7 @@
+-- A single evaluation must have an actual exit, must terminate and
+-- must account for every memory access, including the empty case.
+def blockExecution : (b : Block4) -> (n : U64) -> (h : FitsBlock n) -> (f : Frame) ->
+  Sigma (r : Exits BlockState (blockTest n) blockStep (blockStart b f) (blockEnd b n f))
+    (Prod (Halts BlockState (blockTest n) blockStep (blockStart b f)) (BlockSafety b n f)) :=
+  fun b n h f => pack (blockExits b n f)
+    (pair (blockHalts b n f) (blockSafe b n h f))

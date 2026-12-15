@@ -1,0 +1,2 @@
+def exampleBlock : Block4 := pair zero8 (uniform U64 one64)
+def exampleFrame : Frame := fun i => pair b1 max64

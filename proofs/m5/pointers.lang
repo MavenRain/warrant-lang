@@ -1,0 +1,53 @@
+-- A name is a generation token, independent of the address label.
+-- The only subobject is a full uint64_t array, in word units.
+def Key : Type 0 := Prod U64 U64
+def Region : Type 0 := Prod Key U64
+def Pointer : Type 0 := Prod Bit (Prod Region U64)
+def nullWord : Pointer := pair b0 (pair (pair (pair zero64 zero64) zero64) zero64)
+def pointing : Region -> U64 -> Pointer := fun r i => pair b1 (pair r i)
+def baseAt : Key -> U64 -> Pointer := fun k n => pointing (pair k n) zero64
+def regionOf : Pointer -> Region := fun p => first (second p)
+def owner : Pointer -> U64 := fun p => first (first (regionOf p))
+def location : Pointer -> U64 := fun p => second (first (regionOf p))
+def offset : Pointer -> U64 := fun p => second (second p)
+def inside : Pointer -> Bit := fun p => less64 (offset p) (second (regionOf p))
+def Separate : U64 -> U64 -> Type 0 := fun a b => Path Bit (equal64 a b) b0
+def highPart : U64 -> W4 := fun x => second (second (second (second x)))
+def spare : W4 -> Bit :=
+  fun t => bitOr (second (second t)) (bitOr (first (second t)) (second (first t)))
+def sizeOverflow : U64 -> Bit := fun n => spare (highPart n)
+def FitsBytes : U64 -> Type 0 := fun n => Path Bit (sizeOverflow n) b0
+
+-- A grant identifies this exact region, its live and alignment bits,
+-- then read and exclusive-write permission. Release consumes the grant.
+def Grant : Type 0 := Prod Region (Prod Flags Flags)
+def sharing : Flags := pair b1 b0
+def owning : Flags := pair b1 b1
+def liveGrant : Region -> Flags -> Grant := fun r perm => pair r (pair (pair b1 b1) perm)
+def deadGrant : Region -> Grant := fun r => pair r (pair (pair b0 b1) (pair b0 b0))
+def canWrite : Grant -> Bit := fun g => second (second (second g))
+def attached : Grant -> Pointer -> Type 0 :=
+  fun g p => Path (Prod (Prod Bit Region) Flags)
+    (pair (pair (first p) (regionOf p)) (first (second g)))
+    (pair (pair b1 (first g)) (pair b1 b1))
+def Form : Grant -> Pointer -> Type 0 :=
+  fun g p => Prod (FitsBytes (second (first g)))
+    (Prod (attached g p) (Path Bit (atMost64 (offset p) (second (regionOf p))) b1))
+def IndexOK : Grant -> Pointer -> Type 0 :=
+  fun g p => Prod (Form g p) (Path Bit (inside p) b1)
+def formAt : (k : Key) -> (n i : U64) -> (perm : Flags) ->
+  FitsBytes n -> Path Bit (atMost64 i n) b1 ->
+  Form (liveGrant (pair k n) perm) (pointing (pair k n) i) :=
+  fun k n i perm size le => pair size (pair refl le)
+def strictAlsoWeak : Mono U64 (witness block64) :=
+  monoTwice U32 (witness block32) mono32
+def indexAt : (k : Key) -> (n i : U64) -> (perm : Flags) ->
+  FitsBytes n -> Path Bit (less64 i n) b1 ->
+  IndexOK (liveGrant (pair k n) perm) (pointing (pair k n) i) :=
+  fun k n i perm size lt => pair (formAt k n i perm size (strictAlsoWeak i n lt)) lt
+
+def reuseView : U64 -> U64 -> U64 -> U64 -> Prod (Prod U64 U64) Flags :=
+  fun old fresh address n =>
+    pair (pair (location (baseAt (pair old address) n)) (location (baseAt (pair fresh address) n)))
+         (pair (equal64 (owner (baseAt (pair old address) n)) (owner (baseAt (pair fresh address) n)))
+               (first (first (second (deadGrant (pair (pair old address) n))))))

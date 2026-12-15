@@ -1,0 +1,1 @@
+def readRaw : Path Bit (initializedCell rawCell) b1 := refl

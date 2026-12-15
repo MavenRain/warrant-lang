@@ -1,0 +1,5 @@
+-- Projection cannot silently turn index four into a valid read.
+def slotRoundTrip : (i : U64) -> BelowFour i ->
+  Path (Prod U64 Bit)
+    (pair (slotWord (slot4 i)) (read4 Bit allSlots (slot4 i))) (pair i b1) :=
+  fun i h => small4 i h

@@ -1,0 +1,2 @@
+def unsetRead : Path (Prod Bit Bit)
+  (accessBits (openObject 1 blankMask) allSlots zero2 b1) (pair b1 b1) := refl

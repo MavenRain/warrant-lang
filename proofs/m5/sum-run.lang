@@ -1,0 +1,8 @@
+-- Each enabled subscript has a live, initialized readable cell.
+-- The total run and its return value use the same source step.
+def wordsExecution : (h : Heap) -> (k : Key) -> (n : U64) -> Readable h k n ->
+  Sigma (e : Exits QR (wordTest n) (wordStep h k) wordStart
+              (scanEnd (sequenceAt h k) n))
+    (Prod (Halts QR (wordTest n) (wordStep h k) wordStart) (ReadSteps h k n)) :=
+  fun h k n source => pack (scanExits (sequenceAt h k) n)
+    (pair (scanHalts (sequenceAt h k) n) (safeReads h k n source))

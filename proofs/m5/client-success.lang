@@ -1,0 +1,15 @@
+-- The transfer holds immediately before release, for every live
+-- index. At return only a status escapes. The pointer is gone, the
+-- grant revoked, the released view erased and all prior history retained.
+def clientSuccess : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  (ok : ClientInputs h used d s n) -> (frame : U64) -> (apart : Separate (first d) frame) ->
+  Sigma (size : ByteCheck n)
+    (Prod (Transfer h used d s n ok frame)
+      (Path ClientView (successfulClient h used d s n ok frame)
+        (pair (successPlan (byteCount n))
+          (pair (pair nullWord (deadGrant (pair d n)))
+            (pair (pair b1 (pair b1 (used frame)))
+                  (pair rawWords (pair (h (first s)) (h frame)))))))) :=
+  fun h used d s n ok frame apart => pack (checkedBytes n (first (first (second ok))))
+    (pair (clientTransfer h used d s n ok frame apart)
+          (completedClient h used d s n ok frame apart))

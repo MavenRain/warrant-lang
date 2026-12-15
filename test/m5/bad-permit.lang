@@ -1,0 +1,2 @@
+def readBorrowWrites : MayWrite (readOnly exampleWrite) (baseAt exampleDst one64) :=
+  pair (first exampleStore) refl

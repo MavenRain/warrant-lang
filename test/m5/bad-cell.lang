@@ -1,0 +1,2 @@
+def writeUninitialized : (x : U64) -> Path Bit (initializedCell (typed x)) b0 :=
+  fun x => refl

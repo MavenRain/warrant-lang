@@ -1,0 +1,43 @@
+-- The environment may choose any previously unused name and a
+-- suitably aligned address. Freshness supplies the call separation.
+def ClientInputs : Heap -> History -> Key -> Key -> U64 -> Type 0 :=
+  fun h used d s n => Prod (Nonzero n)
+    (Prod (Readable h s n) (Prod (Issued used (first s)) (Fresh used (first d))))
+def newIsSeparate : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  ClientInputs h used d s n -> Separate (first d) (first s) :=
+  fun h used d s n ok => freshLaw used (first d) (first s)
+    (second (second (second ok))) (first (second (second ok)))
+def obtain : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  ClientInputs h used d s n -> Allocation :=
+  fun h used d s n ok => reserved h used d n (first (first (second ok))) (first ok)
+    (second (second (second ok)))
+def stillReadable : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  Readable h s n -> Separate (first d) (first s) ->
+  Readable (replace Cells h (first d) rawWords) s n :=
+  fun h d s n read apart => pair (first read)
+    (fun i lt => compose Flags
+      (first (replace Cells h (first d) rawWords (first s) i))
+      (first (h (first s) i)) (pair b1 b1)
+      (fun t => first ((untouched Cells h (first d) rawWords (first s) apart @ t) i))
+      (second read i lt))
+def afterReserve : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  (ok : ClientInputs h used d s n) -> Readable (contentsOf (obtain h used d s n ok)) s n :=
+  fun h used d s n ok => stillReadable h d s n (first (second ok))
+    (newIsSeparate h used d s n ok)
+def withCells : Allocation -> Heap -> Allocation :=
+  fun a h => pair (first a) (pair (issuedNames a) h)
+def filled : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  ClientInputs h used d s n -> Allocation :=
+  fun h used d s n ok => withCells (obtain h used d s n ok)
+    (copyResult (contentsOf (obtain h used d s n ok)) d s n (first ok)
+      (afterReserve h used d s n ok) (newIsSeparate h used d s n ok))
+def retainsGrant : (a : Allocation) -> (h : Heap) ->
+  Releasable a -> Releasable (withCells a h) :=
+  fun a h permit => permit
+def mayDispose : (h : Heap) -> (used : History) -> (d s : Key) -> (n : U64) ->
+  (ok : ClientInputs h used d s n) -> Releasable (filled h used d s n ok) :=
+  fun h used d s n ok => retainsGrant (obtain h used d s n ok)
+    (copyResult (contentsOf (obtain h used d s n ok)) d s n (first ok)
+      (afterReserve h used d s n ok) (newIsSeparate h used d s n ok))
+    (witness (reserveLaw h used d n (first (first (second ok)))
+      (first ok) (second (second (second ok))) (first s) (newIsSeparate h used d s n ok)))

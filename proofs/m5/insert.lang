@@ -1,0 +1,50 @@
+-- At each back edge the prefix grows by exactly one cell. Use
+-- less-than for the old prefix and at-most for the new one.
+def copied : Cells -> Cells -> U64 -> Cells := fun d s n j =>
+  pick Cell (less64 j n) (typed (cellWord (s j))) (d j)
+def caseInsert : (x y : Cell) -> (a b : Bit) ->
+  (Path Bit a b1 -> Path Bit b b1) ->
+  Path Cell (pick Cell (bitAnd b (bitNot a)) x (pick Cell a x y)) (pick Cell b x y) :=
+  fun x y a b => elimBit (fun u => (Path Bit u b1 -> Path Bit b b1) ->
+    Path Cell (pick Cell (bitAnd b (bitNot u)) x (pick Cell u x y)) (pick Cell b x y))
+    (fun m => elimBit (fun v => Path Cell (pick Cell (bitAnd v b1) x y) (pick Cell v x y))
+      refl refl b)
+    (fun m => transp (fun j => Path Cell
+      (pick Cell (bitAnd (invert Bit b b1 (m refl) @ j) b0) x x)
+      (pick Cell (invert Bit b b1 (m refl) @ j) x y)) bot refl) a
+def equalByOrder : (i j : U64) ->
+  Path Bit (equal64 i j) (bitAnd (atMost64 j i) (bitNot (less64 j i))) :=
+  fun i j t => bitAnd
+    (invert Bit (atMost64 j i) (bitNot (less64 i j)) (reverseTest j i b0) @ t)
+    (reverseTest i j b0 @ t)
+def useMatch : (x y prior : Cell) -> (e : Bit) ->
+  (Path Bit e b1 -> Path Cell x y) ->
+  Path Cell (pick Cell e x prior) (pick Cell e y prior) :=
+  fun x y prior e => elimBit (fun b => (Path Bit b b1 -> Path Cell x y) ->
+    Path Cell (pick Cell b x prior) (pick Cell b y prior))
+    (fun h => refl) (fun h => h refl) e
+def insertAt : (x y prior : Cell) -> (i j : U64) ->
+  (Path Bit (equal64 i j) b1 -> Path Cell x y) ->
+  Path Cell (pick Cell (equal64 i j) x (pick Cell (less64 j i) y prior))
+            (pick Cell (atMost64 j i) y prior) :=
+  fun x y prior i j matchValue => compose Cell
+    (pick Cell (equal64 i j) x (pick Cell (less64 j i) y prior))
+    (pick Cell (equal64 i j) y (pick Cell (less64 j i) y prior))
+    (pick Cell (atMost64 j i) y prior)
+    (useMatch x y (pick Cell (less64 j i) y prior) (equal64 i j) matchValue)
+    (compose Cell (pick Cell (equal64 i j) y (pick Cell (less64 j i) y prior))
+      (pick Cell (bitAnd (atMost64 j i) (bitNot (less64 j i))) y (pick Cell (less64 j i) y prior))
+      (pick Cell (atMost64 j i) y prior)
+      (fun t => pick Cell (equalByOrder i j @ t) y (pick Cell (less64 j i) y prior))
+      (caseInsert y prior (less64 j i) (atMost64 j i) (strictAlsoWeak j i)))
+def extendCopy : (d s : Cells) -> (i : U64) -> Path Bit (overflow i one64) b0 ->
+  Path Cells (storeCells (copied d s i) i (cellWord (s i))) (copied d s (increment i)) :=
+  fun d s i room t j =>
+    compose Cell (storeCells (copied d s i) i (cellWord (s i)) j)
+      (pick Cell (atMost64 j i) (typed (cellWord (s j))) (d j))
+      (copied d s (increment i) j)
+      (insertAt (typed (cellWord (s i))) (typed (cellWord (s j))) (d j) i j
+        (fun h u => typed (cellWord (s (equalSound i j h @ u)))))
+      (invert Cell (copied d s (increment i) j)
+        (pick Cell (atMost64 j i) (typed (cellWord (s j))) (d j))
+        (fun u => pick Cell (belowNext j i room @ u) (typed (cellWord (s j))) (d j))) @ t

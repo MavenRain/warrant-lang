@@ -1,0 +1,17 @@
+-- Status, bytes requested and four flags for reserve, copy, release
+-- and escape. They are internal control observations, not I/O.
+def ClientPlan : Type 0 := Prod U64 (Prod U64 (Prod Flags Flags))
+def EarlyView : Type 0 := Prod ClientPlan (Prod History Heap)
+def zeroPlan : ClientPlan := pair one64 (pair zero64 (pair (pair b0 b0) (pair b0 b0)))
+def overflowPlan : ClientPlan := pair zero64 (pair zero64 (pair (pair b0 b0) (pair b0 b0)))
+def failurePlan : U64 -> ClientPlan :=
+  fun bytes => pair zero64 (pair bytes (pair (pair b1 b0) (pair b0 b0)))
+def successPlan : U64 -> ClientPlan :=
+  fun bytes => pair one64 (pair bytes (pair (pair b1 b1) (pair b1 b0)))
+def ByteCheck : U64 -> Type 1 :=
+  fun n => Prod (Path (Prod Triple Bit)
+    (pair (carries n) (anyHigh (carries n))) (pair (highThree n) (sizeOverflow n)))
+    ((A : Type 0) -> (s : End A) -> (z : A) ->
+      Path A (decode64 A s (byteCount n) z) (eightActions A (decode64 A s n) z))
+def checkedBytes : (n : U64) -> FitsBytes n -> ByteCheck n :=
+  fun n fits => pair (byteGuard n) (exactBytes n fits)

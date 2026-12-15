@@ -1,0 +1,14 @@
+-- Reusing an address and size under a fresh generation cannot attach
+-- a stale-generation pointer, and a retired grant cannot attach at all.
+def provenanceLaw : (old fresh address n m i : U64) -> (perm : Flags) ->
+  Separate old fresh ->
+  Sigma (stale : attached (liveGrant (pair (pair fresh address) m) perm)
+                   (pointing (pair (pair old address) n) i) -> Path Bit b0 b1)
+    (attached (deadGrant (pair (pair old address) n))
+      (pointing (pair (pair old address) n) i) -> Path Bit b0 b1) :=
+  fun old fresh address n m i perm different =>
+    pack
+      (fun h => compose Bit b0 (equal64 old fresh) b1
+        (invert Bit (equal64 old fresh) b0 different)
+        (equalComplete old fresh (fun j => first (first (second (first (h @ j)))))))
+      (fun h j => first (second (h @ j)))

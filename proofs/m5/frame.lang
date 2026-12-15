@@ -1,0 +1,25 @@
+def replaceFrame : (h : Heap) -> (dst src frame : U64) ->
+  Separate dst src -> Separate dst frame -> (cells : Cells) ->
+  Path (Prod Cells (Prod Cells Cells))
+    (viewHeap (replace Cells h dst cells) dst src frame)
+    (pair cells (pair (h src) (h frame))) :=
+  fun h dst src frame apart other cells j =>
+    pair (replaced Cells h dst cells @ j)
+      (pair (untouched Cells h dst cells src apart @ j)
+            (untouched Cells h dst cells frame other @ j))
+def storeFrame : (h : Heap) -> (p : Pointer) -> (v j other : U64) ->
+  Separate (offset p) j -> Separate (owner p) other ->
+  Path (Prod Cell (Prod Cell Cells))
+    (afterStore (replace Cells h (owner p) (storeCells (h (owner p)) (offset p) v)) p j other)
+    (pair (typed v) (pair (h (owner p) j) (h other))) :=
+  fun h p v j other diff apart => compose (Prod Cell (Prod Cell Cells))
+    (afterStore (replace Cells h (owner p) (storeCells (h (owner p)) (offset p) v)) p j other)
+    (pair (storeCells (h (owner p)) (offset p) v (offset p))
+      (pair (storeCells (h (owner p)) (offset p) v j) (h other)))
+    (pair (typed v) (pair (h (owner p) j) (h other)))
+    (fun t => pair
+      ((replaced Cells h (owner p) (storeCells (h (owner p)) (offset p) v) @ t) (offset p))
+      (pair ((replaced Cells h (owner p) (storeCells (h (owner p)) (offset p) v) @ t) j)
+        (untouched Cells h (owner p) (storeCells (h (owner p)) (offset p) v) other apart @ t)))
+    (fun t => pair (replaced Cell (h (owner p)) (offset p) (typed v) @ t)
+      (pair (untouched Cell (h (owner p)) (offset p) (typed v) j diff @ t) (h other)))

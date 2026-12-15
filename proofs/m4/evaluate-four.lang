@@ -1,0 +1,4 @@
+-- A checked unrolling for every sequence, including wraps at each add.
+def evaluateFour : (xs : Words) -> Path U64 (sumPrefix xs four64)
+  (add64 (add64 (add64 (xs zero64) (xs one64)) (xs two64)) (xs three64)) :=
+  fun xs => fourSteps xs

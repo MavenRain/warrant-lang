@@ -1,0 +1,69 @@
+-- The guard inspects precisely the three high bits of the size.
+-- Multiplying by eight is three unsigned doublings. For one digit,
+-- x + x + c returns c as the sum bit and x as the outgoing carry.
+def Triple : Type 0 := Prod Bit Flags
+def anyHigh : Triple -> Bit :=
+  fun t => bitOr (first t) (bitOr (first (second t)) (second (second t)))
+def highTwo : W4 -> Flags := fun x => pair (second (second x)) (first (second x))
+def topDigits : W4 -> Triple :=
+  fun x => pair (second (second x)) (pair (first (second x)) (second (first x)))
+def highThree : U64 -> Triple := fun x => topDigits (highPart x)
+def doubleWord : U64 -> U64 := fun x => add64 x x
+def byteCount : U64 -> U64 := fun x => doubleWord (doubleWord (doubleWord x))
+def carryOut : U64 -> Bit := fun x => overflow x x
+def carries : U64 -> Triple := fun x => pair (carryOut x)
+  (pair (carryOut (doubleWord x)) (carryOut (doubleWord (doubleWord x))))
+def digitShift : (x c : Bit) -> Path Flags (fullAdd x x c) (pair c x) :=
+  fun x c => elimBit (fun t => Path Flags (fullAdd t t c) (pair c t))
+    (elimBit (fun u => Path Flags (fullAdd b0 b0 u) (pair u b0)) refl refl c)
+    (elimBit (fun u => Path Flags (fullAdd b1 b1 u) (pair u b1)) refl refl c) x
+def pairShift : (x : W2) -> (c : Bit) ->
+  Path (Prod W2 Bit) (plus W2 (witness block2) x x c)
+    (pair (pair c (first x)) (second x)) :=
+  fun x c => compose (Prod W2 Bit) (plus W2 (witness block2) x x c)
+    (stitch Bit (pair c (first x)) (fullAdd (second x) (second x) (first x)))
+    (pair (pair c (first x)) (second x))
+    (fun j => stitch Bit (digitShift (first x) c @ j)
+      (fullAdd (second x) (second x) (second (digitShift (first x) c @ j))))
+    (fun j => stitch Bit (pair c (first x)) (digitShift (second x) (first x) @ j))
+def upperPair : (x : W4) -> (c : Bit) ->
+  Path (Prod W2 Bit)
+    (plus W2 (witness block2) (second x) (second x)
+      (outgoing W2 (witness block2) (first x) (first x) c))
+    (pair (pair (second (first x)) (first (second x))) (second (second x))) :=
+  fun x c => compose (Prod W2 Bit)
+    (plus W2 (witness block2) (second x) (second x)
+      (outgoing W2 (witness block2) (first x) (first x) c))
+    (plus W2 (witness block2) (second x) (second x) (second (first x)))
+    (pair (pair (second (first x)) (first (second x))) (second (second x)))
+    (fun j => plus W2 (witness block2) (second x) (second x)
+      (second (pairShift (first x) c @ j)))
+    (pairShift (second x) (second (first x)))
+def TopLaw : (W : Type 0) -> Ops W -> (W -> W4) -> Type 0 :=
+  fun W o hi4 => (x : W) -> (c : Bit) ->
+    Path Triple (pair (outgoing W o x x c) (highTwo (hi4 (lowSum W o x x c))))
+      (topDigits (hi4 x))
+def topFour : TopLaw W4 (witness block4) (fun a => a) :=
+  fun x c j => pair (second (upperPair x c @ j))
+    (pair (second (first (upperPair x c @ j))) (first (first (upperPair x c @ j))))
+def highDouble : (W : Type 0) -> (o : Ops W) -> (hi4 : W -> W4) -> TopLaw W o hi4 ->
+  TopLaw (Prod W W) (twice W o) (fun x => hi4 (second x)) :=
+  fun W o hi4 p x c => p (second x) (outgoing W o (first x) (first x) c)
+def topEight : TopLaw U8 (witness block8) (fun x => second x) :=
+  highDouble W4 (witness block4) (fun a => a) topFour
+def topWord : TopLaw U64 (witness block64) highPart :=
+  highDouble U32 (witness block32) (fun x => second (second (second x)))
+    (highDouble U16 (witness block16) (fun x => second (second x))
+      (highDouble U8 (witness block8) (fun x => second x) topEight))
+def carryPair : (n : U64) ->
+  Path Flags (pair (carryOut n) (carryOut (doubleWord n))) (highTwo (highPart n)) :=
+  fun n => compose Flags (pair (carryOut n) (carryOut (doubleWord n)))
+    (pair (carryOut n) (first (highTwo (highPart (doubleWord n)))))
+    (highTwo (highPart n))
+    (fun j => pair (carryOut n) (first (topWord (doubleWord n) b0 @ j)))
+    (fun j => pair (first (topWord n b0 @ j)) (first (second (topWord n b0 @ j))))
+def carryDigits : (n : U64) -> Path Triple (carries n) (highThree n) :=
+  fun n => compose Triple (carries n)
+    (pair (carryOut n) (highTwo (highPart (doubleWord n)))) (highThree n)
+    (fun j => pair (carryOut n) (carryPair (doubleWord n) @ j))
+    (topWord n b0)

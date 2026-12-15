@@ -1,0 +1,6 @@
+-- Observing the complete heap rules out writes to the source and
+-- to every disjoint frame. The second flag counts no stores.
+def wordsLaw : (h : Heap) -> (k : Key) -> (n : U64) -> (source : Readable h k n) ->
+  Path (Prod U64 (Prod Bit Heap))
+    (wordResult h k n source) (pair (sumPrefix (sequenceAt h k) n) (pair b0 h)) :=
+  fun h k n source j => pair (scanResult (sequenceAt h k) n @ j) (pair b0 h)

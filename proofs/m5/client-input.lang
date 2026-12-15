@@ -1,0 +1,3 @@
+-- Inhabit all preconditions of the successful client at once.
+def clientExample : ClientInputs exampleHeap exampleHistory exampleDst exampleSrc one64 :=
+  pair smallPositive (pair exampleRead (pair sourceIssued destinationFresh))

@@ -1,0 +1,19 @@
+-- Read the chosen lane, the other lane, then both lanes of the other
+-- half. Each of the four permutations is checked by elimination.
+def otherLane : (A : Type 0) -> Quad A -> W2 -> A :=
+  fun A q k => read4 A q (pair (bitNot (first k)) (second k))
+def otherHalf : (A : Type 0) -> Quad A -> W2 -> Prod A A :=
+  fun A q k => lane (Prod A A) q (bitNot (second k))
+def views : (A : Type 0) -> Quad A -> W2 -> Quad A :=
+  fun A q k => pair (pair (read4 A q k) (otherLane A q k)) (otherHalf A q k)
+def observedWrite : (A : Type 0) -> Quad A -> W2 -> A -> Quad A :=
+  fun A q k x => pair (pair x (otherLane A q k)) (otherHalf A q k)
+def SlotCase : (A : Type 0) -> Quad A -> A -> Bit -> Bit -> Type 0 :=
+  fun A q x l h => Path (Quad A)
+    (views A (put4 A q (pair l h) x) (pair l h))
+    (observedWrite A q (pair l h) x)
+def checkHigh : (A : Type 0) -> (q : Quad A) -> (x : A) ->
+  (l h : Bit) -> SlotCase A q x l h :=
+  fun A q x l h => elimBit (fun t => SlotCase A q x l t)
+    (elimBit (fun t => SlotCase A q x t b0) refl refl l)
+    (elimBit (fun t => SlotCase A q x t b1) refl refl l) h

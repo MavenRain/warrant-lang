@@ -1,0 +1,12 @@
+-- The return projection reads the accumulator, input block and
+-- disjoint frame from the completed loop state.
+def blockObserve : BlockState -> Prod U64 (Prod Block4 Frame) :=
+  fun s => pair (second (first s)) (second s)
+def blockEvaluation : (b : Block4) -> (n : U64) -> FitsBlock n -> (f : Frame) ->
+  Sigma (s : BlockState)
+    (Sigma (r : Exits BlockState (blockTest n) blockStep (blockStart b f) s)
+      (Prod (Halts BlockState (blockTest n) blockStep (blockStart b f)) (BlockSafety b n f))) :=
+  fun b n h f => pack (blockEnd b n f) (blockExecution b n h f)
+def blockResult : (b : Block4) -> (n : U64) -> FitsBlock n ->
+  Frame -> Prod U64 (Prod Block4 Frame) :=
+  fun b n h f => blockObserve (witness (blockEvaluation b n h f))

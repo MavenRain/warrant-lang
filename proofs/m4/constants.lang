@@ -1,0 +1,7 @@
+def slot4 : U64 -> W2 := fun i => first (first (first (first (first i))))
+def slotWord : W2 -> U64 :=
+  fun k => pair (pair (pair (pair (pair k zero2) zero4) zero8) zero16) zero32
+def two64 : U64 := slotWord slotTwo
+def three64 : U64 := slotWord slotThree
+def four64 : U64 := pair (pair (pair (pair (pair zero2 one2) zero4) zero8) zero16) zero32
+def BelowFour : U64 -> Type 0 := fun i => Path Bit (less64 i four64) b1

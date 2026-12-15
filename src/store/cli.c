@@ -9,6 +9,7 @@ static int usage(void) {
         "       langc --db FILE c-update ROOT FILE --expect GOAL [--repair SOURCE]\n"
         "       langc --db FILE flow-add ROOT FILE [--spec SPEC] --expect GOAL\n"
         "       langc --db FILE flow-update ROOT FILE [--spec SPEC] --expect GOAL [--repair SOURCE]\n"
+        "       mem-add and mem-update take the same arguments as flow-add and flow-update.\n"
         "       langc --db FILE query ROOT c-record NAME\n"
         "       langc --db FILE query ROOT dump\n"
         "       langc --db FILE query ROOT (name|type|refs|callers|dependents|evidence) NAME\n"
@@ -50,10 +51,11 @@ static int command(Store *s, int argc, char **argv) {
   int query=!strcmp(op,"query"), save=!strcmp(op,"export");
   int add=!strcmp(op,"add"), update=!strcmp(op,"update"), rename=!strcmp(op,"rename");
   int flow=!strcmp(op,"flow-add") || !strcmp(op,"flow-update");
-  int cadd=!strcmp(op,"c-add") || !strcmp(op,"flow-add");
-  int cupdate=!strcmp(op,"c-update") || !strcmp(op,"flow-update");
+  int memory=!strcmp(op,"mem-add") || !strcmp(op,"mem-update");
+  int cadd=!strcmp(op,"mem-add") || !strcmp(op,"c-add") || !strcmp(op,"flow-add");
+  int cupdate=!strcmp(op,"mem-update") || !strcmp(op,"c-update") || !strcmp(op,"flow-update");
   const char *spec=NULL;
-  if (flow && argc>=8 && !strcmp(argv[6],"--spec")) {
+  if ((memory || flow) && argc>=8 && !strcmp(argv[6],"--spec")) {
     spec=argv[7];
     memmove(argv+6,argv+8,(size_t)(argc-7)*sizeof *argv);
     argc-=2;
@@ -93,6 +95,7 @@ static int command(Store *s, int argc, char **argv) {
         s->claim->goal_file=argv[7];
         s->claim->c_source=s->claim->to_store=1;
         s->claim->flow=flow;
+        s->claim->memory=memory;
         s->claim->spec_file=spec;
       }
       read_submission(s,argv[5],add || cadd,s->claim ? 0 : argc-6,argv+6);

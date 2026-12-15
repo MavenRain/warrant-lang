@@ -1,0 +1,15 @@
+-- Compare a single distinguishing bit before unfolding word arithmetic.
+def nonzeroAt : (observe : U64 -> Bit) -> Path Bit (observe zero64) b0 ->
+  (n : U64) -> Path Bit (observe n) b1 -> Nonzero n :=
+  fun observe clear n set => splitTest (Nonzero n) (equal64 n zero64)
+    (fun diff => diff)
+    (fun eq => absurdBit Bit (equal64 n zero64) b0
+      (compose Bit b0 (observe zero64) b1 (invert Bit (observe zero64) b0 clear)
+        (compose Bit (observe zero64) (observe n) b1
+          (fun j => observe (invert U64 n zero64 (equalSound n zero64 eq) @ j)) set)))
+def aboveZero : (n : U64) -> Nonzero n -> Path Bit (less64 zero64 n) b1 :=
+  fun n nz => splitTest (Path Bit (less64 zero64 n) b1) (less64 zero64 n)
+    (fun no => absurdBit Bit (less64 zero64 n) b1
+      (compose Bit b0 (equal64 n zero64) b1 (invert Bit (equal64 n zero64) b0 nz)
+        (equalComplete n zero64 (stopIndex n zero64 (floor64 n) no))))
+    (fun yes => yes)

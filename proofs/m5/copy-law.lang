@@ -1,0 +1,10 @@
+-- Equality includes the effective type and initialization mask.
+-- Observe any destination element, the source and an arbitrary frame.
+def copyLaw : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  (pos : Nonzero n) -> (read : Readable h s n) -> (apart : Separate (first d) (first s)) ->
+  (j frame : U64) -> Path Bit (less64 j n) b1 -> Separate (first d) frame ->
+  Path (Prod Cell (Prod Cells Cells))
+    (copyView (copyResult h d s n pos read apart) (first d) (first s) j frame)
+    (pair (h (first s) j) (pair (h (first s)) (h frame))) :=
+  fun h d s n pos read apart j frame insideBound outside =>
+    copyObserved h d s n pos read apart j frame insideBound outside

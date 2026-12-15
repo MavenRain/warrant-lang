@@ -1,0 +1,52 @@
+-- Each stage carries its true program counter. Only the accumulator
+-- is allowed to wrap. The unrolled expression omits the initial zero.
+def AtSum : Words -> U64 -> U64 -> Type 0 :=
+  fun xs n v => Path QR (scanSeries xs n) (pair n v)
+def baseSum : (xs : Words) -> AtSum xs zero64 zero64 :=
+  fun xs j => first (endpoints64 QR (scanStep xs) startPair @ j)
+def stepSum : (xs : Words) -> (n v : U64) -> Path Bit (overflow n one64) b0 ->
+  AtSum xs n v -> AtSum xs (increment n) (add64 v (xs n)) :=
+  fun xs n v ok before => compose QR (scanSeries xs (increment n))
+    (scanStep xs (scanSeries xs n)) (nextState xs n v)
+    (tickNext n ok QR (scanStep xs) startPair)
+    (fun j => scanStep xs (before @ j))
+def moveSum : (xs : Words) -> (n k v : U64) ->
+  Path wordAndBit (successor n) (pair k b0) -> AtSum xs n v ->
+  AtSum xs k (add64 v (xs n)) :=
+  fun xs n k v step before => transp
+    (fun j => AtSum xs (first (step @ j)) (add64 v (xs n))) bot
+    (stepSum xs n v (fun j => second (step @ j)) before)
+def firstSum : (xs : Words) -> (a b : U64) -> Path U64 zero64 a ->
+  Path wordAndBit (successor a) (pair b b0) -> AtSum xs b (xs a) :=
+  fun xs a b init step => compose QR (scanSeries xs b) (pair b (add64 zero64 (xs a)))
+    (pair b (xs a))
+    (moveSum xs a b zero64 step
+      (transp (fun j => AtSum xs (init @ j) zero64) bot (baseSum xs)))
+    (fun j => pair b (first (zeroFirst (xs a) @ j)))
+def FourTerms : Words -> U64 -> U64 -> U64 -> U64 -> U64 -> Type 0 :=
+  fun xs a b c d e => Path U64 (sumPrefix xs e)
+    (add64 (add64 (add64 (xs a) (xs b)) (xs c)) (xs d))
+def unroll : (xs : Words) -> (a b c d e : U64) -> Path U64 zero64 a ->
+  Path (Quad wordAndBit)
+    (pair (pair (successor a) (successor b)) (pair (successor c) (successor d)))
+    (pair (pair (pair b b0) (pair c b0)) (pair (pair d b0) (pair e b0))) ->
+  FourTerms xs a b c d e :=
+  fun xs a b c d e init h j => second
+    (moveSum xs d e (add64 (add64 (xs a) (xs b)) (xs c)) (fun k => second (second (h @ k)))
+      (moveSum xs c d (add64 (xs a) (xs b)) (fun k => first (second (h @ k)))
+        (moveSum xs b c (xs a) (fun k => second (first (h @ k)))
+          (firstSum xs a b init (fun k => first (first (h @ k)))))) @ j)
+def atConstants : (xs : Words) -> (a b c d e : U64) ->
+  Path (Prod (Quad U64) U64)
+    (pair (pair (pair a b) (pair c d)) e)
+    (pair (pair (pair zero64 one64) (pair two64 three64)) four64) ->
+  FourTerms xs a b c d e -> FourTerms xs zero64 one64 two64 three64 four64 :=
+  fun xs a b c d e h run => transp (fun j => FourTerms xs
+    (first (first (first (h @ j)))) (second (first (first (h @ j))))
+    (first (second (first (h @ j)))) (second (second (first (h @ j))))
+    (second (h @ j))) bot run
+def fourSteps : (xs : Words) -> FourTerms xs zero64 one64 two64 three64 four64 :=
+  fun xs => atConstants xs (as64 zero4) (as64 one4) (as64 (pair slotTwo zero2))
+    (as64 (pair slotThree zero2)) (as64 (pair zero2 one2)) refl
+    (unroll xs (as64 zero4) (as64 one4) (as64 (pair slotTwo zero2))
+      (as64 (pair slotThree zero2)) (as64 (pair zero2 one2)) refl literalSteps)

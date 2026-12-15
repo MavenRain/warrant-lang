@@ -16,8 +16,8 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S6 changes the rule inventory and embedded input digest. The M0,
-R3 and M1 goals are unchanged. The theorem identity includes the
+S7 changes the rule inventory and embedded input digest. The M0,
+R3 and M1 through M3 goals are unchanged. The theorem identity includes the
 rule inventory. Use fresh records with the independent goals. A
 record from another release is stale even if the statement agrees.
 
@@ -248,6 +248,52 @@ complete records and all four printed identities. Check for
 `search=0`. A changed callee, guard, sidecar or proof requires
 fresh verification. Lowering `--fuel` or `--conversion` can leave
 the result open. It supplies no evidence against the claim.
+
+## Memory records
+
+Start with `make build`, `make check-pins` and `make check-profile`.
+The [ledger](MEMORY.md) lists the sources, required sidecars and
+claim names for [M4](../kernel/goals/m4) and [M5](../kernel/goals/m5).
+For example, inspect the block proof and the two reserve outcomes.
+
+```text
+build/langc mem-import test/m4/prefix.c --spec test/m4/prefix.spec
+build/langc mem-terms test/m4/prefix.c --spec test/m4/prefix.spec blockEdges
+build/langc mem-goal test/m4/prefix.c --spec test/m4/prefix.spec blockEdges
+build/langc mem-import test/m5/client.c --spec test/m5/client.spec
+build/langc mem-goal test/m5/client.c --spec test/m5/client.spec clientFailure
+build/langc mem-goal test/m5/client.c --spec test/m5/client.spec clientSuccess
+```
+
+Compare each goal with its independent pin before proposing a
+record. Inspect the original and expanded tokens, loop locations,
+grants, subobject bounds, lifetime transitions and checked terms.
+Verify the layout and external assumptions for the selected program.
+
+```text
+build/langc mem-prove test/m4/prefix.c --spec test/m4/prefix.spec --expect kernel/goals/m4/blockEdges.goal -o build/block.record
+build/langc mem-replay test/m4/prefix.c --spec test/m4/prefix.spec --expect kernel/goals/m4/blockEdges.goal --offline build/block.record
+build/langc mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientFailure.goal -o build/failure.record
+build/langc mem-replay test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientFailure.goal --offline build/failure.record
+build/langc mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientSuccess.goal -o build/success.record
+build/langc mem-replay test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientSuccess.goal --offline build/success.record
+```
+
+The `warrant-mm 1` prefix binds the release, profile, source,
+annotation digest or `none`, statement and limits. Rebuild the
+translation and the `closed-MM` contract from local inputs.
+The semantic digest includes the M1 and memory rules and the
+program's base library. The record carries the complete program
+with the selected law. Verify all of it. An edited annotation,
+changed layout, different proof or substituted branch is stale.
+An open safety obligation is not a counterexample.
+
+Run `make check-m4` and `make check-m5` in both fresh copies. Use
+`build/m4/STEM.record` and `build/m5/STEM.record` from the other
+copy with local source paths, checker, sidecars and pins. Exchange
+both ways. Compare all record bytes, theorem, goal, assumptions and
+dependencies. Require zero search. Neither the model grid nor a
+stored success authorizes skipping an offline check.
 
 ## Changing the release
 

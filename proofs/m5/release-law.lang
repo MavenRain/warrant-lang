@@ -1,0 +1,11 @@
+-- A completed release nulls the pointer, revokes access, keeps all
+-- prior history intact, erases the released view and leaves any
+-- disjoint caller frame unchanged.
+def releaseLaw : (a : Allocation) -> (ok : Releasable a) -> (frame : U64) ->
+  (apart : Separate (allocationId a) frame) ->
+  Path Retired
+    (retiredView (release a ok) frame)
+    (pair (pair nullWord (deadGrant (first (grantOf a))))
+      (pair (pair b1 (issuedNames a))
+            (pair rawWords (contentsOf a frame)))) :=
+  fun a ok frame apart => releaseFrame a ok frame apart

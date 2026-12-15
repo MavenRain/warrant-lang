@@ -1,0 +1,1 @@
+def liveNull : Path Bit (first nullWord) b1 := refl

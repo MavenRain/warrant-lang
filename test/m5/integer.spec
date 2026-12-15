@@ -1,0 +1,3 @@
+source d995c8a57732343cc253cb1d4410c87a0dd943ba674d2bacd62a4268e2d4aeb5
+requires end_words when-positive n live-aligned xs n
+ensures end_words end-or-unchanged

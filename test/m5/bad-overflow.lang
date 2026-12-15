@@ -1,0 +1,1 @@
+def maxAllocation : FitsBytes max64 := refl

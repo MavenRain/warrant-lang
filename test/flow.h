@@ -22,6 +22,14 @@
 #define PIN "kernel/goals/" STAGE "/"
 #define DB "--db",database
 #define CAP 4194305
+
+#ifdef MEMORY_TESTS
+#define FAMILY "mem-"
+#define RECEIPT "warrant-mm 1\n"
+#else
+#define FAMILY "flow-"
+#define RECEIPT "warrant-cf 1\n"
+#endif
 static char out[CAP],err[65536],bytes[CAP],other[CAP],dir[]="build/" STAGE "-run.XXXXXX";
 static char output[160],diagnostic[160],temporary[160],database[160];
 static FILE *logfile;
@@ -67,10 +75,10 @@ static void command(int status, const char *const *args) {
   int got;
   CHECK(waitpid(pid,&got,0)==pid && WIFEXITED(got));
   size_t n=load(output,out,sizeof out);
-  load(diagnostic,err,sizeof err);
+  size_t en=load(diagnostic,err,sizeof err);
   fprintf(logfile,"exit=%d bytes=%lu\n%.400s\n%s",WEXITSTATUS(got),(unsigned long)n,out,err);
   CHECK(!fflush(logfile));
-  CHECK(WEXITSTATUS(got)==status && !memchr(out,0,n));
+  CHECK(WEXITSTATUS(got)==status && !memchr(out,0,n) && !memchr(err,0,en));
 }
 
 static void begin(void) {
@@ -87,13 +95,16 @@ static void clean_dir(void) {
   DIR *d=opendir(dir);
   CHECK(d);
   struct dirent *e;
-  while ((e=readdir(d))) {
+  for (;;) {
+    errno=0;
+    e=readdir(d);
+    if (!e) break;
     if (!strcmp(e->d_name,".") || !strcmp(e->d_name,"..")) continue;
     char path[256];
     int n=snprintf(path,sizeof path,"%s/%s",dir,e->d_name);
     CHECK(n>0 && (size_t)n<sizeof path && !unlink(path));
   }
-  CHECK(!closedir(d) && !rmdir(dir));
+  CHECK(!errno && !closedir(d) && !rmdir(dir));
 }
 
 static void finish(void) {
@@ -123,25 +134,25 @@ static void check_subject(const Subject *s) {
   snprintf(record,sizeof record,BUILD "%s.record",s->stem);
   snprintf(terms,sizeof terms,BUILD "%s.lang",s->stem);
   snprintf(evidence,sizeof evidence,BUILD "%s.translation",s->stem);
-  FLOW(0,"flow-goal",s->source,s->spec,s->claim);
+  FLOW(0,FAMILY "goal",s->source,s->spec,s->claim);
   load(goal,bytes,sizeof bytes);
   CHECK(!strcmp(out,bytes));
-  FLOW(0,"flow-import",s->source,s->spec,NULL);
+  FLOW(0,FAMILY "import",s->source,s->spec,NULL);
   HAS(s->anchor);
   HAS("profile darwin-arm64-c11 ");
   save(evidence,out,strlen(out));
-  FLOW(0,"flow-terms",s->source,s->spec,s->claim);
+  FLOW(0,FAMILY "terms",s->source,s->spec,s->claim);
   HAS(s->claim);
   save(terms,out,strlen(out));
   CLI(0,"check",terms);
   CHECK(!strcmp(out,"ok\n"));
-  FLOW(0,"flow-prove",s->source,s->spec,"--expect",goal,"-o",record);
+  FLOW(0,FAMILY "prove",s->source,s->spec,"--expect",goal,"-o",record);
   CHECK(!strncmp(out,"PROVED ",7) && strlen(out)<sizeof receipt);
   HAS(s->claim); HAS(" theorem="); HAS(" goal="); HAS(" assumptions="); HAS(" dependencies=");
   DIAG("record_bytes="); DIAG("steps="); DIAG("conversions="); DIAG("arena_bytes="); DIAG("search=0");
   strcpy(receipt,out);
   load(record,bytes,sizeof bytes);
-  CHECK(!strncmp(bytes,"warrant-cf 1\n",13));
+  CHECK(!strncmp(bytes,RECEIPT,13));
   const char *ann=strstr(bytes,"\nannotations ");
   CHECK(ann!=NULL);
   if (s->spec) CHECK(strspn(ann+13,"0123456789abcdef")==64 && ann[13+64]=='\n');
@@ -150,7 +161,7 @@ static void check_subject(const Subject *s) {
   CHECK(strstr(bytes,other));
   load(evidence,other,sizeof other);
   CHECK(strstr(bytes,other));
-  FLOW(0,"flow-replay",s->source,s->spec,"--expect",goal,"--offline",record);
+  FLOW(0,FAMILY "replay",s->source,s->spec,"--expect",goal,"--offline",record);
   CHECK(!strcmp(out,receipt));
   DIAG("search=0");
   ++proofs;
@@ -161,7 +172,10 @@ static void corpus(const Subject *cases, unsigned count) {
   CHECK(d);
   struct dirent *e;
   unsigned n=0;
-  while ((e=readdir(d))) {
+  for (;;) {
+    errno=0;
+    e=readdir(d);
+    if (!e) break;
     if (!strcmp(e->d_name,".") || !strcmp(e->d_name,"..")) continue;
     ++n;
     unsigned hits=0;
@@ -172,13 +186,13 @@ static void corpus(const Subject *cases, unsigned count) {
     }
     CHECK(hits==1);
   }
-  CHECK(!closedir(d) && n==count);
+  CHECK(!errno && !closedir(d) && n==count);
   for (unsigned i=0;i<count;i++) check_subject(&cases[i]);
 }
 
 static void refuse_import(const char *src, const char *spec, const char *status,
                           const char *position, const char *why) {
-  FLOW(1,"flow-import",src,spec,NULL);
+  FLOW(1,FAMILY "import",src,spec,NULL);
   CHECK(!strcmp(out,status));
   DIAG(position); DIAG(why);
 }

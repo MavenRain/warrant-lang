@@ -1,0 +1,4 @@
+def exampleTest : U64 -> Flags := fun n => pair (equal64 n zero64) (sizeOverflow n)
+def lastDigit : U64 -> Bit := fun x => first (first (first (first (first (first x)))))
+def oddPositive : (n : U64) -> Path Bit (lastDigit n) b1 -> Nonzero n :=
+  nonzeroAt lastDigit refl

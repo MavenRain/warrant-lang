@@ -1,0 +1,13 @@
+-- Positive lengths take the loop. The execution certificate combines
+-- the exact exit, termination, checked access to both grants and the
+-- separation needed to run the body on its two local views.
+def copyExecution : (h : Heap) -> (d s : Key) -> (n : U64) ->
+  Nonzero n -> Readable h s n -> Separate (first d) (first s) ->
+  Sigma (e : Exits CopyState (copyTest n) (copyStep (h (first s))) (copyStart (h (first d)))
+           (copyEnd (h (first d)) (h (first s)) n))
+    (Prod (Halts CopyState (copyTest n) (copyStep (h (first s))) (copyStart (h (first d))))
+      (CopyAccess h d s n)) :=
+  fun h d s n pos read apart => pack
+    (copyExits (h (first d)) (h (first s)) n)
+    (pair (copyHalts (h (first d)) (h (first s)) n)
+          (accessPair h d s n pos read apart))

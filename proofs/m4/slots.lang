@@ -1,0 +1,20 @@
+-- Low word first, low bit first. Array conversion is local to a
+-- single checked subscript. Select a half, then a lane in that half.
+def lane : (A : Type 0) -> Prod A A -> Bit -> A :=
+  fun A ab k => pick A k (second ab) (first ab)
+def read4 : (A : Type 0) -> Quad A -> W2 -> A :=
+  fun A q k => lane A (lane (Prod A A) q (second k)) (first k)
+def putLane : (A : Type 0) -> Prod A A -> Bit -> A -> Prod A A :=
+  fun A ab k x => pick (Prod A A) k (pair (first ab) x) (pair x (second ab))
+def put4 : (A : Type 0) -> Quad A -> W2 -> A -> Quad A :=
+  fun A q k x => putLane (Prod A A) q (second k)
+    (putLane A (lane (Prod A A) q (second k)) (first k) x)
+def marked : Quad Bit -> W2 -> Quad Bit := fun m k => put4 Bit m k b1
+def initialize : Automatic -> W2 -> Automatic :=
+  fun a k => pair (first a) (marked (second a) k)
+def accessBits : Automatic -> Quad Bit -> W2 -> Bit -> Prod Bit Bit :=
+  fun a extent k reading =>
+    pair (bitAnd (second (first a)) (read4 Bit extent k))
+         (pick Bit reading (read4 Bit (second a) k) b1)
+def slotTwo : W2 := pair b0 b1
+def slotThree : W2 := pair b1 b1

@@ -1,0 +1,5 @@
+-- The permitted byte count is mathematically eight repetitions of
+-- n units. No bounded host natural is used to establish this fact.
+def exactBytes : (n : U64) -> FitsBytes n -> (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s (byteCount n) z) (eightActions A (decode64 A s n) z) :=
+  fun n fits A s z => byteProof n (noCarries n fits) A s z

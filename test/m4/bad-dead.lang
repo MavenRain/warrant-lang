@@ -1,0 +1,3 @@
+def deadRead : Path (Prod Bit Bit)
+  (accessBits (pair (retire (openObject 1 allSlots)) allSlots) allSlots zero2 b1)
+  (pair b1 b1) := refl

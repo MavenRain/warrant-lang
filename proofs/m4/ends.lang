@@ -1,0 +1,26 @@
+-- Both endpoints of the prefix range. Compare the actual four reads
+-- to the separate straight-line definition, including modular wrap,
+-- and project input-block and frame preservation from the loop exit.
+def blockEdgeResult : (b : Block4) -> (n : U64) -> (h : FitsBlock n) -> (f : Frame) ->
+  Path (Prod U64 (Prod Block4 Frame))
+    (blockResult b n h f) (pair (sumPrefix (asSequence b) n) (pair b f)) :=
+  fun b n h f j => first (blockPrefix b n h f
+    (witness (blockEvaluation b n h f))
+    (witness (payload (blockEvaluation b n h f))) @ j)
+def blockEdges : (b : Block4) -> (f : Frame) ->
+  Path (Prod (Prod U64 (Prod Block4 Frame)) (Prod U64 (Prod Block4 Frame)))
+    (pair (blockResult b zero64 emptyFits f) (blockResult b four64 fullFits f))
+    (pair (pair zero64 (pair b f)) (pair (fourExpression b) (pair b f))) :=
+  fun b f j =>
+    pair (compose (Prod U64 (Prod Block4 Frame))
+           (blockResult b zero64 emptyFits f)
+           (pair (sumPrefix (asSequence b) zero64) (pair b f))
+           (pair zero64 (pair b f))
+           (blockEdgeResult b zero64 emptyFits f)
+           (fun k => pair (emptyBlock b @ k) (pair b f)) @ j)
+         (compose (Prod U64 (Prod Block4 Frame))
+           (blockResult b four64 fullFits f)
+           (pair (sumPrefix (asSequence b) four64) (pair b f))
+           (pair (fourExpression b) (pair b f))
+           (blockEdgeResult b four64 fullFits f)
+           (fun k => pair (fullBlock b @ k) (pair b f)) @ j)

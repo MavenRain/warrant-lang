@@ -1,0 +1,14 @@
+-- Physical slots are numbered low bit first. A short local array has
+-- false extent bits for missing slots. Padding has no slot.
+def Quad : Type 0 -> Type 0 :=
+  fun A => Prod (Prod A A) (Prod A A)
+def uniform : (A : Type 0) -> A -> Quad A :=
+  fun A x => pair (pair x x) (pair x x)
+def Block4 : Type 0 := Prod U8 (Quad U64)
+def visible : Prod Block4 U64 -> Block4 := fun representation => first representation
+def blankMask : Quad Bit := uniform Bit b0
+def allSlots : Quad Bit := uniform Bit b1
+def Automatic : Type 0 := Prod (Prod Nat Bit) (Quad Bit)
+def openObject : Nat -> Quad Bit -> Automatic :=
+  fun id mask => pair (pair id b1) mask
+def retire : Automatic -> Prod Nat Bit := fun a => pair (first (first a)) b0

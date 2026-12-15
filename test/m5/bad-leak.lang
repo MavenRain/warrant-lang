@@ -1,0 +1,2 @@
+def stillOwned : (a : Allocation) -> (ok : Releasable a) ->
+  Path Bit (first (returnedPtr (release a ok))) b1 := fun a ok => refl

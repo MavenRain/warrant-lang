@@ -1,0 +1,2 @@
+def failedSuccess : (h : Heap) -> (used : History) ->
+  Path Bit (first (returnedPtr (failedReserve h used))) b1 := fun h used => refl

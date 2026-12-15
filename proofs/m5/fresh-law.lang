@@ -1,0 +1,5 @@
+-- A successful reserve consumes an unused identity. In particular
+-- the new object is separate from every previously issued name.
+def freshLaw : (used : History) -> (fresh old : U64) ->
+  Fresh used fresh -> Issued used old -> Path Bit (equal64 fresh old) b0 :=
+  fun used fresh old never before => freshApart used fresh old never before
