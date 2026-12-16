@@ -1,0 +1,48 @@
+-- Implement the *specification* of multiplication by iteration.
+-- Each outgoing bit remains visible. decode64 works for every action,
+-- including the action of adding y with a sticky overflow flag.
+def Acc : Type 0 := Prod U64 Bit
+def carryStep : U64 -> End Acc :=
+  fun y w => pair (add64 y (first w)) (bitOr (second w) (overflow y (first w)))
+def startAcc : Acc := pair zero64 b0
+def multiply : U64 -> U64 -> Acc := fun x y => decode64 Acc (carryStep y) x startAcc
+def neither : (a b : Bit) -> Path Bit (bitOr a b) b0 -> Path Flags (pair a b) (pair b0 b0) :=
+  fun a b => elimBit (fun u => Path Bit (bitOr u b) b0 -> Path Flags (pair u b) (pair b0 b0))
+    (elimBit (fun v => Path Bit (bitOr b0 v) b0 -> Path Flags (pair b0 v) (pair b0 b0))
+      (fun p => refl) (fun p i => pair b0 (p @ i)) b)
+    (elimBit (fun v => Path Bit (bitOr b1 v) b0 -> Path Flags (pair b1 v) (pair b0 b0))
+      (fun p i => pair (p @ i) b0) (fun p i => pair (p @ i) (p @ i)) b) a
+
+-- Separate the action and the accumulator so the same invariant
+-- transports along their two successor equations in a single step.
+def Represents : (A : Type 0) -> End A -> A -> A -> Acc -> Type 0 :=
+  fun A s z n w => Path Bit (second w) b0 -> Path A n (decode64 A s (first w) z)
+def representsNext : (y : U64) -> (A : Type 0) -> (s : End A) -> (z n : A) ->
+  (w : Acc) -> Represents A s z n w ->
+  Represents A s z (decode64 A s y n) (carryStep y w) :=
+  fun y A s z n w ih fits => compose A (decode64 A s y n)
+    (decode64 A s y (decode64 A s (first w) z)) (decode64 A s (add64 y (first w)) z)
+    (fun i => decode64 A s y (ih
+      (fun j => first (neither (second w) (overflow y (first w)) fits @ j)) @ i))
+    (addExact y (first w)
+      (fun j => second (neither (second w) (overflow y (first w)) fits @ j)) A s z)
+def transportRep : (A : Type 0) -> (s : End A) -> (z n m : A) -> (w v : Acc) ->
+  Path A n m -> Path Acc w v -> Represents A s z m v -> Represents A s z n w :=
+  fun A s z n m w v p q h => transp (fun i => Represents A s z
+    (invert A n m p @ i) (invert Acc w v q @ i)) bot h
+def productExact : (y : U64) -> (A : Type 0) -> (s : End A) -> (z : A) -> (x : U64) ->
+  Represents A s z (decode64 A (decode64 A s y) x z) (multiply x y) :=
+  fun y A s z => wordInduction
+    (fun x => Represents A s z (decode64 A (decode64 A s y) x z) (multiply x y))
+    (transportRep A s z (decode64 A (decode64 A s y) zero64 z) z
+      (multiply zero64 y) startAcc
+      (fun i => first (endpoints64 A (decode64 A s y) z @ i))
+      (fun i => first (endpoints64 Acc (carryStep y) startAcc @ i))
+      (fun fits => invert A (decode64 A s zero64 z) z (fun i => first (endpoints64 A s z @ i))))
+    (fun x bound ih => transportRep A s z
+      (decode64 A (decode64 A s y) (increment x) z)
+      (decode64 A s y (decode64 A (decode64 A s y) x z))
+      (multiply (increment x) y) (carryStep y (multiply x y))
+      (tickNext x bound A (decode64 A s y) z)
+      (tickNext x bound Acc (carryStep y) startAcc)
+      (representsNext y A s z (decode64 A (decode64 A s y) x z) (multiply x y) ih))

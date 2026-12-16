@@ -30,6 +30,9 @@ allocation must be released before the copy client returns.
 
 The checker imports [closed C11 fragments](docs/RELEASE.md#coverage). It verifies
 cubical proofs and checks bounds before it emits scalar Wasm.
+The [checked launcher](docs/WASM.md) validates the exact module,
+export and argument bytes and reserves the execution resources.
+The executable fragment accepts Warrant source only.
 The [definition store](docs/STORE.md) keeps checked versions and their
 proofs in SQLite. An edit that breaks a proof leaves the previous root
 in place. The [R3 examples](docs/R3.md) show which observations a
@@ -47,7 +50,7 @@ zero-knowledge proofs of executions without lattice assumptions.
 | Replay a proof today | This checkout | Check the sum and carry of a one-bit adder together. |
 | Check a history summary | This checkout | Parity survives adding a prefix and a suffix. Exact count distinguishes zero events from two. |
 | Change a checked definition | This checkout | Query its callers, try an edit and retrieve the failing obligation by key. |
-| Try bounded arithmetic today | This checkout | Compare a capped `addPrice` in the evaluator and Wasm. |
+| Try bounded arithmetic today | [Checked Wasm](docs/WASM.md) | Compare a capped `addPrice` in the evaluator, common machine and launcher. |
 | Check a claim about C11 | This checkout and the [pinned host](PIN) | Reprocess the C files and replay the carry theorem offline. |
 | Review a guard or loop | This checkout and the [flow rules](docs/FLOW.md) | Locate a missing premise or replay a sum proof with its sidecar. |
 | Check a memory claim | The [memory rules](docs/MEMORY.md) | Inspect a region contract and replay allocation failure or success. |
@@ -72,7 +75,11 @@ build/langc prove test/kernel/adder.lang --expect kernel/goals/adder.goal -o bui
 build/langc replay test/kernel/adder.lang --expect kernel/goals/adder.goal --offline build/adder.record
 build/langc bounds proofs/safe.lang
 build/langc eval proofs/safe.lang addPrice 19 23
+build/langc machine proofs/safe.lang addPrice 19 23
 build/langc build proofs/safe.lang -o build/safe.wasm
+build/langc entry proofs/safe.lang addPrice ww:w -o build/price.entry
+build/langc pack proofs/safe.lang addPrice ww:w -o build/price.in 19 23
+build/langc launch proofs/safe.lang addPrice ww:w --expect build/price.entry --module build/safe.wasm --input build/price.in
 wasm-validate build/safe.wasm
 node test/run-wasm.mjs build/safe.wasm addPrice 19 23
 make check-store
@@ -89,6 +96,7 @@ make check-m5
 make check-m6
 make check-m7
 make check-corpus
+make check-s9
 make check
 ```
 
@@ -109,9 +117,13 @@ build/langc c-replay test/m1/bad-source.c --expect kernel/goals/m1/zeroWitness.g
 ```
 
 [The program](proofs/safe.lang) caps each price at 100 before adding.
-Both runs print `42`. The compiler checks every export on all unsigned
-64-bit inputs. The Node call is a smoke test. Reserving real resources
-before entry belongs to the S9 loader. The original uncapped addition
+The evaluator, common machine and Node smoke test print `42`.
+The launcher prints `RETURN 42` and the encoded response. It checks
+the two unsigned words and the result schema `ww:w` against the
+chosen export. A refused launch has no response. See [the entry
+guide](docs/WASM.md) for status values, limits and host assumptions.
+The compiler checks every export on all unsigned 64-bit inputs.
+The original uncapped addition
 in `examples/entries.lang` is refused by M0. The separate S1 comparison
 still tests the old kit's matching traps.
 

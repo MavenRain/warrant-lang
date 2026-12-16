@@ -1,0 +1,60 @@
+-- A borrow out of a-a is impossible. The low half passes no borrow
+-- to the high half. Keep both results of the operation.
+def SelfDiff : (W : Type 0) -> Step W -> W -> Type 0 :=
+  fun W f z => (x : W) -> Path (Prod W Bit) (f x x b0) (pair z b0)
+def selfTwice : (W : Type 0) -> (f : Step W) -> (z : W) -> SelfDiff W f z ->
+  SelfDiff (Prod W W) (ripple W f) (pair z z) :=
+  fun W f z p x => compose (Prod (Prod W W) Bit)
+    (ripple W f x x b0) (stitch W (pair z b0) (f (second x) (second x) b0))
+    (pair (pair z z) b0)
+    (fun i => stitch W (p (first x) @ i)
+      (f (second x) (second x) (second (p (first x) @ i))))
+    (fun i => stitch W (pair z b0) (p (second x) @ i))
+def self8 : SelfDiff U8 (minus U8 (witness block8)) zero8 :=
+  selfTwice W4 (minus W4 (witness block4)) zero4
+    (selfTwice W2 (minus W2 (witness block2)) zero2
+      (selfTwice Bit subtractBit b0
+        (fun x => elimBit (fun t => Path Flags (subtractBit t t b0) (pair b0 b0))
+          refl refl x)))
+def self64 : SelfDiff U64 (minus U64 (witness block64)) zero64 :=
+  selfTwice U32 (minus U32 (witness block32)) zero32
+    (selfTwice U16 (minus U16 (witness block16)) zero16
+      (selfTwice U8 (minus U8 (witness block8)) zero8 self8))
+def orderedDiff : (x y : U64) -> Path Bit (atMost64 x y) b0 -> Path Bit (less64 x y) b0 :=
+  fun x y h => elimBit (fun b => (Path Bit b b1 -> Path Bit (atMost64 x y) b1) ->
+      Path Bit b b0)
+    (fun yes => refl)
+    (fun yes => compose Bit b1 (atMost64 x y) b0
+      (invert Bit (atMost64 x y) b1 (yes refl)) h)
+    (less64 x y) (monoTwice U32 (witness block32) mono32 x y)
+def satSub64 : U64 -> U64 -> U64 :=
+  fun x y => pick U64 (atMost64 x y) zero64 (sub64 x y)
+def subtractSplit : (x y : U64) -> (b : Bit) -> Path Bit (atMost64 x y) b ->
+  Path (Prod U64 Bit) (minus U64 (witness block64) (pick U64 b y x) y b0)
+    (pair (pick U64 b zero64 (sub64 x y)) b0) :=
+  fun x y b => elimBit (fun t => Path Bit (atMost64 x y) t -> Path (Prod U64 Bit)
+    (minus U64 (witness block64) (pick U64 t y x) y b0)
+    (pair (pick U64 t zero64 (sub64 x y)) b0))
+    (fun h i => pair (sub64 x y) (orderedDiff x y h @ i))
+    (fun h => self64 y) b
+
+-- Retain the exact i32 comparison result, its full-width nonzero bit and extended word.
+def i32Flag : Bit -> U32 := fun b => pick U32 b one32 zero32
+def CompareResult : Type 0 := Prod (Prod U32 Bit) U64
+def compareOutput : U32 -> CompareResult :=
+  fun u => pair (pair u (nonZero32 u)) (widen32 u)
+def retainFlag : (b : Bit) ->
+  Path CompareResult (compareOutput (i32Flag b)) (pair (pair (i32Flag b) b) (flag b)) :=
+  fun b => elimBit (fun t =>
+    Path CompareResult (compareOutput (i32Flag t)) (pair (pair (i32Flag t) t) (flag t)))
+    refl refl b
+
+def addExact : (x y : U64) -> Path Bit (overflow x y) b0 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s x (decode64 A s y z)) (decode64 A s (add64 x y) z) :=
+  fun x y fits A s z => compose A
+    (decode64 A s x (decode64 A s y z))
+    (decode64 A s (add64 x y) (tick A (base64 A s) (overflow x y) z))
+    (decode64 A s (add64 x y) z)
+    (exactSum x y A s z)
+    (removeTick A (base64 A s) (decode64 A s (add64 x y)) (overflow x y) fits z)

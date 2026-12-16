@@ -1,0 +1,4 @@
+def badProgram : Path (Observed U64 Bit Bit)
+  (projectFrame U64 Bit Bit
+    (lowerTerm U64 U64 sameWord sameWord (scalarWord one64) Bit Bit bitNot b0 zeroScratch b0))
+  (pair (pair one64 b0) b0) := refl

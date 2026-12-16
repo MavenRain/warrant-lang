@@ -1,5 +1,7 @@
 /* Internal proof terms and the bounded entry fragment share a checker. */
 #define _POSIX_C_SOURCE 200809L
+#include <errno.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -7,6 +9,7 @@
 #include "front/front.h"
 #include "kernel/entry.h"
 #include "kernel/replay.h"
+#include "launch/launch.h"
 #include "m1/m1.h"
 #include "flow/flow.h"
 #include "mem/mem.h"
@@ -22,30 +25,73 @@ static int aliases(const struct stat *out, const char *path) {
 /* Rename only a complete file. Preserve the inputs on success or failure. */
 void publish_file(Kernel *k, const char *path, const void *bytes, size_t n) {
   struct stat out;
-  if (!stat(path,&out) && (!S_ISREG(out.st_mode) || aliases(&out,k->file) ||
-                            aliases(&out,k->goal_file) || aliases(&out,k->spec_file)))
-    refuse(k,"IO","need a regular destination distinct from the inputs");
+  if (!lstat(path,&out)) {
+    if (!S_ISREG(out.st_mode) || aliases(&out,k->file) ||
+        aliases(&out,k->goal_file) || aliases(&out,k->spec_file))
+      refuse(k,"IO","need a regular destination distinct from the inputs");
+  } else if (errno!=ENOENT) {
+    refuse(k,"IO","cannot inspect result destination");
+  }
   size_t len=strlen(path);
   char *tmp=allocate(k,len+sizeof ".XXXXXX");
   memcpy(tmp,path,len);
   memcpy(tmp+len,".XXXXXX",sizeof ".XXXXXX");
   int fd=mkstemp(tmp);
   if (fd<0) refuse(k,"IO","cannot create result file");
-  ssize_t written=write(fd,bytes,n);
-  if (close(fd) || written<0 || (size_t)written!=n || rename(tmp,path)) {
+  size_t written=0;
+  while (written<n) {
+    ssize_t chunk=write(fd,(const unsigned char *)bytes+written,n-written);
+    if (chunk<0) {
+      if (errno==EINTR) continue;
+      break;
+    }
+    if (!chunk) break;
+    written+=(size_t)chunk;
+  }
+  if (close(fd) || written!=n || rename(tmp,path)) {
     unlink(tmp);
     refuse(k,"IO","cannot finish result file");
   }
 }
 
-static void read_source(Kernel *k) {
+static void read_source(Kernel *k, int regular_only) {
   char *buf = allocate(k,SOURCE_MAX_BYTES+1);
-  FILE *f = fopen(k->file,"rb");
-  if (!f) refuse(k,"IO","cannot open program");
-  size_t n = fread(buf,1,SOURCE_MAX_BYTES+1,f);
-  int failed = ferror(f);
-  if (fclose(f) || failed) refuse(k,"IO","cannot read program");
-  if (n > SOURCE_MAX_BYTES) refuse(k,"IO_SIZE","file exceeds 1 MiB");
+  size_t n = 0;
+  if (regular_only) {
+    int fd = open(k->file,O_RDONLY|O_NONBLOCK);
+    if (fd<0) refuse(k,"IO","cannot open program");
+    struct stat info;
+    if (fstat(fd,&info) || !S_ISREG(info.st_mode) || info.st_size<0) {
+      (void)close(fd);
+      refuse(k,"IO","need a bounded regular program file");
+    }
+    if ((uint64_t)info.st_size>SOURCE_MAX_BYTES) {
+      (void)close(fd);
+      refuse(k,"IO_SIZE","file exceeds 1 MiB");
+    }
+    int ok = 1;
+    while (ok && n<=SOURCE_MAX_BYTES) {
+      ssize_t got = read(fd,buf+n,SOURCE_MAX_BYTES+1-n);
+      if (got<0) {
+        if (errno==EINTR) continue;
+        ok = 0;
+        break;
+      }
+      if (!got) break;
+      n += (size_t)got;
+    }
+    if (close(fd) || !ok || n!=(size_t)info.st_size) {
+      if (n>SOURCE_MAX_BYTES) refuse(k,"IO_SIZE","file exceeds 1 MiB");
+      refuse(k,"IO","cannot read complete regular program");
+    }
+  } else {
+    FILE *f = fopen(k->file,"rb");
+    if (!f) refuse(k,"IO","cannot open program");
+    n = fread(buf,1,SOURCE_MAX_BYTES+1,f);
+    int failed = ferror(f);
+    if (fclose(f) || failed) refuse(k,"IO","cannot read program");
+    if (n > SOURCE_MAX_BYTES) refuse(k,"IO_SIZE","file exceeds 1 MiB");
+  }
   if (memchr(buf,0,n)) refuse(k,"LEX_CHAR","embedded NUL");
   k->source = buf;
   k->source_len = n;
@@ -85,7 +131,7 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
                      !strcmp(k->diag.code,"IO") || !strcmp(k->diag.code,"CHECK_INTERNAL");
     return tool_error ? 2 : 1;
   }
-  read_source(k);
+  read_source(k,!r && entry_syntax(argc,argv));
   if (r) preflight(k,r);
   if (r && r->c_source) {
     Flow *f=r->flow ? flow_import(k,r) : NULL;
@@ -205,8 +251,13 @@ int main(int argc, char **argv) {
   } else if (bad_spec ||
              !((argc==3 && (!strcmp(argv[1],"check") || !strcmp(argv[1],"bounds"))) ||
                (argc>=4 && !strcmp(argv[1],"eval")) ||
-               (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")))) {
+               (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")) ||
+               entry_syntax(argc,argv))) {
     fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
+          "       langc machine FILE NAME [WORDS...] | entry FILE NAME SCHEMA -o ENTRY\n"
+          "       langc pack FILE NAME SCHEMA -o INPUT [WORDS...] | unpack FILE NAME SCHEMA OUTPUT\n"
+          "       langc launch FILE NAME SCHEMA --expect ENTRY --module MODULE --input INPUT\n"
+          "                    [--memory N] [--stack N] [--fuel N] [--native N]\n"
           "       langc c-import FILE | c-terms FILE [CLAIM] | c-eval FILE NAME [WORDS...]\n"
           "       langc c-bytes FILE | c-goal FILE NAME\n"
           "       langc flow-import FILE | flow-terms FILE [CLAIM] | flow-goal FILE NAME\n"

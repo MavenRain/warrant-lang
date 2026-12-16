@@ -1,0 +1,44 @@
+-- The suffix S can contain arbitrary suspended operands and scratch holds
+-- two private words. Pushing a leaf preserves both and charges one tick.
+def pushCorrect : (A : Type 0) -> (x : A) ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) ->
+  Path (Frame A S C) (pushValue A x S C step s l z) (pair (pair x s) (pair l (step z))) :=
+  fun A x S C step s l z => refl
+
+-- Concrete 10-instruction scratch-local saturating subtraction preserves
+-- the operand suffix, handles nested scratch writes, and matches satSub64.
+def binaryCorrect : (x y : U64) -> (m n : Price) -> (p q : Code U64) ->
+  Correct U64 x m p -> Correct U64 y n q ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) ->
+  Path (Observed U64 S C) (projectFrame U64 S C (subCode p q S C step s l z))
+    (pair (pair (satSub64 x y) s) (tenTicks C step (n C step (m C step z)))) :=
+  fun x y m n p q hp hq => subFrame x y m n p q hp hq
+
+-- Even when the test is constant the target runs both children. The
+-- first pushed arm is the b1 branch. Full-width 32-bit nonZero32 selects.
+def selectCorrect : (x y : U64) -> (b : Bit) -> (m n l : Price) ->
+  (p q test : Code U64) -> Correct U64 x m p -> Correct U64 y n q ->
+  Correct U64 (flag b) l test ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (sc : Scratch) -> (z : C) ->
+  Path (Observed U64 S C) (projectFrame U64 S C (selectCode p q test S C step s sc z))
+    (pair (pair (elimBit (fun a => U64) y x b) s)
+      (step (step (l C step (n C step (m C step z)))))) :=
+  fun x y b m n l p q test hp hq ht => selectFrame x y b m n l p q test hp hq ht
+
+-- Earlier, saturated calls run with fresh zeroed scratch and restore the
+-- caller's suffix and scratch locals on return. Account for call and end.
+def callCorrect : (A : Type 0) -> (x : A) -> (f : A -> U64) ->
+  (m n : Price) -> (p : Code A) -> (g : A -> Code U64) ->
+  Correct A x m p -> ((a : A) -> Correct U64 (f a) n (g a)) ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) ->
+  Path (Observed U64 S C) (projectFrame U64 S C (callCode A p g S C step s l z))
+    (pair (pair (f x) s) (step (n C step (step (m C step z))))) :=
+  fun A x f m n p g hp hg => specializedCall A x (f x) m n p g hp (hg x)
+
+-- Only a constant motive with certified arms can lose its type data.
+def eraseChoice : (P : U64 -> Type 0) -> (x y : Certified P) -> (b : Bit) ->
+  Path U64 (witness (elimBit (fun t => Certified P) x y b))
+    (pick U64 b (witness y) (witness x)) :=
+  fun P x y b => elimBit (fun t => Path U64
+    (witness (elimBit (fun j => Certified P) x y t))
+    (pick U64 t (witness y) (witness x))) refl refl b

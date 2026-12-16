@@ -149,14 +149,13 @@ check an actual program and its exact module bytes.
 
 These are logical costs. The [gate](VALIDATION.md) compares the rows
 with disassembly. Wall time, polled process memory and a successful
-Node call do not establish a reservation. M0 supplies no launcher.
-
-Before entry S9 must authenticate or recompute the exact module and
-bounds, validate the module and signature, check input length and
-arity, and check buffer separation, base addresses and all address
-additions. Account for the real engine, compiled code, stack,
-allocator, validation and adapter overhead. Provide a checked mapping
-from these logical limits to platform capacity and fuel. Reserve all
-required resources before entry or refuse. The reservation must stay
-available to completion. No later allocation, fuel extension or trap
-can serve as the safety mechanism.
+Node call do not establish a reservation. Use the [S9 launcher](WASM.md)
+for entry. It reconstructs the M0 certificate, validates the entire
+module against the checked plan and checks the selected schema and
+external tuple. It accounts for validation, decoding, execution and
+the response. It checks addresses and separation and reserves the
+instance, stack and fuel before the first program step. It runs a
+fixed interpreter in the loaded host image. Keep the reservation
+through completion. No allocation, fuel extension or trap recovery
+may be needed in that interval. See the [host conditions](WASM.md#reservation-and-trust-boundary)
+for the exact OS and compiled code assumptions.

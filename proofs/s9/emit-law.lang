@@ -1,0 +1,29 @@
+-- Both round-trip directions and positional 7-bit + continuation-bit decoding.
+def chunkRoundTrip : (lo : Seven) -> (last : Bit) -> (b : U8) ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path (Prod (Prod (Prod Seven Bit) U8) A)
+    (pair (pair (splitChunk (joinChunk lo last))
+                (joinChunk (first (splitChunk b)) (second (splitChunk b))))
+          (decode8 A s (joinChunk lo last) z))
+    (pair (pair (pair lo last) b)
+          (decodeSeven A s lo (tick A (base7 A s) last z))) :=
+  fun lo last b A s z i => pair (pair (pair lo last) b) (chunkDecodeEq A s lo last z @ i)
+
+-- Version 1 admits only corresponding opcodes and exact immediates.
+-- Simulate arbitrary finite validated code on a state that may include
+-- a PC, operand stack, local store, fuel, fault flag and observations.
+def emission : (X : Type 0) -> (step : X -> Instruction -> X) ->
+  (code : Word Matched) -> (initial : X) ->
+  Path X (walk Matched X (decodedStep X step) code initial)
+         (walk Matched X (plannedStep X step) code initial) :=
+  fun X step code initial => streamAgreement X step code initial
+
+-- Symmetric corollary of sumFits: splitting a non-overflowing word budget
+-- puts the tail reserve behind the front execution ticks.
+def reserveSplit : (front tail : U64) -> Path Bit (overflow front tail) b0 ->
+  (X : Type 0) -> (step : End X) -> (z : X) ->
+  Path X (decode64 X step (add64 front tail) z)
+         (decode64 X step front (decode64 X step tail z)) :=
+  fun front tail fits X step z => invert X
+    (decode64 X step front (decode64 X step tail z))
+    (decode64 X step (add64 front tail) z) (sumFits front tail fits X step z)

@@ -268,7 +268,8 @@ frozen headers and an explicit list of supported features.
 
 **Wasm only for now (USER).** The kit emits modules with callable
 exports. Use a small launcher with a checked export and input format
-(13A). At S9 pin the encoding, resource limits and refusal behavior.
+(13A). [S9](WASM.md) pins the encoding, resource limits and refusal
+behavior for the scalar fragment on the Darwin host.
 Compare the evaluator, the common machine and a validated executable
 on the same cases. Show that lowering and emission preserve results,
 resource bounds and freedom from traps. Node runs the sample module.

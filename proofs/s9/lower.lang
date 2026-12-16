@@ -1,0 +1,216 @@
+-- A stack segment returns a value above an arbitrary unchanged suffix
+-- while threading two private scratch locals and a clock action.
+def Price : Type 1 := (C : Type 0) -> (C -> C) -> C -> C
+def singleTick : Price := fun C step z => step z
+def follow : Price -> Price -> Price :=
+  fun m n C step z => n C step (m C step z)
+def twoTicks : Price := follow singleTick singleTick
+def tenTicks : Price :=
+  follow twoTicks (follow twoTicks (follow twoTicks (follow twoTicks twoTicks)))
+
+def Scratch : Type 0 := Prod U64 U64
+def zeroScratch : Scratch := pair zero64 zero64
+def Frame : Type 0 -> Type 0 -> Type 0 -> Type 0 :=
+  fun A S C => Prod (Prod A S) (Prod Scratch C)
+def Observed : Type 0 -> Type 0 -> Type 0 -> Type 0 :=
+  fun A S C => Prod (Prod A S) C
+def projectFrame : (A S C : Type 0) -> Frame A S C -> Observed A S C :=
+  fun A S C r => pair (first r) (second (second r))
+def Code : Type 0 -> Type 1 :=
+  fun A => (S C : Type 0) -> End C -> S -> Scratch -> C -> Frame A S C
+def Correct : (A : Type 0) -> A -> Price -> Code A -> Type 1 :=
+  fun A x m p => (S C : Type 0) -> (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) ->
+    Path (Observed A S C) (projectFrame A S C (p S C step s l z))
+      (pair (pair x s) (m C step z))
+def pushValue : (A : Type 0) -> A -> Code A :=
+  fun A x S C step s l z => pair (pair x s) (pair l (step z))
+def Certified : (U64 -> Type 0) -> Type 0 :=
+  fun P => Sigma (x : U64) (P x)
+
+-- Push x, then y on top of x. Scratch updates in y happen after x is
+-- saved on the operand stack, so nested uses never clobber saved operands.
+def groupTop : (A B S C : Type 0) -> Frame B (Prod A S) C -> Frame (Prod A B) S C :=
+  fun A B S C r => pair
+    (pair (pair (first (second (first r))) (first (first r))) (second (second (first r))))
+    (second r)
+def groupObserved : (A B S C : Type 0) -> Observed B (Prod A S) C -> Observed (Prod A B) S C :=
+  fun A B S C r => pair
+    (pair (pair (first (second (first r))) (first (first r))) (second (second (first r))))
+    (second r)
+def pushNext : (A B : Type 0) -> Code B -> (S C : Type 0) -> End C ->
+  Frame A S C -> Frame (Prod A B) S C :=
+  fun A B q S C step r =>
+    groupTop A B S C (q (Prod A S) C step (first r) (first (second r)) (second (second r)))
+def pairCode : (A B : Type 0) -> Code A -> Code B -> Code (Prod A B) :=
+  fun A B p q S C step s l z => pushNext A B q S C step (p S C step s l z)
+def pairFrame : (A B : Type 0) -> (x : A) -> (y : B) -> (m n : Price) ->
+  (p : Code A) -> (q : Code B) -> Correct A x m p -> Correct B y n q ->
+  Correct (Prod A B) (pair x y) (follow m n) (pairCode A B p q) :=
+  fun A B x y m n p q hp hq S C step s l z => compose (Observed (Prod A B) S C)
+    (projectFrame (Prod A B) S C (pairCode A B p q S C step s l z))
+    (projectFrame (Prod A B) S C (groupTop A B S C
+      (q (Prod A S) C step (pair x s) (first (second (p S C step s l z))) (m C step z))))
+    (pair (pair (pair x y) s) (n C step (m C step z)))
+    (fun i => projectFrame (Prod A B) S C (groupTop A B S C
+      (q (Prod A S) C step (first (hp S C step s l z @ i))
+        (first (second (p S C step s l z))) (second (hp S C step s l z @ i)))))
+    (fun i => groupObserved A B S C
+      (hq (Prod A S) C step (pair x s) (first (second (p S C step s l z))) (m C step z) @ i))
+
+-- Replace the top segment by the operation result while preserving scratch locals.
+def replaceTop : (A B : Type 0) -> (A -> B) -> Price ->
+  (S C : Type 0) -> End C -> Frame A S C -> Frame B S C :=
+  fun A B f ticks S C step r =>
+    pair (pair (f (first (first r))) (second (first r)))
+         (pair (first (second r)) (ticks C step (second (second r))))
+def replaceObserved : (A B : Type 0) -> (A -> B) -> Price ->
+  (S C : Type 0) -> End C -> Observed A S C -> Observed B S C :=
+  fun A B f ticks S C step r =>
+    pair (pair (f (first (first r))) (second (first r))) (ticks C step (second r))
+def mapCode : (A B : Type 0) -> (A -> B) -> Price -> Code A -> Code B :=
+  fun A B f ticks p S C step s l z => replaceTop A B f ticks S C step (p S C step s l z)
+def mapFrame : (A B : Type 0) -> (f : A -> B) -> (ticks : Price) ->
+  (x : A) -> (m : Price) -> (p : Code A) -> Correct A x m p ->
+  Correct B (f x) (follow m ticks) (mapCode A B f ticks p) :=
+  fun A B f ticks x m p hp S C step s l z i =>
+    replaceObserved A B f ticks S C step (hp S C step s l z @ i)
+def Operands : Type 0 := Prod U64 U64
+def liftOp : (A : Type 0) -> (U64 -> U64 -> A) -> Operands -> A :=
+  fun A op r => op (first r) (second r)
+def binaryCode : (A : Type 0) -> (U64 -> U64 -> A) -> Price -> Code U64 -> Code U64 -> Code A :=
+  fun A op ticks p q =>
+    mapCode Operands A (liftOp A op) ticks (pairCode U64 U64 p q)
+def binaryFrame : (A : Type 0) -> (op : U64 -> U64 -> A) -> (ticks : Price) ->
+  (x y : U64) -> (m n : Price) -> (p q : Code U64) ->
+  Correct U64 x m p -> Correct U64 y n q ->
+  Correct A (op x y) (follow m (follow n ticks)) (binaryCode A op ticks p q) :=
+  fun A op ticks x y m n p q hp hq =>
+    mapFrame Operands A (liftOp A op) ticks (pair x y) (follow m n)
+      (pairCode U64 U64 p q) (pairFrame U64 U64 x y m n p q hp hq)
+
+def changeResult : (x y : U64) -> (m : Price) -> (p : Code U64) ->
+  Path U64 x y -> Correct U64 x m p -> Correct U64 y m p :=
+  fun x y m p h hp S C step s l z => compose (Observed U64 S C)
+    (projectFrame U64 S C (p S C step s l z))
+    (pair (pair x s) (m C step z)) (pair (pair y s) (m C step z))
+    (hp S C step s l z) (fun i => pair (pair (h @ i) s) (m C step z))
+
+-- Concrete M0 Wasm lowering operations with fixed instruction counts.
+def addCode : Code U64 -> Code U64 -> Code U64 := binaryCode U64 add64 singleTick
+def mulCode : Code U64 -> Code U64 -> Code U64 :=
+  binaryCode U64 (fun x y => first (multiply x y)) singleTick
+def eqCode : Code U64 -> Code U64 -> Code U64 :=
+  binaryCode U64 (fun x y => second (compareOutput (i32Flag (equal64 x y)))) twoTicks
+def leCode : Code U64 -> Code U64 -> Code U64 :=
+  binaryCode U64 (fun x y => second (compareOutput (i32Flag (atMost64 x y)))) twoTicks
+
+def eqFrame : (x y : U64) -> (m n : Price) -> (p q : Code U64) ->
+  Correct U64 x m p -> Correct U64 y n q ->
+  Correct U64 (eqBit x y) (follow m (follow n twoTicks)) (eqCode p q) :=
+  fun x y m n p q hp hq => changeResult
+    (second (compareOutput (i32Flag (equal64 x y)))) (eqBit x y)
+    (follow m (follow n twoTicks)) (eqCode p q)
+    (fun i => second (first (compareBits x y @ i)))
+    (binaryFrame U64 (fun a b => second (compareOutput (i32Flag (equal64 a b))))
+      twoTicks x y m n p q hp hq)
+
+def leFrame : (x y : U64) -> (m n : Price) -> (p q : Code U64) ->
+  Correct U64 x m p -> Correct U64 y n q ->
+  Correct U64 (leBit x y) (follow m (follow n twoTicks)) (leCode p q) :=
+  fun x y m n p q hp hq => changeResult
+    (second (compareOutput (i32Flag (atMost64 x y)))) (leBit x y)
+    (follow m (follow n twoTicks)) (leCode p q)
+    (fun i => second (second (compareBits x y @ i)))
+    (binaryFrame U64 (fun a b => second (compareOutput (i32Flag (atMost64 a b))))
+      twoTicks x y m n p q hp hq)
+
+-- Ten-instruction saturating subtraction using the two private scratch slots:
+-- set y, set x, get y, get x, get x, get y, le_u, select, get y, sub.
+def subFromScratch : Scratch -> U64 :=
+  fun l => first (minus U64 (witness block64)
+    (pick U64 (nonZero32 (i32Flag (atMost64 (first l) (second l))))
+      (second l) (first l))
+    (second l) b0)
+def subExec : (S C : Type 0) -> End C -> Frame Operands S C -> Frame U64 S C :=
+  fun S C step r =>
+    pair (pair (subFromScratch (first (first r))) (second (first r)))
+         (pair (first (first r)) (tenTicks C step (second (second r))))
+def subObserved : (S C : Type 0) -> End C -> Observed Operands S C -> Observed U64 S C :=
+  fun S C step r =>
+    pair (pair (subFromScratch (first (first r))) (second (first r)))
+         (tenTicks C step (second r))
+def subCode : Code U64 -> Code U64 -> Code U64 :=
+  fun p q S C step s l z => subExec S C step (pairCode U64 U64 p q S C step s l z)
+def subValueEq : (x y : U64) -> Path U64 (subFromScratch (pair x y)) (satSub64 x y) :=
+  fun x y => compose U64
+    (subFromScratch (pair x y))
+    (first (minus U64 (witness block64) (pick U64 (atMost64 x y) y x) y b0))
+    (satSub64 x y)
+    (fun i => first (minus U64 (witness block64)
+      (pick U64 (second (first (retainFlag (atMost64 x y) @ i))) y x) y b0))
+    (fun i => first (subtractSafe x y @ i))
+def subStepFrame : (x y : U64) -> (m : Price) -> (p : Code Operands) ->
+  Correct Operands (pair x y) m p ->
+  Correct U64 (satSub64 x y) (follow m tenTicks)
+    (fun S C step s l z => subExec S C step (p S C step s l z)) :=
+  fun x y m p hp S C step s l z => compose (Observed U64 S C)
+    (projectFrame U64 S C (subExec S C step (p S C step s l z)))
+    (pair (pair (subFromScratch (pair x y)) s) (tenTicks C step (m C step z)))
+    (pair (pair (satSub64 x y) s) (tenTicks C step (m C step z)))
+    (fun i => subObserved S C step (hp S C step s l z @ i))
+    (fun i => pair (pair (subValueEq x y @ i) s) (tenTicks C step (m C step z)))
+def subFrame : (x y : U64) -> (m n : Price) -> (p q : Code U64) ->
+  Correct U64 x m p -> Correct U64 y n q ->
+  Correct U64 (satSub64 x y) (follow m (follow n tenTicks)) (subCode p q) :=
+  fun x y m n p q hp hq => subStepFrame x y (follow m n)
+    (pairCode U64 U64 p q) (pairFrame U64 U64 x y m n p q hp hq)
+
+-- Wasm i32.wrap_i64 + select tests full-width 32-bit nonZero32.
+def ArmsTest : Type 0 := Prod Operands U64
+def wrapSelect : ArmsTest -> U64 :=
+  fun r => pick U64 (nonZero32 (first (second r))) (first (first r)) (second (first r))
+def selectCode : Code U64 -> Code U64 -> Code U64 -> Code U64 :=
+  fun p q t => mapCode ArmsTest U64 wrapSelect twoTicks
+    (pairCode Operands U64 (pairCode U64 U64 p q) t)
+def selectFrame : (x y : U64) -> (b : Bit) -> (m n l : Price) ->
+  (p q t : Code U64) -> Correct U64 x m p -> Correct U64 y n q ->
+  Correct U64 (flag b) l t ->
+  Correct U64 (elimBit (fun a => U64) y x b)
+    (follow m (follow n (follow l twoTicks))) (selectCode p q t) :=
+  fun x y b m n l p q t hp hq ht => changeResult
+    (wrapSelect (pair (pair x y) (flag b))) (pick U64 b x y)
+    (follow m (follow n (follow l twoTicks))) (selectCode p q t)
+    (fun i => pick U64 (second (first (retainFlag b @ i))) x y)
+    (mapFrame ArmsTest U64 wrapSelect twoTicks (pair (pair x y) (flag b))
+      (follow (follow m n) l) (pairCode Operands U64 (pairCode U64 U64 p q) t)
+      (pairFrame Operands U64 (pair x y) (flag b) (follow m n) l
+        (pairCode U64 U64 p q) t (pairFrame U64 U64 x y m n p q hp hq) ht))
+
+-- A callee starts with private zeroed scratch and an empty suffix.
+-- On return the caller's suffix and scratch locals are restored.
+def resumeFrame : (S C : Type 0) -> End C -> S -> Scratch ->
+  Frame U64 Bit C -> Frame U64 S C :=
+  fun S C step s l r => pair (pair (first (first r)) s) (pair l (step (second (second r))))
+def resumeObserved : (S C : Type 0) -> End C -> S ->
+  Observed U64 Bit C -> Observed U64 S C :=
+  fun S C step s r => pair (pair (first (first r)) s) (step (second r))
+def invoke : (A : Type 0) -> (A -> Code U64) -> (S C : Type 0) ->
+  End C -> Frame A S C -> Frame U64 S C :=
+  fun A g S C step r => resumeFrame S C step (second (first r)) (first (second r))
+    (g (first (first r)) Bit C step b0 zeroScratch (step (second (second r))))
+def callCode : (A : Type 0) -> Code A -> (A -> Code U64) -> Code U64 :=
+  fun A p g S C step s l z => invoke A g S C step (p S C step s l z)
+def specializedCall : (A : Type 0) -> (x : A) -> (y : U64) ->
+  (m n : Price) -> (p : Code A) -> (g : A -> Code U64) ->
+  Correct A x m p -> Correct U64 y n (g x) ->
+  Correct U64 y (follow m (follow singleTick (follow n singleTick))) (callCode A p g) :=
+  fun A x y m n p g hp hg S C step s l z => compose (Observed U64 S C)
+    (projectFrame U64 S C (callCode A p g S C step s l z))
+    (projectFrame U64 S C (resumeFrame S C step s (first (second (p S C step s l z)))
+      (g x Bit C step b0 zeroScratch (step (m C step z)))))
+    (pair (pair y s) (step (n C step (step (m C step z)))))
+    (fun i => projectFrame U64 S C (resumeFrame S C step
+      (second (first (hp S C step s l z @ i))) (first (second (p S C step s l z)))
+      (g (first (first (hp S C step s l z @ i))) Bit C step b0 zeroScratch
+        (step (second (hp S C step s l z @ i))))))
+    (fun i => resumeObserved S C step s (hg Bit C step b0 zeroScratch (step (m C step z)) @ i))

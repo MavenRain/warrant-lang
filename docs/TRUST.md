@@ -1,6 +1,6 @@
 # Warrant trust inventory
 
-This is the rule inventory for the local S8 checker. Its exact bytes
+This is the rule inventory for the local S9 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
@@ -40,7 +40,8 @@ The [Makefile](../Makefile) lists the complete local closure in
 [src/kernel](../src/kernel), [src/store](../src/store),
 [src/m1](../src/m1), [src/flow](../src/flow), [src/mem](../src/mem),
 [src/trace](../src/trace) and [src/c11](../src/c11).
-The last five directories translate C source.
+The last five directories translate C source. The executable also
+links the [scalar Wasm launcher](../src/launch).
 SQLite is compiled separately. The port omits the other project's
 storage, evidence format and unrelated rules. It has its own driver,
 Bit eliminator, direction checks, bounded arithmetic, lowering and
@@ -61,9 +62,42 @@ The lexer, parser, elaborator, scope, substitution, reduction,
 conversion, face normalization, proof audit, hashing and I/O are in
 the proof trust boundary. The scalar gate also trusts the interval
 and instruction analyses and the encoder. See [safety](SAFETY.md).
-The examples, test driver, host probes, disassembler, Wasm validator
+The examples, test driver, host probes, disassembler, WABT validator
 and Node calls are checks on this code. They cannot prove a goal.
 The compiler and metatheory have no machine-checked soundness proof.
+
+## S9 checked execution
+
+Use the [entry contract and proof](WASM.md) with a trusted local
+release, source, export and schema. The launcher recomputes the plan,
+manifest and module and checks the entire request. The selected
+source fixes the authority. Matching untrusted hashes alone cannot
+grant entry. The trusted [validator](../src/launch/validate.c)
+decodes the exact bytes, checks all functions against the plan and
+reconstructs the instruction and stack bounds. Only the resulting
+private representation can reach the [engine](../src/launch/engine.c).
+
+Trust the M0 equations and bounds, the typed erasure argument,
+the validator, codec, interpreter, reservation arithmetic and host
+integration. The [Warrant laws](../proofs/s9) check explicit models
+of observations, compilation, data and resource use. Their connection
+to C and to linked AArch64 code uses a structural proof and a review
+of the pinned implementation. The [linked code audit](../test/s9-native.c)
+decodes Mach-O `LC_SEGMENT_64` load commands, `LC_SYMTAB` entries and
+raw 32-bit AArch64 instruction words directly from `build/langc` without
+invoking `/usr/bin/otool`, checking the five expected segments, the
+single direct call into `_interpret` across `__TEXT,__text`, fixed
+prologue stack bounds, bare `ret` and direct branch confinement. The
+separate example lock is a regression check. Neither can establish
+correctness of an arbitrary compiler, interpreter or OS.
+
+Darwin must retain the mapped image and honor data and stack locks
+through the completed response. Text can be paged back in. Trust
+the ABI, file stability, OS memory management and a functioning host
+before and after execution. See [reservation and trust](WASM.md#reservation-and-trust-boundary)
+for the exact interval. The launcher can refuse before entry. No
+accepted computation needs trap recovery, a late import, more fuel
+or another allocation. Delivery of the answer still depends on I/O.
 
 ## S4 derived structures
 

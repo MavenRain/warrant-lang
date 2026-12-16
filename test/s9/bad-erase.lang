@@ -1,0 +1,5 @@
+def certZero : Certified (fun x => Path U64 x x) := pack zero64 refl
+def certOne : Certified (fun x => Path U64 x x) := pack one64 refl
+def changedMotive : Path U64
+  (witness (elimBit (fun t => Certified (fun x => Path U64 x x)) certZero certOne b1))
+  zero64 := refl

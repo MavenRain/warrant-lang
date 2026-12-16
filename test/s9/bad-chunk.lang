@@ -1,0 +1,2 @@
+def missingContinuation : (lo : Seven) -> Path (Prod Seven Bit)
+  (splitChunk (joinChunk lo b1)) (pair lo b0) := fun lo => refl

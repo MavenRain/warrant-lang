@@ -1,0 +1,26 @@
+-- sub selects max(x,y) before subtracting. Check the actual borrow too.
+def subtractSafe : (x y : U64) -> Path (Prod U64 Bit)
+  (minus U64 (witness block64) (pick U64 (atMost64 x y) y x) y b0)
+  (pair (satSub64 x y) b0) :=
+  fun x y => subtractSplit x y (atMost64 x y) refl
+
+-- Retain the full i32 test, its full-width nonzero bit and the zero-extended U64 word.
+def compareBits : (x y : U64) ->
+  Path (Prod CompareResult CompareResult)
+    (pair (compareOutput (i32Flag (equal64 x y)))
+          (compareOutput (i32Flag (atMost64 x y))))
+    (pair (pair (pair (i32Flag (equal64 x y)) (equal64 x y)) (eqBit x y))
+          (pair (pair (i32Flag (atMost64 x y)) (atMost64 x y)) (leBit x y))) :=
+  fun x y i => pair (retainFlag (equal64 x y) @ i) (retainFlag (atMost64 x y) @ i)
+
+-- Exact decoding in arbitrary successor actions. No modular equality suffices.
+def sumFits : (x y : U64) -> Path Bit (overflow x y) b0 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A s x (decode64 A s y z)) (decode64 A s (add64 x y) z) :=
+  fun x y fits A s z => addExact x y fits A s z
+
+def productFits : (x y : U64) -> Path Bit (second (multiply x y)) b0 ->
+  (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path A (decode64 A (decode64 A s y) x z)
+    (decode64 A s (first (multiply x y)) z) :=
+  fun x y fits A s z => productExact y A s z x fits

@@ -1,0 +1,2 @@
+def wrongInstruction : Matched :=
+  pack (pair (pair one8 zero64) (pair zero8 zero64)) refl

@@ -1,0 +1,3 @@
+def missedCall : Correct U64 one64 (follow singleTick twoTicks)
+  (callCode U64 (pushValue U64 one64) (fun x => pushValue U64 x)) :=
+  fun S C step s l z => refl

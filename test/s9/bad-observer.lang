@@ -1,0 +1,3 @@
+def wrongRow : Path U8
+  (classByte (readTable (unrank b1 1)))
+  (pair (pair zero2 (pair b0 b1)) zero4) := refl

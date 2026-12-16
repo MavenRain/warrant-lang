@@ -12,6 +12,10 @@ general concurrent C and guarantees about generated binaries.
 Each unit is checked under one grammar. Features from different
 grammars cannot be freely mixed.
 
+The [S9 executable](WASM.md) checks scalar Warrant programs and
+their Wasm entries. Its host, format and limits are pinned separately.
+It never runs a C submission.
+
 ## Quick check
 
 Start at the source root on the pinned machine. Use the local
@@ -23,6 +27,7 @@ make check-pins
 make check-profile
 make check-corpus-pins
 make check-corpus
+make check-s9
 make check
 ```
 
@@ -140,7 +145,7 @@ connect, writes one source byte, and holds the stream open. After
 and absence of a record. `OPEN TIMEOUT` is the driver's classification
 of this interrupted run. No theorem is inferred from a timeout.
 
-[The content list](../corpus/v1.sha256) pins 963 files under
+[The content list](../corpus/v1.sha256) pins 1,026 files under
 `corpus`, `domain`, `examples`, `formers`, `kernel/goals`, `memory`,
 `probe`, `profiles`, `proofs` and `test`, excluding the list itself.
 This covers the exact mutation drivers and their starting inputs
@@ -161,9 +166,11 @@ Then review [the checker lock](REPLAY.md#changing-the-release)
 separately. No test refreshes a pin. The direct cases supplement
 the complete [per-stage suites](VALIDATION.md). In particular the
 104 finite R3 records have a separate test driver and offline gate.
-The release exchange covers 199 records per direction, with 198
+The release exchange covers 217 records per direction, with 216
 proved routes and one checked counterexample. There are fewer
-distinct statements because each scan has two derivations.
+distinct statements because each scan has two derivations. Keep
+the two temporary store revision controls separate. Use matching
+relative paths when comparing those changed-source records.
 
 ## Rebuild the package
 
@@ -176,10 +183,10 @@ prefix and compression metadata. Do not include a Git directory,
 local builds, databases, logs or offered records.
 
 ```text
-git -c tar.umask=0022 archive --format=tar --mtime=2000-01-01T00:00:00Z --prefix=warrant-s8/ --output=OUT/warrant-s8.tar TREE
-gzip -n -9 -c OUT/warrant-s8.tar > OUT/warrant-s8.tar.gz
-shasum -a 256 OUT/warrant-s8.tar.gz
-tar -xzf OUT/warrant-s8.tar.gz -C OUT
+git -c tar.umask=0022 archive --format=tar --mtime=2000-01-01T00:00:00Z --prefix=warrant-s9/ --output=OUT/warrant-s9.tar TREE
+gzip -n -9 -c OUT/warrant-s9.tar > OUT/warrant-s9.tar.gz
+shasum -a 256 OUT/warrant-s9.tar.gz
+tar -xzf OUT/warrant-s9.tar.gz -C OUT
 ```
 
 Repeat in a second fresh directory and compare archive bytes.
@@ -200,8 +207,9 @@ names and preprocessing evidence stay stable.
    Save the complete records. The [matrix](../corpus/v1.cases)
    enumerates the direct proof calls. Append `-o RECORD` to a
    proof invocation to keep its result. Use the checked witness
-   row too. The [R3 procedure](REPLAY.md#r3-records) covers the
-   other records.
+   row too. Include the [R3 records](REPLAY.md#r3-records) and
+   [18 S9 records](REPLAY.md#checked-wasm-records). Check the
+   [example lock](../kernel/S9.sha256) in both directories.
 3. In the receiving directory keep the local input paths and
    `--expect` pin. Replace `prove` by `replay` in the operation and
    `-o RECORD` by `--offline OTHER_RECORD`. Use the receiving

@@ -1,0 +1,4 @@
+-- Names used by the existing M3 successor and induction lemmas.
+def Flags : Type 0 := W2
+def increment : U64 -> U64 := fun x => add64 x one64
+def rippleUnit : U64 -> Prod U64 Bit := fun x => plus U64 (witness block64) x zero64 b1

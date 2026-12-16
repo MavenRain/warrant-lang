@@ -1,0 +1,91 @@
+-- Bits in a word are stored low first. Tables put the highest
+-- weight first. Reorder once and anchor to M1 U8 binary decoding.
+def reverseTwo : Two -> W2 := fun x => pair (second x) (first x)
+def tableBits : Table -> W4 := fun c => pair (reverseTwo (second c)) (reverseTwo (first c))
+def classByte : Observation -> U8 := fun f => writeTable (tableBits (tabulate f))
+def stepByte : End Nat := fun n => natAdd (natSub 255 (natSub 255 n)) 1
+def readClass : U8 -> Nat := fun b => decode8 Nat stepByte b 0
+def rankLe15 : (c : Table) -> Path Bit (natLe (rank b1 c) 15) b1 :=
+  fun c =>
+    elimBit (fun a => Path Bit (natLe (rank b1 (pair (pair a (second (first c))) (second c))) 15) b1)
+      (elimBit (fun b => Path Bit (natLe (rank b1 (pair (pair b0 b) (second c))) 15) b1)
+        (elimBit (fun d => Path Bit (natLe (rank b1 (pair (pair b0 b0) (pair d (second (second c))))) 15) b1)
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b0 b0) (pair b0 e))) 15) b1) refl refl (second (second c)))
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b0 b0) (pair b1 e))) 15) b1) refl refl (second (second c)))
+          (first (second c)))
+        (elimBit (fun d => Path Bit (natLe (rank b1 (pair (pair b0 b1) (pair d (second (second c))))) 15) b1)
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b0 b1) (pair b0 e))) 15) b1) refl refl (second (second c)))
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b0 b1) (pair b1 e))) 15) b1) refl refl (second (second c)))
+          (first (second c)))
+        (second (first c)))
+      (elimBit (fun b => Path Bit (natLe (rank b1 (pair (pair b1 b) (second c))) 15) b1)
+        (elimBit (fun d => Path Bit (natLe (rank b1 (pair (pair b1 b0) (pair d (second (second c))))) 15) b1)
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b1 b0) (pair b0 e))) 15) b1) refl refl (second (second c)))
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b1 b0) (pair b1 e))) 15) b1) refl refl (second (second c)))
+          (first (second c)))
+        (elimBit (fun d => Path Bit (natLe (rank b1 (pair (pair b1 b1) (pair d (second (second c))))) 15) b1)
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b1 b1) (pair b0 e))) 15) b1) refl refl (second (second c)))
+          (elimBit (fun e => Path Bit (natLe (rank b1 (pair (pair b1 b1) (pair b1 e))) 15) b1) refl refl (second (second c)))
+          (first (second c)))
+        (second (first c)))
+      (first (first c))
+def byteMatchesRank : (c : Table) ->
+  Path Nat (readClass (writeTable (tableBits c))) (rank b1 c) :=
+  fun c =>
+    elimBit (fun a => Path Nat (readClass (writeTable (tableBits (pair (pair a (second (first c))) (second c)))))
+                               (rank b1 (pair (pair a (second (first c))) (second c))))
+      (elimBit (fun b => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b) (second c)))))
+                                  (rank b1 (pair (pair b0 b) (second c))))
+        (elimBit (fun d => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b0) (pair d (second (second c)))))))
+                                    (rank b1 (pair (pair b0 b0) (pair d (second (second c))))))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b0) (pair b0 e)))))
+                                      (rank b1 (pair (pair b0 b0) (pair b0 e))))
+            refl refl (second (second c)))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b0) (pair b1 e)))))
+                                      (rank b1 (pair (pair b0 b0) (pair b1 e))))
+            refl refl (second (second c)))
+          (first (second c)))
+        (elimBit (fun d => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b1) (pair d (second (second c)))))))
+                                    (rank b1 (pair (pair b0 b1) (pair d (second (second c))))))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b1) (pair b0 e)))))
+                                      (rank b1 (pair (pair b0 b1) (pair b0 e))))
+            refl refl (second (second c)))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b0 b1) (pair b1 e)))))
+                                      (rank b1 (pair (pair b0 b1) (pair b1 e))))
+            refl refl (second (second c)))
+          (first (second c)))
+        (second (first c)))
+      (elimBit (fun b => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b) (second c)))))
+                                  (rank b1 (pair (pair b1 b) (second c))))
+        (elimBit (fun d => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b0) (pair d (second (second c)))))))
+                                    (rank b1 (pair (pair b1 b0) (pair d (second (second c))))))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b0) (pair b0 e)))))
+                                      (rank b1 (pair (pair b1 b0) (pair b0 e))))
+            refl refl (second (second c)))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b0) (pair b1 e)))))
+                                      (rank b1 (pair (pair b1 b0) (pair b1 e))))
+            refl refl (second (second c)))
+          (first (second c)))
+        (elimBit (fun d => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b1) (pair d (second (second c)))))))
+                                    (rank b1 (pair (pair b1 b1) (pair d (second (second c))))))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b1) (pair b0 e)))))
+                                      (rank b1 (pair (pair b1 b1) (pair b0 e))))
+            refl refl (second (second c)))
+          (elimBit (fun e => Path Nat (readClass (writeTable (tableBits (pair (pair b1 b1) (pair b1 e)))))
+                                      (rank b1 (pair (pair b1 b1) (pair b1 e))))
+            refl refl (second (second c)))
+          (first (second c)))
+        (second (first c)))
+      (first (first c))
+def classByteRank : (f : Observation) ->
+  Path Nat (readClass (classByte f)) (rank b1 (tabulate f)) :=
+  fun f => byteMatchesRank (tabulate f)
+def representedObservation : (f : Observation) ->
+  Path Observation (readTable (unrank b1 (readClass (classByte f)))) f :=
+  fun f => compose Observation
+    (readTable (unrank b1 (readClass (classByte f))))
+    (readTable (unrank b1 (rank b1 (tabulate f)))) f
+    (fun i => readTable (unrank b1 (classByteRank f @ i)))
+    (compose Observation
+      (readTable (unrank b1 (rank b1 (tabulate f)))) (readTable (tabulate f)) f
+      (fun i => readTable (second (slots b1 (tabulate f) @ i))) (tableCovers f))

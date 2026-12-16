@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S8, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
+**S9, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -85,11 +85,17 @@ certificates for a two-slot loop. The [release](RELEASE.md) gives
 the exact scope, corpus counts, commands, profile digest and package
 procedure. Every additional production still needs its own review.
 
+The [Wasm launcher](WASM.md) checks the M0 program, the selected
+export, complete module, entry, external tuple and capacity before
+entry. It interprets the validated code on the pinned Darwin host.
+The checked program can return a declared failure. Refusal produces
+no program result. The [proofs and correspondence argument](WASM.md)
+cover this scalar fragment under the listed host assumptions.
+
 ## Later work
 
 - The M7 profile covers source. C machine code is outside this plan.
-- S9 must check a Wasm export, inputs and resources before entry.
-  S10 and S11 use a common execution trace including checker replay.
+- S10 and S11 use a common execution trace including checker replay.
   Neither prover exists here. There is no zero-knowledge claim.
 - Local agent tools come first. Ruling 8B selects checking a proposed
   proof against a pinned claim as the first later priced job. No

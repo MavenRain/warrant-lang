@@ -1,0 +1,8 @@
+-- The sameStatus export. Observe the status, the full returned word,
+-- the surrounding stack and all nine Wasm instructions including end.
+def statusProgram : (x y : U64) -> (S C : Type 0) ->
+  (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) ->
+  Path (Observed Reply S C) (projectFrame Reply S C (runStatus x y S C step s l z))
+    (pair (pair (pair (equal64 x y) (eqBit x y)) s)
+      (step (step (step (step (step (step (step (step (step z)))))))))) :=
+  fun x y => statusProof x y

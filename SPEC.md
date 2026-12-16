@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S8, 2026-12-15. The S1 decisions stand. Statements about the kit
+S9, 2026-12-15. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [trust inventory](docs/TRUST.md) for the current checker.
 
@@ -433,14 +433,14 @@ A closed data definition alone need not have an export. The kit uses
 i64 words for Nat and Flag. It erases types, indices and proof contents
 but retains trap flags. Its Node runner is a sample client.
 
-Require a small launcher with a checked export and input format at S9.
-The following encoding is proposed. Pin the module digest, semantics
+The [S9 launcher](docs/WASM.md) implements 13A for M0. It checks
+the export and input format. Pin the module digest, semantics
 version, export name and exact signature, argument and result schemas,
 imports and resource certificate in the entry manifest. Validate before
 instantiation. Forbid an implicit start or an undeclared import. Perform
 the checks in section 2 before any program step.
 
-| Value | Proposed external encoding and check |
+| Value | External encoding and check |
 |---|---|
 | Instance | Entry identity and a versioned, length-delimited tuple in declared order. Check total size, arity and full consumption. |
 | Bit and word | 0 or 1 in one byte for Bit. For U64 use eight little-endian bytes. Preserve unsigned bits across the i64 boundary. |
@@ -642,9 +642,13 @@ regression matrix.
 
 ### Evidence still owed
 
-- O16. M0 checks [scalar safety and bounds](docs/SAFETY.md) and
-  refuses unsupported lowering. Extend the argument with each new
-  operation. Establish target correspondence and pin the S9 launcher.
+- O16. M0 checks [scalar safety and bounds](docs/SAFETY.md) and refuses
+  unsupported lowering. S9 adds [checked scalar Wasm entry](docs/WASM.md),
+  the machine comparison and the correspondence argument under the pinned
+  host assumptions; its packet binds the exact module and external schema.
+  Extend [scalar safety and bounds](docs/SAFETY.md) and
+  [target correspondence](docs/WASM.md) with each new operation
+  before admitting it. Recheck the host mapping on any ABI change.
 - O17. M0 replaces the kit's collapsed Eq with a separately checked
   cubical kernel. It includes dependent bit elimination, the assumption
   audit and [offline replay](docs/REPLAY.md). Check each further rule
@@ -698,3 +702,8 @@ and M7 ([selected C11](docs/C11.md) and [corpus v1](docs/RELEASE.md#corpus-v1))
 with offline replay and stored `trace-*` and `c11-*` claims. Earlier
 release and replay gates remain intact. S9 (Wasm target and correspondence)
 and later slices remain open.
+
+**2026-12-15, S9.** S9 adds a [checked Wasm executable](docs/WASM.md)
+for the scalar fragment. The launcher rejects an invalid request or
+failed reservation before entry. The execution provers and later
+slices remain open.

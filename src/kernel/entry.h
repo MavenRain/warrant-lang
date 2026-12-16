@@ -42,6 +42,7 @@ typedef struct {
 } Module;
 
 void scalar(Kernel *k, const char *command, int argc, char **argv);
+uint64_t decimal_word(Kernel *k, const char *s);
 void check_entries(Kernel *k, const unsigned char *selected);
 Module encode(Plan *p);
 void publish_file(Kernel *k, const char *path, const void *data, size_t length);

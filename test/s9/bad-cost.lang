@@ -1,0 +1,2 @@
+def missedEnd : Correct U64 zero64 twoTicks (pushValue U64 zero64) :=
+  fun S C step s l z => refl

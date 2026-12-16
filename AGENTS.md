@@ -1,4 +1,4 @@
-# Working on warrant-lang at S8
+# Working on warrant-lang at S9
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -36,6 +36,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-m7` | Check converted ranges, generic demand, assertions, alignment and both scan proof routes. |
 | `make check-corpus-pins` | Verify the versioned manifest and each pinned input. |
 | `make check-corpus` | Check the direct proof, mutation, unsupported and limit cases against their declared outcomes. |
+| `make s9` | Assemble the scalar, arithmetic, wire and emission proofs. |
+| `make check-s9` | Check the native code, reservation, offline laws, module validation, mutations and four-way comparisons. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -80,6 +82,15 @@ after promotions and conversions. Derive [M6](kernel/goals/m6) and
 pin for manual and certified scan proofs. A suggestion is never a
 premise. The fixed models in `test/m6/` and `test/m7/` run separately.
 
+Read [the checked entry guide](docs/WASM.md) before changing the
+launcher. Keep the Warrant evaluator, linked plan, validated Wasm
+and independent Node checks distinct. Review the reverse source
+match, all four capacity limits, the native disassembly and the
+single call into the engine. Preserve pre-entry refusal and keep
+the reservation until the response is checked. Derive [S9 goals](kernel/goals/s9)
+before proving them. Review [the executable pins](kernel/S9.sha256)
+separately from statement and release pins.
+
 Review [the local release](docs/RELEASE.md) before changing any
 fixture, proof or gate. Preserve refusals, open obligations and the
 first failure. A false acceptance stops release until the affected
@@ -122,7 +133,7 @@ The [plan](docs/PLAN.md) includes commands that do not exist yet.
 | S6 | Check branches, calls and loops (M2 and M3). |
 | S7 | Check arrays, structs and heap access (M4 and M5). |
 | S8 | Compare effects and traces, prove refinement and replay the checked profile and corpus (M6 and M7). |
-| S9 | Produce a Wasm executable. |
+| S9 | Validate and run bounded scalar Wasm with an explicit entry and reserved resources. |
 | S10 | Prove executions with a hash-based STARK and FRI. |
 | S11 | Add Ligero over the same trace. |
 | S12 | Add `langc fmt`, `langc check --json`, `SKILL.md`, `langc mcp` and a token comparison with Python and Rust. |

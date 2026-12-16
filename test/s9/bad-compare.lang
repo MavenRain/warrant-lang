@@ -1,0 +1,2 @@
+def two32 : U32 := pair (pair (pair (pair (pair b0 b1) zero2) zero4) zero8) zero16
+def wrongCompare : Path Bit (second (first (compareOutput two32))) b0 := refl

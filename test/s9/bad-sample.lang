@@ -1,0 +1,4 @@
+def omittedReturn : (x y : U64) -> (C : Type 0) -> (step : End C) -> (z : C) ->
+  Path C (second (projectFrame Reply Bit C (runStatus x y Bit C step b0 zeroScratch z)))
+    (step (step (step (step (step (step (step (step z)))))))) :=
+  fun x y C step z => refl

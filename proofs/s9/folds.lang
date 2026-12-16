@@ -1,0 +1,345 @@
+-- Source fold: pairs the operational value, unbounded mathematical decoding
+-- (true addition and multiplication) and exact Wasm instruction count.
+def ExactAction : Type 1 := (X : Type 0) -> End X -> End X
+def SourceView : Carrier := fun A B e w S C => End S -> S -> Prod (Prod A S) (End C -> End C)
+def Source : Type 0 -> Type 1 :=
+  fun A => (S C : Type 0) -> End S -> S -> Prod (Prod A S) (End C -> End C)
+def evaluated : (A : Type 0) -> A -> ExactAction -> Price -> Source A :=
+  fun A x ex m S C f s => pair (pair x (ex S f s)) (m C)
+def valueOf : (A : Type 0) -> Source A -> A :=
+  fun A p => first (first (p Bit Bit (fun b => b) b0))
+def exactOf : (A : Type 0) -> Source A -> ExactAction :=
+  fun A p X f d => second (first (p X Bit f d))
+def costOf : (A : Type 0) -> Source A -> Price :=
+  fun A p C => second (p Bit C (fun b => b) b0)
+
+def sourceWord : WordVals SourceView :=
+  fun x => evaluated U64 x (fun X s => decode64 X s x) singleTick
+def sourceBit : BitVals SourceView :=
+  fun b => evaluated Bit b (fun X s => decode64 X s (flag b)) singleTick
+def sourceAdd : Adds SourceView := fun p q =>
+  evaluated U64 (add64 (valueOf U64 p) (valueOf U64 q))
+    (fun X s z => exactOf U64 p X s (exactOf U64 q X s z))
+    (follow (costOf U64 p) (follow (costOf U64 q) singleTick))
+def sourceMul : Muls SourceView := fun p q =>
+  evaluated U64 (first (multiply (valueOf U64 p) (valueOf U64 q)))
+    (fun X s z => exactOf U64 p X (exactOf U64 q X s) z)
+    (follow (costOf U64 p) (follow (costOf U64 q) singleTick))
+def sourceSub : Subs SourceView := fun p q =>
+  evaluated U64 (satSub64 (valueOf U64 p) (valueOf U64 q))
+    (fun X s => decode64 X s (satSub64 (valueOf U64 p) (valueOf U64 q)))
+    (follow (costOf U64 p) (follow (costOf U64 q) tenTicks))
+def cmpOp : Bit -> U64 -> U64 -> Bit :=
+  fun which x y => elimBit (fun t => Bit) (equal64 x y) (atMost64 x y) which
+def sourceCmp : Compares SourceView := fun which p q =>
+  evaluated Bit (cmpOp which (valueOf U64 p) (valueOf U64 q))
+    (fun X s => decode64 X s (flag (cmpOp which (valueOf U64 p) (valueOf U64 q))))
+    (follow (costOf U64 p) (follow (costOf U64 q) twoTicks))
+def sourceTuple : Tuples SourceView := fun A w p q =>
+  evaluated (Prod A U64) (pair (valueOf A p) (valueOf U64 q))
+    (fun X s => decode64 X s zero64)
+    (follow (costOf A p) (costOf U64 q))
+def sourceChoice : Choices SourceView := fun A e p q b =>
+  evaluated A (elimBit (fun t => A) (valueOf A q) (valueOf A p) (valueOf Bit b))
+    (fun X s z => elimBit (fun t => X) (exactOf A q X s z) (exactOf A p X s z) (valueOf Bit b))
+    (follow (costOf A p) (follow (costOf A q) (follow (costOf Bit b) twoTicks)))
+def sourceCall : Invocations SourceView := fun A w p g =>
+  evaluated U64 (valueOf U64 (g (valueOf A p)))
+    (exactOf U64 (g (valueOf A p)))
+    (follow (costOf A p) (follow singleTick
+      (follow (costOf U64 (g (valueOf A p))) singleTick)))
+
+def sourceTerm : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  Scalar A B e w -> Source A :=
+  fun A B e w u => u SourceView sourceWord sourceBit
+    sourceAdd sourceMul sourceSub sourceCmp
+    sourceTuple sourceChoice sourceCall
+def meaning : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) -> Scalar A B e w -> A :=
+  fun A B e w u => valueOf A (sourceTerm A B e w u)
+def exactMeaning : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  Scalar A B e w -> ExactAction :=
+  fun A B e w u => exactOf A (sourceTerm A B e w u)
+def work : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) -> Scalar A B e w -> Price :=
+  fun A B e w u => costOf A (sourceTerm A B e w u)
+
+-- Target fold: purely Wasm lowering, never receiving any source result or price.
+def TargetView : Carrier := fun A B e w S C => End C -> S -> Scratch -> C -> Frame B S C
+def targetWord : WordVals TargetView := fun x => pushValue U64 x
+def targetBit : BitVals TargetView := fun b => pushValue U64 (flag b)
+def targetAdd : Adds TargetView := addCode
+def targetMul : Muls TargetView := mulCode
+def targetSub : Subs TargetView := subCode
+def targetCmp : Compares TargetView :=
+  fun which p q => elimBit (fun t => Code U64) (eqCode p q) (leCode p q) which
+def targetTuple : Tuples TargetView := fun A w => pairCode A U64
+def targetChoice : Choices TargetView := fun A e => selectCode
+def targetCall : Invocations TargetView := fun A w => callCode A
+def lowerTerm : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  Scalar A B e w -> Code B :=
+  fun A B e w u => u TargetView targetWord targetBit
+    targetAdd targetMul targetSub targetCmp
+    targetTuple targetChoice targetCall
+
+-- Finite safe M0 derivations. Add and Mul require explicit zero-overflow proofs,
+-- so no overflowing program can inhabit Built.
+def Property : Type 1 :=
+  (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  Scalar A B e w -> Type 0 -> Type 0 -> Type 0
+def Holds : Property -> (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  Scalar A B e w -> Type 1 :=
+  fun P A B e w u => (S C : Type 0) -> P A B e w u S C
+def OnWord : Property -> WTerm -> Type 1 := fun P => Holds P U64 U64 sameWord sameWord
+def OnBit : Property -> BTerm -> Type 1 := fun P => Holds P Bit U64 flag sameWord
+def OnArgs : Property -> (A : Type 0) -> (w : A -> U64) -> Args A w -> Type 1 :=
+  fun P A w => Holds P A A (identityRep A) w
+
+def WordValRule : Property -> Type 1 := fun P => (x : U64) -> OnWord P (scalarWord x)
+def BitValRule : Property -> Type 1 := fun P => (b : Bit) -> OnBit P (scalarBit b)
+def AddRule : Property -> Type 1 := fun P => (p q : WTerm) ->
+  Path Bit (overflow (meaning U64 U64 sameWord sameWord p)
+                     (meaning U64 U64 sameWord sameWord q)) b0 ->
+  OnWord P p -> OnWord P q -> OnWord P (scalarAdd p q)
+def MulRule : Property -> Type 1 := fun P => (p q : WTerm) ->
+  Path Bit (second (multiply (meaning U64 U64 sameWord sameWord p)
+                             (meaning U64 U64 sameWord sameWord q))) b0 ->
+  OnWord P p -> OnWord P q -> OnWord P (scalarMul p q)
+def SubRule : Property -> Type 1 := fun P => (p q : WTerm) ->
+  OnWord P p -> OnWord P q -> OnWord P (scalarSub p q)
+def CmpRule : Property -> Type 1 := fun P => (which : Bit) -> (p q : WTerm) ->
+  OnWord P p -> OnWord P q -> OnBit P (scalarCmp which p q)
+def TupleRule : Property -> Type 1 := fun P => (A : Type 0) -> (w : A -> U64) ->
+  (p : Args A w) -> (q : WTerm) -> OnArgs P A w p -> OnWord P q ->
+  OnArgs P (Prod A U64) (ignoreWord (Prod A U64)) (scalarTuple A w p q)
+def ChoiceRule : Property -> Type 1 :=
+  fun P => (A : Type 0) -> (e : A -> U64) ->
+    (p q : Scalar A U64 e sameWord) -> (b : BTerm) ->
+    Holds P A U64 e sameWord p -> Holds P A U64 e sameWord q ->
+    OnBit P b -> Holds P A U64 e sameWord (scalarChoice A e p q b)
+def InvokeRule : Property -> Type 1 :=
+  fun P => (A : Type 0) -> (w : A -> U64) -> (p : Args A w) -> (g : A -> WTerm) ->
+    OnArgs P A w p -> ((a : A) -> OnWord P (g a)) -> OnWord P (scalarInvoke A w p g)
+def Built : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  Scalar A B e w -> Type 1 :=
+  fun A B e w u => (P : Property) ->
+    WordValRule P -> BitValRule P ->
+    AddRule P -> MulRule P -> SubRule P -> CmpRule P ->
+    TupleRule P -> ChoiceRule P -> InvokeRule P ->
+    Holds P A B e w u
+
+-- Compound compiler agreement: exact Wasm lowering + stack suffix + scratch
+-- non-interference + exact clock + unbounded mathematical arithmetic decoding.
+def Agreement : Property := fun A B e w u S C =>
+  (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) -> (f : End S) ->
+  Path (Prod (Observed B S C) S)
+    (pair (projectFrame B S C (lowerTerm A B e w u S C step s l z))
+          (exactMeaning A B e w u S f s))
+    (pair (pair (pair (e (meaning A B e w u)) s) (work A B e w u C step z))
+          (decode64 S f (w (e (meaning A B e w u))) s))
+
+def lowerOf : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  (u : Scalar A B e w) -> Holds Agreement A B e w u ->
+  Correct B (e (meaning A B e w u)) (work A B e w u) (lowerTerm A B e w u) :=
+  fun A B e w u h S C step s l z i => first (h S C step s l z (fun a => a) @ i)
+def exactOfAgree : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  (u : Scalar A B e w) -> Holds Agreement A B e w u ->
+  (X : Type 0) -> (f : End X) -> (d : X) ->
+  Path X (exactMeaning A B e w u X f d) (decode64 X f (w (e (meaning A B e w u))) d) :=
+  fun A B e w u h X f d i => second (h X Bit (fun b => b) d zeroScratch b0 f @ i)
+
+def combineAgree : (A B : Type 0) -> (e : A -> B) -> (w : B -> U64) ->
+  (u : Scalar A B e w) ->
+  Correct B (e (meaning A B e w u)) (work A B e w u) (lowerTerm A B e w u) ->
+  ((S : Type 0) -> (f : End S) -> (s : S) ->
+    Path S (exactMeaning A B e w u S f s) (decode64 S f (w (e (meaning A B e w u))) s)) ->
+  Holds Agreement A B e w u :=
+  fun A B e w u hl he S C step s l z f i =>
+    pair (hl S C step s l z @ i) (he S f s @ i)
+
+def wordValCase : WordValRule Agreement :=
+  fun x S C step s l z f => refl
+def bitValCase : BitValRule Agreement :=
+  fun b S C step s l z f => refl
+
+def addCase : AddRule Agreement := fun p q fits hp hq =>
+  combineAgree U64 U64 sameWord sameWord (scalarAdd p q)
+    (binaryFrame U64 add64 singleTick
+      (meaning U64 U64 sameWord sameWord p) (meaning U64 U64 sameWord sameWord q)
+      (work U64 U64 sameWord sameWord p) (work U64 U64 sameWord sameWord q)
+      (lowerTerm U64 U64 sameWord sameWord p) (lowerTerm U64 U64 sameWord sameWord q)
+      (lowerOf U64 U64 sameWord sameWord p hp) (lowerOf U64 U64 sameWord sameWord q hq))
+    (fun S f s => compose S
+      (exactMeaning U64 U64 sameWord sameWord p S f (exactMeaning U64 U64 sameWord sameWord q S f s))
+      (decode64 S f (meaning U64 U64 sameWord sameWord p)
+        (decode64 S f (meaning U64 U64 sameWord sameWord q) s))
+      (decode64 S f (add64 (meaning U64 U64 sameWord sameWord p)
+                           (meaning U64 U64 sameWord sameWord q)) s)
+      (compose S
+        (exactMeaning U64 U64 sameWord sameWord p S f (exactMeaning U64 U64 sameWord sameWord q S f s))
+        (exactMeaning U64 U64 sameWord sameWord p S f
+          (decode64 S f (meaning U64 U64 sameWord sameWord q) s))
+        (decode64 S f (meaning U64 U64 sameWord sameWord p)
+          (decode64 S f (meaning U64 U64 sameWord sameWord q) s))
+        (fun j => exactMeaning U64 U64 sameWord sameWord p S f
+          (exactOfAgree U64 U64 sameWord sameWord q hq S f s @ j))
+        (exactOfAgree U64 U64 sameWord sameWord p hp S f
+          (decode64 S f (meaning U64 U64 sameWord sameWord q) s)))
+      (sumFits (meaning U64 U64 sameWord sameWord p)
+               (meaning U64 U64 sameWord sameWord q) fits S f s))
+
+def funExtEnd : (X : Type 0) -> (f g : End X) ->
+  ((x : X) -> Path X (f x) (g x)) -> Path (End X) f g :=
+  fun X f g h i x => h x @ i
+
+def mulCase : MulRule Agreement := fun p q fits hp hq =>
+  combineAgree U64 U64 sameWord sameWord (scalarMul p q)
+    (binaryFrame U64 (fun x y => first (multiply x y)) singleTick
+      (meaning U64 U64 sameWord sameWord p) (meaning U64 U64 sameWord sameWord q)
+      (work U64 U64 sameWord sameWord p) (work U64 U64 sameWord sameWord q)
+      (lowerTerm U64 U64 sameWord sameWord p) (lowerTerm U64 U64 sameWord sameWord q)
+      (lowerOf U64 U64 sameWord sameWord p hp) (lowerOf U64 U64 sameWord sameWord q hq))
+    (fun S f s => compose S
+      (exactMeaning U64 U64 sameWord sameWord p S (exactMeaning U64 U64 sameWord sameWord q S f) s)
+      (decode64 S (decode64 S f (meaning U64 U64 sameWord sameWord q))
+        (meaning U64 U64 sameWord sameWord p) s)
+      (decode64 S f (first (multiply (meaning U64 U64 sameWord sameWord p)
+                                     (meaning U64 U64 sameWord sameWord q))) s)
+      (compose S
+        (exactMeaning U64 U64 sameWord sameWord p S (exactMeaning U64 U64 sameWord sameWord q S f) s)
+        (decode64 S (exactMeaning U64 U64 sameWord sameWord q S f)
+          (meaning U64 U64 sameWord sameWord p) s)
+        (decode64 S (decode64 S f (meaning U64 U64 sameWord sameWord q))
+          (meaning U64 U64 sameWord sameWord p) s)
+        (exactOfAgree U64 U64 sameWord sameWord p hp S
+          (exactMeaning U64 U64 sameWord sameWord q S f) s)
+        (fun j => decode64 S
+          (funExtEnd S (exactMeaning U64 U64 sameWord sameWord q S f)
+            (decode64 S f (meaning U64 U64 sameWord sameWord q))
+            (exactOfAgree U64 U64 sameWord sameWord q hq S f) @ j)
+          (meaning U64 U64 sameWord sameWord p) s))
+      (productFits (meaning U64 U64 sameWord sameWord p)
+                   (meaning U64 U64 sameWord sameWord q) fits S f s))
+
+def subCase : SubRule Agreement := fun p q hp hq =>
+  combineAgree U64 U64 sameWord sameWord (scalarSub p q)
+    (subFrame
+      (meaning U64 U64 sameWord sameWord p) (meaning U64 U64 sameWord sameWord q)
+      (work U64 U64 sameWord sameWord p) (work U64 U64 sameWord sameWord q)
+      (lowerTerm U64 U64 sameWord sameWord p) (lowerTerm U64 U64 sameWord sameWord q)
+      (lowerOf U64 U64 sameWord sameWord p hp) (lowerOf U64 U64 sameWord sameWord q hq))
+    (fun S f s => refl)
+
+def eqCase : (p q : WTerm) -> OnWord Agreement p -> OnWord Agreement q ->
+  OnBit Agreement (scalarEq p q) := fun p q hp hq =>
+  combineAgree Bit U64 flag sameWord (scalarEq p q)
+    (eqFrame
+      (meaning U64 U64 sameWord sameWord p) (meaning U64 U64 sameWord sameWord q)
+      (work U64 U64 sameWord sameWord p) (work U64 U64 sameWord sameWord q)
+      (lowerTerm U64 U64 sameWord sameWord p) (lowerTerm U64 U64 sameWord sameWord q)
+      (lowerOf U64 U64 sameWord sameWord p hp) (lowerOf U64 U64 sameWord sameWord q hq))
+    (fun S f s => refl)
+
+def leCase : (p q : WTerm) -> OnWord Agreement p -> OnWord Agreement q ->
+  OnBit Agreement (scalarLe p q) := fun p q hp hq =>
+  combineAgree Bit U64 flag sameWord (scalarLe p q)
+    (leFrame
+      (meaning U64 U64 sameWord sameWord p) (meaning U64 U64 sameWord sameWord q)
+      (work U64 U64 sameWord sameWord p) (work U64 U64 sameWord sameWord q)
+      (lowerTerm U64 U64 sameWord sameWord p) (lowerTerm U64 U64 sameWord sameWord q)
+      (lowerOf U64 U64 sameWord sameWord p hp) (lowerOf U64 U64 sameWord sameWord q hq))
+    (fun S f s => refl)
+
+def cmpCase : CmpRule Agreement := fun which p q hp hq S C =>
+  elimBit (fun t => Agreement Bit U64 flag sameWord (scalarCmp t p q) S C)
+    (eqCase p q hp hq S C) (leCase p q hp hq S C) which
+
+def tupleCase : TupleRule Agreement := fun A w p q hp hq =>
+  combineAgree (Prod A U64) (Prod A U64) (identityRep (Prod A U64)) (ignoreWord (Prod A U64))
+    (scalarTuple A w p q)
+    (pairFrame A U64
+      (meaning A A (identityRep A) w p)
+      (meaning U64 U64 sameWord sameWord q)
+      (work A A (identityRep A) w p)
+      (work U64 U64 sameWord sameWord q)
+      (lowerTerm A A (identityRep A) w p)
+      (lowerTerm U64 U64 sameWord sameWord q)
+      (lowerOf A A (identityRep A) w p hp)
+      (lowerOf U64 U64 sameWord sameWord q hq))
+    (fun S f s => refl)
+
+def chooseErased : (A : Type 0) -> (e : A -> U64) -> (x y : A) -> (b : Bit) ->
+  Path U64 (pick U64 b (e x) (e y)) (e (elimBit (fun t => A) y x b)) :=
+  fun A e x y b => elimBit (fun t => Path U64
+    (pick U64 t (e x) (e y)) (e (elimBit (fun j => A) y x t))) refl refl b
+
+def choiceMeaningEq : (A : Type 0) -> (e : A -> U64) -> (p q : Scalar A U64 e sameWord) ->
+  (b : BTerm) ->
+  Path U64 (pick U64 (meaning Bit U64 flag sameWord b)
+             (e (meaning A U64 e sameWord p)) (e (meaning A U64 e sameWord q)))
+           (e (meaning A U64 e sameWord (scalarChoice A e p q b))) :=
+  fun A e p q b => chooseErased A e
+    (meaning A U64 e sameWord p) (meaning A U64 e sameWord q) (meaning Bit U64 flag sameWord b)
+
+def choiceExact : (A : Type 0) -> (e : A -> U64) -> (p q : Scalar A U64 e sameWord) ->
+  (b : BTerm) -> Holds Agreement A U64 e sameWord p -> Holds Agreement A U64 e sameWord q ->
+  (S : Type 0) -> (f : End S) -> (s : S) ->
+  Path S (exactMeaning A U64 e sameWord (scalarChoice A e p q b) S f s)
+         (decode64 S f (e (meaning A U64 e sameWord (scalarChoice A e p q b))) s) :=
+  fun A e p q b hp hq S f s => compose S
+    (elimBit (fun t => S) (exactMeaning A U64 e sameWord q S f s)
+                          (exactMeaning A U64 e sameWord p S f s)
+                          (meaning Bit U64 flag sameWord b))
+    (decode64 S f (pick U64 (meaning Bit U64 flag sameWord b)
+      (e (meaning A U64 e sameWord p)) (e (meaning A U64 e sameWord q))) s)
+    (decode64 S f (e (meaning A U64 e sameWord (scalarChoice A e p q b))) s)
+    (elimBit (fun t => Path S
+      (elimBit (fun j => S) (exactMeaning A U64 e sameWord q S f s)
+                            (exactMeaning A U64 e sameWord p S f s) t)
+      (decode64 S f (pick U64 t (e (meaning A U64 e sameWord p))
+                                (e (meaning A U64 e sameWord q))) s))
+      (exactOfAgree A U64 e sameWord q hq S f s)
+      (exactOfAgree A U64 e sameWord p hp S f s)
+      (meaning Bit U64 flag sameWord b))
+    (fun i => decode64 S f (choiceMeaningEq A e p q b @ i) s)
+
+def choiceCase : ChoiceRule Agreement := fun A e p q b hp hq hb =>
+  combineAgree A U64 e sameWord (scalarChoice A e p q b)
+    (changeResult
+      (pick U64 (meaning Bit U64 flag sameWord b)
+        (e (meaning A U64 e sameWord p)) (e (meaning A U64 e sameWord q)))
+      (e (meaning A U64 e sameWord (scalarChoice A e p q b)))
+      (work A U64 e sameWord (scalarChoice A e p q b))
+      (lowerTerm A U64 e sameWord (scalarChoice A e p q b))
+      (choiceMeaningEq A e p q b)
+      (selectFrame (e (meaning A U64 e sameWord p)) (e (meaning A U64 e sameWord q))
+        (meaning Bit U64 flag sameWord b)
+        (work A U64 e sameWord p) (work A U64 e sameWord q) (work Bit U64 flag sameWord b)
+        (lowerTerm A U64 e sameWord p) (lowerTerm A U64 e sameWord q)
+        (lowerTerm Bit U64 flag sameWord b)
+        (lowerOf A U64 e sameWord p hp) (lowerOf A U64 e sameWord q hq)
+        (lowerOf Bit U64 flag sameWord b hb)))
+    (choiceExact A e p q b hp hq)
+
+def invokeMeaningEq : (A : Type 0) -> (w : A -> U64) -> (p : Args A w) -> (g : A -> WTerm) ->
+  Path U64 (meaning U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p)))
+           (meaning U64 U64 sameWord sameWord (scalarInvoke A w p g)) :=
+  fun A w p g => refl
+
+def invokeCase : InvokeRule Agreement := fun A w p g hp hg =>
+  combineAgree U64 U64 sameWord sameWord (scalarInvoke A w p g)
+    (specializedCall A
+      (meaning A A (identityRep A) w p)
+      (meaning U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p)))
+      (work A A (identityRep A) w p)
+      (work U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p)))
+      (lowerTerm A A (identityRep A) w p)
+      (fun a => lowerTerm U64 U64 sameWord sameWord (g a))
+      (lowerOf A A (identityRep A) w p hp)
+      (lowerOf U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p))
+        (hg (meaning A A (identityRep A) w p))))
+    (fun S f s => compose S
+      (exactMeaning U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p)) S f s)
+      (decode64 S f (meaning U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p))) s)
+      (decode64 S f (meaning U64 U64 sameWord sameWord (scalarInvoke A w p g)) s)
+      (exactOfAgree U64 U64 sameWord sameWord (g (meaning A A (identityRep A) w p))
+        (hg (meaning A A (identityRep A) w p)) S f s)
+      (fun i => decode64 S f (invokeMeaningEq A w p g @ i) s))

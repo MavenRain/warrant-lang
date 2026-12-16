@@ -1,0 +1,3 @@
+def missingFuel : Path Bit (decode64 Bit bitNot one64 b0) b0 :=
+  compose Bit (decode64 Bit bitNot one64 b0) b1 b0
+    (fun i => first (second (endpoints64 Bit bitNot b0 @ i))) refl

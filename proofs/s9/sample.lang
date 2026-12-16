@@ -1,0 +1,109 @@
+-- Introduction rules for finite safe M0 derivations.
+def wordBuilt : (x : U64) -> Built U64 U64 sameWord sameWord (scalarWord x) :=
+  fun x P wv bv ad ml sb cm tp ch iv => wv x
+def bitBuilt : (b : Bit) -> Built Bit U64 flag sameWord (scalarBit b) :=
+  fun b P wv bv ad ml sb cm tp ch iv => bv b
+def addBuilt : (p q : WTerm) ->
+  Path Bit (overflow (meaning U64 U64 sameWord sameWord p)
+                     (meaning U64 U64 sameWord sameWord q)) b0 ->
+  Built U64 U64 sameWord sameWord p -> Built U64 U64 sameWord sameWord q ->
+  Built U64 U64 sameWord sameWord (scalarAdd p q) :=
+  fun p q fits hp hq P wv bv ad ml sb cm tp ch iv =>
+    ad p q fits (hp P wv bv ad ml sb cm tp ch iv)
+                (hq P wv bv ad ml sb cm tp ch iv)
+def mulBuilt : (p q : WTerm) ->
+  Path Bit (second (multiply (meaning U64 U64 sameWord sameWord p)
+                             (meaning U64 U64 sameWord sameWord q))) b0 ->
+  Built U64 U64 sameWord sameWord p -> Built U64 U64 sameWord sameWord q ->
+  Built U64 U64 sameWord sameWord (scalarMul p q) :=
+  fun p q fits hp hq P wv bv ad ml sb cm tp ch iv =>
+    ml p q fits (hp P wv bv ad ml sb cm tp ch iv)
+                (hq P wv bv ad ml sb cm tp ch iv)
+def subBuilt : (p q : WTerm) ->
+  Built U64 U64 sameWord sameWord p -> Built U64 U64 sameWord sameWord q ->
+  Built U64 U64 sameWord sameWord (scalarSub p q) :=
+  fun p q hp hq P wv bv ad ml sb cm tp ch iv =>
+    sb p q (hp P wv bv ad ml sb cm tp ch iv)
+           (hq P wv bv ad ml sb cm tp ch iv)
+def cmpBuilt : (which : Bit) -> (p q : WTerm) ->
+  Built U64 U64 sameWord sameWord p -> Built U64 U64 sameWord sameWord q ->
+  Built Bit U64 flag sameWord (scalarCmp which p q) :=
+  fun which p q hp hq P wv bv ad ml sb cm tp ch iv =>
+    cm which p q (hp P wv bv ad ml sb cm tp ch iv)
+                 (hq P wv bv ad ml sb cm tp ch iv)
+def eqBuilt : (p q : WTerm) ->
+  Built U64 U64 sameWord sameWord p -> Built U64 U64 sameWord sameWord q ->
+  Built Bit U64 flag sameWord (scalarEq p q) := cmpBuilt b0
+def leBuilt : (p q : WTerm) ->
+  Built U64 U64 sameWord sameWord p -> Built U64 U64 sameWord sameWord q ->
+  Built Bit U64 flag sameWord (scalarLe p q) := cmpBuilt b1
+def tupleBuilt : (A : Type 0) -> (w : A -> U64) -> (p : Args A w) -> (q : WTerm) ->
+  Built A A (identityRep A) w p -> Built U64 U64 sameWord sameWord q ->
+  Built (Prod A U64) (Prod A U64) (identityRep (Prod A U64)) (ignoreWord (Prod A U64))
+    (scalarTuple A w p q) :=
+  fun A w p q hp hq P wv bv ad ml sb cm tp ch iv =>
+    tp A w p q (hp P wv bv ad ml sb cm tp ch iv)
+               (hq P wv bv ad ml sb cm tp ch iv)
+def choiceBuilt : (A : Type 0) -> (e : A -> U64) ->
+  (p q : Scalar A U64 e sameWord) -> (b : BTerm) ->
+  Built A U64 e sameWord p -> Built A U64 e sameWord q ->
+  Built Bit U64 flag sameWord b ->
+  Built A U64 e sameWord (scalarChoice A e p q b) :=
+  fun A e p q b hp hq hb P wv bv ad ml sb cm tp ch iv =>
+    ch A e p q b (hp P wv bv ad ml sb cm tp ch iv)
+                 (hq P wv bv ad ml sb cm tp ch iv)
+                 (hb P wv bv ad ml sb cm tp ch iv)
+def invokeBuilt : (A : Type 0) -> (w : A -> U64) -> (p : Args A w) -> (g : A -> WTerm) ->
+  Built A A (identityRep A) w p ->
+  ((a : A) -> Built U64 U64 sameWord sameWord (g a)) ->
+  Built U64 U64 sameWord sameWord (scalarInvoke A w p g) :=
+  fun A w p g hp hg P wv bv ad ml sb cm tp ch iv =>
+    iv A w p g (hp P wv bv ad ml sb cm tp ch iv)
+               (fun a => hg a P wv bv ad ml sb cm tp ch iv)
+
+-- The sameStatus export built solely from closed M0 constructors (fixed 9 ticks).
+def testEqual : U64 -> U64 -> BTerm :=
+  fun x y => scalarEq (scalarWord x) (scalarWord y)
+def statusTerm : U64 -> U64 -> WTerm :=
+  fun x y => scalarChoice U64 sameWord (scalarWord one64) (scalarWord zero64) (testEqual x y)
+def statusBuilt : (x y : U64) -> Built U64 U64 sameWord sameWord (statusTerm x y) :=
+  fun x y => choiceBuilt U64 sameWord (scalarWord one64) (scalarWord zero64)
+    (testEqual x y) (wordBuilt one64) (wordBuilt zero64)
+    (eqBuilt (scalarWord x) (scalarWord y) (wordBuilt x) (wordBuilt y))
+def runStatus : U64 -> U64 -> Code Reply :=
+  fun x y => mapCode U64 Reply observeStatus singleTick
+    (lowerTerm U64 U64 sameWord sameWord (statusTerm x y))
+def selectedStatus : (b : Bit) ->
+  Path Reply (observeStatus (pick U64 b one64 zero64)) (pair b (flag b)) :=
+  fun b => elimBit (fun t => Path Reply
+    (observeStatus (pick U64 t one64 zero64)) (pair t (flag t))) refl refl b
+def statusLower : (x y : U64) -> Correct U64 (meaning U64 U64 sameWord sameWord (statusTerm x y))
+  (work U64 U64 sameWord sameWord (statusTerm x y))
+  (lowerTerm U64 U64 sameWord sameWord (statusTerm x y)) :=
+  fun x y => lowerOf U64 U64 sameWord sameWord (statusTerm x y)
+    (compilerAgreement U64 U64 sameWord sameWord (statusTerm x y) (statusBuilt x y))
+def statusMeaningEq : (x y : U64) ->
+  Path U64 (meaning U64 U64 sameWord sameWord (statusTerm x y))
+           (pick U64 (equal64 x y) one64 zero64) :=
+  fun x y => refl
+def statusObserveEq : (x y : U64) ->
+  Path Reply (observeStatus (meaning U64 U64 sameWord sameWord (statusTerm x y)))
+             (pair (equal64 x y) (eqBit x y)) :=
+  fun x y => compose Reply
+    (observeStatus (meaning U64 U64 sameWord sameWord (statusTerm x y)))
+    (observeStatus (pick U64 (equal64 x y) one64 zero64))
+    (pair (equal64 x y) (eqBit x y))
+    (fun i => observeStatus (statusMeaningEq x y @ i))
+    (selectedStatus (equal64 x y))
+def statusProof : (x y : U64) -> Correct Reply (pair (equal64 x y) (eqBit x y))
+  (follow (work U64 U64 sameWord sameWord (statusTerm x y)) singleTick) (runStatus x y) :=
+  fun x y S C step s l z => compose (Observed Reply S C)
+    (projectFrame Reply S C (runStatus x y S C step s l z))
+    (pair (pair (observeStatus (meaning U64 U64 sameWord sameWord (statusTerm x y))) s)
+      (step (work U64 U64 sameWord sameWord (statusTerm x y) C step z)))
+    (pair (pair (pair (equal64 x y) (eqBit x y)) s)
+      (step (work U64 U64 sameWord sameWord (statusTerm x y) C step z)))
+    (fun i => replaceObserved U64 Reply observeStatus singleTick S C step
+      (statusLower x y S C step s l z @ i))
+    (fun i => pair (pair (statusObserveEq x y @ i) s)
+      (step (work U64 U64 sameWord sameWord (statusTerm x y) C step z)))

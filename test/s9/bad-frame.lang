@@ -1,0 +1,3 @@
+def lostFrame : Path (Frame U64 Bit Bit)
+  (pushValue U64 zero64 Bit Bit bitNot b1 zeroScratch b0)
+  (pair (pair zero64 b0) (pair zeroScratch b1)) := refl

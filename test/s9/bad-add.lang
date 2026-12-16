@@ -1,0 +1,10 @@
+def finalCarry : (o : Ops U64) -> (z e : U64) -> AsCarry U64 o z e ->
+  Last U64 (plus U64 o) z (ones U64 o) ->
+  Path Bit (outgoing U64 o (ones U64 o) e b0) b1 :=
+  fun o z e carry last => compose Bit (outgoing U64 o (ones U64 o) e b0)
+    (outgoing U64 o (ones U64 o) z b1) b1
+    (fun i => second (carry (ones U64 o) @ i)) (fun i => second (last @ i))
+def outgoingMax : Path Bit (overflow max64 one64) b1 :=
+  finalCarry (witness block64) zero64 one64 carryIn64 (first (second counting64))
+def unsafeAdd : Path Bit (overflow max64 one64) b0 :=
+  compose Bit (overflow max64 one64) b1 b0 outgoingMax refl

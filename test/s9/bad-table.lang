@@ -1,0 +1,1 @@
+def badTable : Path U8 (writeTable one4) (pair one4 one4) := refl

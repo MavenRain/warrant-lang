@@ -1,0 +1,2 @@
+def unsafeSub : Path (Prod U64 Bit)
+  (minus U64 (witness block64) zero64 one64 b0) (pair zero64 b0) := refl

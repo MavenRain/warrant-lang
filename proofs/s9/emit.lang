@@ -1,0 +1,51 @@
+def Seven : Type 0 := Prod W4 (Prod W2 Bit)
+def joinChunk : Seven -> Bit -> U8 :=
+  fun lo last => pair (first lo) (pair (first (second lo)) (pair (second (second lo)) last))
+def splitChunk : U8 -> Prod Seven Bit :=
+  fun b => pair (pair (first b) (pair (first (second b)) (first (second (second b)))))
+    (second (second (second b)))
+def num4 : Numeral W4 := witness (payload block4)
+def num2 : Numeral W2 := witness (payload block2)
+def base7 : Scale := fun A s => radix Bit binary A (radix W2 num2 A (radix W4 num4 A s))
+def decodeSeven : (A : Type 0) -> End A -> Seven -> End A :=
+  fun A s lo z =>
+    digits W4 num4 A s (first lo)
+      (digits W2 num2 A (radix W4 num4 A s) (first (second lo))
+        (tick A (radix W2 num2 A (radix W4 num4 A s)) (second (second lo)) z))
+def chunkHighEq : (A : Type 0) -> (s4 : End A) -> (u : W2) -> (b6 b7 : Bit) -> (z : A) ->
+  Path A (digits W4 num4 A s4 (pair u (pair b6 b7)) z)
+         (digits W2 num2 A s4 u
+           (tick A (radix W2 num2 A s4) b6
+             (tick A (radix Bit binary A (radix W2 num2 A s4)) b7 z))) :=
+  fun A s4 u b6 b7 z => refl
+def chunkDecodeEq : (A : Type 0) -> (s : End A) -> (lo : Seven) -> (last : Bit) -> (z : A) ->
+  Path A (decode8 A s (joinChunk lo last) z)
+         (decodeSeven A s lo (tick A (base7 A s) last z)) :=
+  fun A s lo last z i => digits W4 num4 A s (first lo)
+    (chunkHighEq A (radix W4 num4 A s) (first (second lo)) (second (second lo)) last z @ i)
+
+-- Every observed opcode and immediate must match its plan element.
+-- The first projection is the decoded instruction. No execution enters
+-- this relation by assuming a path between two distinct observations.
+def Instruction : Type 0 := Prod U8 U64
+def Matched : Type 0 := Sigma (p : Prod Instruction Instruction)
+  (Path Instruction (first p) (second p))
+def decodedStep : (X : Type 0) -> (X -> Instruction -> X) -> X -> Matched -> X :=
+  fun X step x e => step x (first (witness e))
+def plannedStep : (X : Type 0) -> (X -> Instruction -> X) -> X -> Matched -> X :=
+  fun X step x e => step x (second (witness e))
+def streamAgreement : (X : Type 0) -> (step : X -> Instruction -> X) ->
+  (code : Word Matched) -> (initial : X) ->
+  Path X (walk Matched X (decodedStep X step) code initial)
+         (walk Matched X (plannedStep X step) code initial) :=
+  fun X step code => payload code
+    (fun u => (x : X) -> Path X
+      (runSpine Matched X (decodedStep X step) u x)
+      (runSpine Matched X (plannedStep X step) u x))
+    (fun x => refl)
+    (fun e u ih x => compose X
+      (runSpine Matched X (decodedStep X step) u (decodedStep X step x e))
+      (runSpine Matched X (plannedStep X step) u (decodedStep X step x e))
+      (runSpine Matched X (plannedStep X step) u (plannedStep X step x e))
+      (ih (decodedStep X step x e))
+      (fun i => runSpine Matched X (plannedStep X step) u (step x (payload e @ i))))

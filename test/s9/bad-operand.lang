@@ -1,0 +1,2 @@
+def changedImmediate : Matched :=
+  pack (pair (pair one8 zero64) (pair one8 one64)) refl

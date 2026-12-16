@@ -1,0 +1,27 @@
+-- Both round-trip directions and little-endian positional decoding over all bit patterns.
+def wireRoundTrip : (x : U64) -> (bs : Octets) -> (A : Type 0) -> (s : End A) -> (z : A) ->
+  Path (Prod (Prod U64 Octets) A)
+    (pair (pair (readLE (writeLE x)) (writeLE (readLE bs))) (decodeOctets A s (writeLE x) z))
+    (pair (pair x bs) (decode64 A s x z)) :=
+  fun x bs A s z i => pair (pair x bs) (octetsEq A s x z @ i)
+
+-- Full wire byte, full 64-bit flag word and full-width nonzero status observation.
+def statusRoundTrip : (b : Bit) -> Path (Prod (Prod U8 Bit) (Prod U64 Reply))
+  (pair (pair (writeBit b) (readBit (writeBit b)))
+        (pair (flag b) (observeStatus (flag b))))
+  (pair (pair (pick U8 b one8 zero8) b)
+        (pair (pick U64 b one64 zero64) (pair b (flag b)))) :=
+  fun b => elimBit (fun t => Path (Prod (Prod U8 Bit) (Prod U64 Reply))
+    (pair (pair (writeBit t) (readBit (writeBit t)))
+          (pair (flag t) (observeStatus (flag t))))
+    (pair (pair (pick U8 t one8 zero8) t)
+          (pair (pick U64 t one64 zero64) (pair t (flag t))))) refl refl b
+
+-- Bidirectional round-trip for canonical table bytes (high nibble zero).
+def tableRoundTrip : (c : W4) -> (b : U8) -> Path Bit (any4 (second b)) b0 ->
+  Path (Prod (Prod W4 Bit) U8)
+    (pair (pair (readTableByte (writeTable c)) (tableByteOk (writeTable c)))
+          (writeTable (readTableByte b)))
+    (pair (pair c b1) b) :=
+  fun c b ok i => pair (pair c b1)
+    (pair (first b) (invert W4 (second b) zero4 (any4Zero (second b) ok) @ i))

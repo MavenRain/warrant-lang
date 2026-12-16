@@ -1,0 +1,43 @@
+def DoubleOnes : (W : Type 0) -> Step W -> W -> Type 0 :=
+  fun W f m => (c : Bit) -> Path Bit (second (f m m c)) b1
+def doubleTwice : (W : Type 0) -> (f : Step W) -> (m : W) -> DoubleOnes W f m ->
+  DoubleOnes (Prod W W) (ripple W f) (pair m m) :=
+  fun W f m p c => compose Bit (second (f m m (second (f m m c)))) (second (f m m b1)) b1
+    (fun i => second (f m m (p c @ i))) (p b1)
+def double8 : DoubleOnes U8 (plus U8 (witness block8)) (ones U8 (witness block8)) :=
+  doubleTwice W4 (plus W4 (witness block4)) (ones W4 (witness block4))
+    (doubleTwice W2 (plus W2 (witness block2)) (ones W2 (witness block2))
+      (doubleTwice Bit fullAdd b1
+        (fun c => elimBit (fun t => Path Bit (second (fullAdd b1 b1 t)) b1) refl refl c)))
+def double64 : DoubleOnes U64 (plus U64 (witness block64)) max64 :=
+  doubleTwice U32 (plus U32 (witness block32)) (ones U32 (witness block32))
+    (doubleTwice U16 (plus U16 (witness block16)) (ones U16 (witness block16))
+      (doubleTwice U8 (plus U8 (witness block8)) (ones U8 (witness block8)) double8))
+def oneFits : Path Bit (overflow one64 one64) b0 := refl
+def firstStep : (o : Ops U64) -> (y : U64) ->
+  Path (Prod U64 Bit) (plus U64 o y zero64 b0) (pair y b0) ->
+  Path Acc (pair (lowSum U64 o y zero64 b0) (bitOr b0 (outgoing U64 o y zero64 b0))) (pair y b0) :=
+  fun o y p i => pair (first (p @ i)) (bitOr b0 (second (p @ i)))
+def doubleCarryStep : (o : Ops U64) -> (m : U64) ->
+  Path Bit (second (plus U64 o m m b0)) b1 ->
+  Path Bit (bitOr b0 (outgoing U64 o m m b0)) b1 :=
+  fun o m p => p
+def twoMaxHelper : Path Acc (carryStep max64 startAcc) (pair max64 b0) ->
+  Path Bit (second (carryStep max64 (pair max64 b0))) b1 ->
+  Path Bit (second (multiply (increment one64) max64)) b1 :=
+  fun h1 h2 => compose Bit (second (multiply (increment one64) max64))
+    (second (carryStep max64 (pair max64 b0))) b1
+    (fun i => second (compose Acc (multiply (increment one64) max64)
+      (carryStep max64 (carryStep max64 startAcc))
+      (carryStep max64 (pair max64 b0))
+      (compose Acc (multiply (increment one64) max64)
+        (carryStep max64 (multiply one64 max64))
+        (carryStep max64 (carryStep max64 startAcc))
+        (tickNext one64 oneFits Acc (carryStep max64) startAcc)
+        (fun j => carryStep max64 (first (second (endpoints64 Acc (carryStep max64) startAcc @ j)))))
+      (fun j => carryStep max64 (h1 @ j)) @ i)) h2
+def productOverflow : Path Bit (second (multiply (increment one64) max64)) b1 :=
+  twoMaxHelper (firstStep (witness block64) max64 (first counting64 max64))
+    (doubleCarryStep (witness block64) max64 (double64 b0))
+def unsafeProduct : Path Bit (second (multiply (increment one64) max64)) b0 :=
+  compose Bit (second (multiply (increment one64) max64)) b1 b0 productOverflow refl

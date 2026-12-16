@@ -1,0 +1,17 @@
+-- A table uses the S4 rank, in row order 00, 01, 10, 11.
+-- M1 U8 binary decoding of classByte equals the R3 rank with weights 8, 4, 2, 1.
+def observerWire : (f : Observation) -> Path (Prod (Prod (Prod Bit W4) Nat) Observation)
+  (pair (pair (pair (natLe (readClass (classByte f)) 15)
+                    (second (classByte f)))
+              (readClass (classByte f)))
+        (readTable (unrank b1 (readClass (classByte f)))))
+  (pair (pair (pair b1 zero4) (rank b1 (tabulate f))) f) :=
+  fun f i => pair (pair (pair
+      (compose Bit
+        (natLe (readClass (classByte f)) 15)
+        (natLe (rank b1 (tabulate f)) 15) b1
+        (fun j => natLe (classByteRank f @ j) 15)
+        (rankLe15 (tabulate f)) @ i)
+      zero4)
+    (classByteRank f @ i))
+    (representedObservation f @ i)

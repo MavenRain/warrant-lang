@@ -1,0 +1,5 @@
+def wrongSelect : Path (Observed U64 Bit Bit)
+  (projectFrame U64 Bit Bit
+    (selectCode (pushValue U64 one64) (pushValue U64 zero64) (pushValue U64 (flag b1))
+      Bit Bit bitNot b0 zeroScratch b0))
+  (pair (pair zero64 b0) b1) := refl

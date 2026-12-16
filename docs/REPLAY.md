@@ -16,8 +16,8 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S8 changes the rule inventory and embedded input digest. The M0,
-R3 and M1 through M5 goals are unchanged. The theorem identity includes the
+S9 changes the rule inventory and embedded input digest. The M0,
+R3 and M1 through M7 goals are unchanged. The theorem identity includes the
 rule inventory. Use fresh records with the independent goals. A
 record from another release is stale even if the statement agrees.
 
@@ -342,6 +342,29 @@ the C source. All other record stems match their goal stems. Check
 the complete records, receipts and zero-search diagnostics in both
 directions. See the [release procedure](RELEASE.md).
 
+## Checked Wasm records
+
+Build the [model](../proofs/s9) in the documented order with
+`make s9`. Review the carrier, quantifiers and conclusions of
+each of the [18 statements](../kernel/goals/s9). Derive the name
+and digest from this source before considering a record. For example,
+inspect `compilerAgreement` and the five construction cases it uses.
+
+```text
+make s9
+build/langc goal build/s9/checked.lang compilerAgreement
+build/langc prove build/s9/checked.lang --expect kernel/goals/s9/compilerAgreement.goal -o build/s9/compilerAgreement.record
+build/langc replay build/s9/checked.lang --expect kernel/goals/s9/compilerAgreement.goal --offline build/s9/compilerAgreement.record
+```
+
+Run `make check-s9` in both copies. Exchange all 18
+`build/s9/*.record` files. Use the receiving checker, local
+`checked.lang` and local pin with only the final path changed
+to the other record. Compare complete bytes and identities in
+both directions. Require `search=0`. The [entry](WASM.md) is a
+separate artifact. Rebuild it and check its release binding. A
+valid proof record alone cannot authorize an invocation.
+
 ## Changing the release
 
 Review changes against [the trust inventory](TRUST.md). Build in two
@@ -360,3 +383,14 @@ exchange records, replay offline in both directions and compare the
 identities. Review changed goals separately. The checkout, its locks
 and the supplied goal are local trust inputs. A hash cannot authenticate
 a checkout that an untrusted party can rewrite.
+
+After reviewing the build lock, check the example bytes separately.
+The entry includes the checker identity, so the [example list](../kernel/S9.sha256)
+is outside the embedded input hashes. Its producers and test inputs
+are pinned independently. Review the generated modules, status
+exchange, comparisons, refusal digests and native audit in each
+clean copy before accepting a change. Run this after the S9 tests.
+
+```text
+shasum -a 256 build/s9/arms.wasm build/s9/comparisons.txt build/s9/entry.wasm build/s9/mutations.txt build/s9/native.txt build/s9/reply.bin build/s9/safe.wasm build/s9/status.bin build/s9/status.entry
+```

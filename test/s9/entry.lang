@@ -1,0 +1,18 @@
+-- A status is a declared result. Zero is a completed failure.
+def sameStatus : Nat -> Nat -> Nat := fun x y =>
+  elimBit (fun b => Nat) 0 1 (natEq x y)
+def distance : Nat -> Nat -> Nat := fun x y =>
+  elimBit (fun b => Nat) (natSub x y) (natSub y x) (natLe x y)
+def lesson : Nat -> Nat -> Nat := fun x y =>
+  natMul 17 (sameStatus (distance x y) 1)
+def nibble : Nat -> Nat := fun x => natSub 15 (natSub 15 x)
+def lastOfTwelve : Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat ->
+  Nat -> Nat -> Nat -> Nat -> Nat -> Nat := fun a b c d e f g h i j k l => l
+def firstNegative : Nat -> Nat := fun x => 9223372036854775808
+def lastPositive : Nat -> Nat := fun x => 9223372036854775807
+def negativeBoundary : Nat -> Nat := fun x => 18446744073709551551
+def positiveBoundary : Nat -> Nat := fun x => 64
+def negativeShort : Nat -> Nat := fun x => 18446744073709551552
+def positiveShort : Nat -> Nat := fun x => 63
+def topSum : Nat -> Nat -> Nat := fun x y => natAdd 18446744073709551614 (sameStatus x y)
+def topProduct : Nat -> Nat := fun x => natMul (nibble x) 1229782938247303441

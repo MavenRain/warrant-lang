@@ -1,0 +1,15 @@
+-- One induction over a finite safe M0 derivation. Discharges exact Wasm
+-- lowering, stack suffix, scratch non-interference, exact instruction count
+-- and overflow-free mathematical decoding for all primitive M0 operations.
+def compilerAgreement : (A B : Type 0) -> (erase : A -> B) -> (w : B -> U64) ->
+  (term : Scalar A B erase w) -> Built A B erase w term ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (l : Scratch) -> (z : C) -> (f : End S) ->
+  Path (Prod (Observed B S C) S)
+    (pair (projectFrame B S C (lowerTerm A B erase w term S C step s l z))
+          (exactMeaning A B erase w term S f s))
+    (pair (pair (pair (erase (meaning A B erase w term)) s)
+                (work A B erase w term C step z))
+          (decode64 S f (w (erase (meaning A B erase w term))) s)) :=
+  fun A B erase w term finite => finite Agreement
+    wordValCase bitValCase addCase mulCase subCase cmpCase
+    tupleCase choiceCase invokeCase

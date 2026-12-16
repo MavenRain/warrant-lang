@@ -1,0 +1,96 @@
+-- An ordered tuple of eight bytes. The balanced word stores its
+-- less significant digit first at every level.
+def Octets : Type 0 :=
+  Prod U8 (Prod U8 (Prod U8 (Prod U8 (Prod U8 (Prod U8 (Prod U8 U8))))))
+def writeLE : U64 -> Octets := fun x =>
+  pair (first (first (first x))) (pair (second (first (first x)))
+  (pair (first (second (first x))) (pair (second (second (first x)))
+  (pair (first (first (second x))) (pair (second (first (second x)))
+  (second (second x)))))))
+def readLE : Octets -> U64 := fun b => pair
+  (pair (pair (first b) (first (second b)))
+        (pair (first (second (second b))) (first (second (second (second b))))))
+  (pair (pair (first (second (second (second (second b)))))
+              (first (second (second (second (second (second b)))))))
+        (second (second (second (second (second (second b)))))))
+
+-- Positional little-endian byte decoding using M1 byte/16-bit/32-bit radices (2^(8*i)).
+def num8 : Numeral U8 := witness (payload block8)
+def num16 : Numeral U16 := witness (payload block16)
+def num32 : Numeral U32 := witness (payload block32)
+def base8 : Scale := fun A s => radix U8 num8 A s
+def base16 : Scale := fun A s => radix U16 num16 A s
+def decode8 : Read U8 := fun A s x z => digits U8 num8 A s x z
+def decode16 : Read U16 := fun A s x z => digits U16 num16 A s x z
+def decode32 : Read U32 := fun A s x z => digits U32 num32 A s x z
+def decodePair8 : (A : Type 0) -> End A -> U8 -> U8 -> End A :=
+  fun A s x0 x1 z => decode8 A s x0 (decode8 A (base8 A s) x1 z)
+def decodeQuad8 : (A : Type 0) -> End A -> U8 -> U8 -> U8 -> U8 -> End A :=
+  fun A s x0 x1 x2 x3 z => decodePair8 A s x0 x1 (decodePair8 A (base16 A s) x2 x3 z)
+def decodeOctets : (A : Type 0) -> End A -> Octets -> End A :=
+  fun A s bs z =>
+    decodeQuad8 A s (first bs) (first (second bs))
+      (first (second (second bs))) (first (second (second (second bs))))
+      (decodeQuad8 A (base32 A s)
+        (first (second (second (second (second bs)))))
+        (first (second (second (second (second (second bs))))))
+        (first (second (second (second (second (second (second bs)))))))
+        (second (second (second (second (second (second (second bs))))))) z)
+def pair8Eq : (A : Type 0) -> (s : End A) -> (u : U16) -> (z : A) ->
+  Path A (decodePair8 A s (first u) (second u) z) (decode16 A s u z) :=
+  fun A s u z => refl
+def quad8Eq : (A : Type 0) -> (s : End A) -> (u : U32) -> (z : A) ->
+  Path A (decodeQuad8 A s (first (first u)) (second (first u))
+                          (first (second u)) (second (second u)) z)
+         (decode32 A s u z) :=
+  fun A s u z => compose A
+    (decodePair8 A s (first (first u)) (second (first u))
+      (decodePair8 A (base16 A s) (first (second u)) (second (second u)) z))
+    (decodePair8 A s (first (first u)) (second (first u))
+      (decode16 A (base16 A s) (second u) z))
+    (decode32 A s u z)
+    (fun i => decodePair8 A s (first (first u)) (second (first u))
+      (pair8Eq A (base16 A s) (second u) z @ i))
+    (pair8Eq A s (first u) (decode16 A (base16 A s) (second u) z))
+def octetsEq : (A : Type 0) -> (s : End A) -> (x : U64) -> (z : A) ->
+  Path A (decodeOctets A s (writeLE x) z) (decode64 A s x z) :=
+  fun A s x z => compose A
+    (decodeOctets A s (writeLE x) z)
+    (decodeQuad8 A s (first (first (first x))) (second (first (first x)))
+                     (first (second (first x))) (second (second (first x)))
+      (decode32 A (base32 A s) (second x) z))
+    (decode64 A s x z)
+    (fun i => decodeQuad8 A s (first (first (first x))) (second (first (first x)))
+                              (first (second (first x))) (second (second (first x)))
+      (quad8Eq A (base32 A s) (second x) z @ i))
+    (quad8Eq A s (first x) (decode32 A (base32 A s) (second x) z))
+
+-- Full-width nonzero tests matching Wasm i32 truthiness and status observation.
+def any2 : W2 -> Bit := fun x => bitOr (first x) (second x)
+def any4 : W4 -> Bit := fun x => bitOr (any2 (first x)) (any2 (second x))
+def any8 : U8 -> Bit := fun x => bitOr (any4 (first x)) (any4 (second x))
+def any16 : U16 -> Bit := fun x => bitOr (any8 (first x)) (any8 (second x))
+def nonZero32 : U32 -> Bit := fun x => bitOr (any16 (first x)) (any16 (second x))
+def nonZero64 : U64 -> Bit := fun x => bitOr (nonZero32 (first x)) (nonZero32 (second x))
+
+def any2Zero : (x : W2) -> Path Bit (any2 x) b0 -> Path W2 x zero2 :=
+  fun x => elimBit (fun a => Path Bit (bitOr a (second x)) b0 -> Path W2 (pair a (second x)) zero2)
+    (elimBit (fun b => Path Bit (bitOr b0 b) b0 -> Path W2 (pair b0 b) zero2)
+      (fun p => refl) (fun p i => pair b0 (p @ i)) (second x))
+    (elimBit (fun b => Path Bit (bitOr b1 b) b0 -> Path W2 (pair b1 b) zero2)
+      (fun p i => pair (p @ i) b0) (fun p i => pair (p @ i) (p @ i)) (second x))
+    (first x)
+def any4Zero : (x : W4) -> Path Bit (any4 x) b0 -> Path W4 x zero4 :=
+  fun x => elimBit (fun a => (Path Bit a b0 -> Path W2 (first x) zero2) ->
+      Path Bit (bitOr a (any2 (second x))) b0 -> Path W4 x zero4)
+    (fun fa p i => pair (fa refl @ i) (any2Zero (second x) p @ i))
+    (fun fa p => absurdBit W4 x zero4 (invert Bit b1 b0 p))
+    (any2 (first x)) (any2Zero (first x))
+
+def writeBit : Bit -> U8 := fun b => pair (pair (pair b b0) zero2) zero4
+def readBit : U8 -> Bit := fun b => first (first (first b))
+def writeTable : W4 -> U8 := fun t => pair t zero4
+def readTableByte : U8 -> W4 := fun b => first b
+def tableByteOk : U8 -> Bit := fun b => bitNot (any4 (second b))
+def Reply : Type 0 := Prod Bit U64
+def observeStatus : U64 -> Reply := fun x => pair (nonZero64 x) x

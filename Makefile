@@ -17,12 +17,12 @@ SQLITE_FLAGS = -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_DQS=0
                -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DISABLE_INTRINSIC
 M1 = src/m1/import.c src/m1/profile.c src/m1/tokens.c src/m1/parser.c \
      src/m1/terms.c src/m1/evaluate.c src/m1/claim.c
-M1_LIB = test/kernel/adder.lang proofs/m1/words.lang proofs/m1/compare.lang \
+WORD_LIB = test/kernel/adder.lang proofs/m1/words.lang proofs/m1/compare.lang \
          proofs/m1/decode.lang proofs/m1/prefix.lang proofs/m1/arithmetic.lang \
          proofs/m1/radix.lang proofs/m1/values.lang proofs/m1/flags.lang \
          proofs/m1/exact.lang proofs/m1/comparisons.lang proofs/m1/difference.lang \
-         proofs/m1/ranges.lang proofs/m1/ties.lang proofs/m1/meaning.lang \
-         proofs/m1/evaluator.lang proofs/m1/orders.lang proofs/m1/plans.lang \
+         proofs/m1/ranges.lang proofs/m1/ties.lang proofs/m1/meaning.lang
+M1_LIB = $(WORD_LIB) proofs/m1/evaluator.lang proofs/m1/orders.lang proofs/m1/plans.lang \
          proofs/m1/schedule.lang proofs/m1/executions.lang \
          proofs/m1/rules.lang proofs/m1/conversions.lang proofs/m1/truth.lang \
          proofs/m1/condition.lang proofs/m1/returns.lang
@@ -89,10 +89,18 @@ C11_LIB = proofs/m7/range.lang proofs/m7/range-law.lang proofs/m7/types.lang \
           proofs/m7/word.lang proofs/m7/word-law.lang proofs/m7/tables.lang \
           proofs/m7/run-law.lang proofs/m7/turn.lang proofs/m7/unroll.lang \
           proofs/m7/manual.lang proofs/m7/scan-law.lang
+LAUNCH = src/launch/entry.c src/launch/wire.c src/launch/validate.c \
+         src/launch/machine.c src/launch/platform.c src/launch/reserve.c src/launch/engine.c
+S9_BASE = proofs/r3/word.lang proofs/s9/codec.lang proofs/s9/codec-law.lang proofs/s9/counting.lang
+S9_LIB = proofs/s9/arithmetic.lang proofs/s9/product.lang proofs/s9/arithmetic-law.lang \
+         proofs/s9/lower.lang proofs/s9/lower-law.lang proofs/s9/emit.lang proofs/s9/emit-law.lang \
+         proofs/r3/quotient.lang proofs/r3/table.lang proofs/s9/observer.lang proofs/s9/observer-law.lang \
+         proofs/s9/scalar.lang proofs/s9/folds.lang proofs/s9/compiler-law.lang \
+         proofs/s9/sample.lang proofs/s9/sample-law.lang
 KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11)
+         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11) $(LAUNCH)
 # Both grammars use the file-private rules in the two M1 sources.
 # flow/parse.c includes them. Keep them in the inventory in S5 order.
 KERNEL = $(filter-out src/m1/parser.c src/m1/tokens.c,$(KERNEL_INPUTS))
@@ -100,7 +108,8 @@ KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/front/parser.h src/kernel/digest.h src/kernel/dim.h src/kernel/entry.h \
      src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
      src/store/store.h src/store/internal.h src/m1/m1.h src/flow/flow.h \
-     src/mem/mem.h src/mem/heap.h src/trace/trace.h src/c11/c11.h
+     src/mem/mem.h src/mem/heap.h src/trace/trace.h src/c11/c11.h \
+     src/launch/launch.h src/launch/internal.h src/launch/platform.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
@@ -111,7 +120,7 @@ INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md do
          kernel/prelude.lang $(PROFILE) $(KH) src/kernel/main.c $(KERNEL_INPUTS) build/prelude.c \
          $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS) \
          docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB) \
-         docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB)
+         docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB) docs/WASM.md $(S9_BASE) $(S9_LIB)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
 .PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
@@ -178,6 +187,8 @@ check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) test/m2.c test/m3.c test/m4.c test/m5.c
 	$(CC) $(CLANG_FLAGS) test/m6.c test/m7.c test/corpus.c
 	$(CC) $(CLANG_FLAGS) test/s4.c
+	$(CC) $(CLANG_FLAGS) test/s9.c test/s9-platform.c test/s9-native.c
+	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s9-validator.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
 	$(CC) $(CLANG_FLAGS) test/m0-limits.c test/m0-digest.c test/m0.c
@@ -335,7 +346,7 @@ check-m7: check-pins check-profile
 
 # Pin cases independently of the records they produce. The checker
 # inventory includes this Makefile. The case manifest excludes it.
-CORPUS_V1 = d3fe25dbeb71413d560f01d383d64061f528a3c0546d12fb9123dbcc18afd9bf
+CORPUS_V1 = 5db1a63fdffafaed7ad1dc1a27d576fb214c022acfb606173d94c48e9407650a
 .PHONY: check-corpus-pins check-corpus
 check-corpus-pins:
 	printf '%s  corpus/v1.sha256\n' $(CORPUS_V1) | shasum -a 256 -c --quiet -
@@ -346,7 +357,31 @@ check-corpus: check-corpus-pins check-pins check-profile
 	$(TCC) $(CFLAGS) -o build/corpus-tests test/corpus.c
 	build/corpus-tests
 
-check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus kit
+.PHONY: s9 check-s9
+build/s9/checked.lang: $(WORD_LIB) $(S9_BASE) \
+    proofs/m3/tick.lang proofs/m3/count.lang proofs/m3/carry.lang proofs/m3/natural.lang \
+    $(S9_LIB) Makefile
+	mkdir -p build/s9
+	cat $(filter %.lang,$^) > $@.new
+	mv $@.new $@
+
+s9: build/s9/checked.lang
+
+check-s9: check-host check-pins s9
+	$(TCC) $(CFLAGS) -o build/test-native test/s9-native.c
+	build/test-native > build/s9/native.txt
+	cat build/s9/native.txt
+	$(TCC) $(CFLAGS) -o build/s9-platform test/s9-platform.c
+	build/s9-platform
+	$(TCC) $(CFLAGS) $(KFLAGS) -o build/test-validator test/s9-validator.c \
+		src/launch/validate.c src/front/base.c src/kernel/core.c src/kernel/eval.c \
+		src/kernel/kan.c src/kernel/dim.c
+	build/test-validator
+	$(TCC) $(CFLAGS) -o build/test-s9 test/s9.c
+	build/test-s9
+	shasum -a 256 -c --quiet kernel/S9.sha256
+
+check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 kit
 
 clean:
 	rm -rf build

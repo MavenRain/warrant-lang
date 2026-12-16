@@ -1,0 +1,3 @@
+def reversedBytes : Path Octets (writeLE one64)
+  (pair zero8 (pair zero8 (pair zero8 (pair zero8
+    (pair zero8 (pair zero8 (pair zero8 one8))))))) := refl

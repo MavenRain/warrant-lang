@@ -1,0 +1,72 @@
+-- Closed M0 scalar syntax as a fold. No caller-supplied arbitrary operations
+-- or arbitrary costs: each primitive fixes its exact semantics and Wasm cost.
+def sameWord : U64 -> U64 := fun x => x
+def identityRep : (A : Type 0) -> A -> A := fun A x => x
+def ignoreWord : (A : Type 0) -> A -> U64 := fun A x => zero64
+def Carrier : Type 1 :=
+  (A B : Type 0) -> (A -> B) -> (B -> U64) -> Type 0 -> Type 0 -> Type 0
+def ViewAt : Carrier -> (A B : Type 0) -> (A -> B) -> (B -> U64) -> Type 1 :=
+  fun R A B e w => (S C : Type 0) -> R A B e w S C
+def WordAt : Carrier -> Type 1 := fun R => ViewAt R U64 U64 sameWord sameWord
+def BitAt : Carrier -> Type 1 := fun R => ViewAt R Bit U64 flag sameWord
+
+def WordVals : Carrier -> Type 1 := fun R => U64 -> WordAt R
+def BitVals : Carrier -> Type 1 := fun R => Bit -> BitAt R
+def Adds : Carrier -> Type 1 := fun R => WordAt R -> WordAt R -> WordAt R
+def Muls : Carrier -> Type 1 := fun R => WordAt R -> WordAt R -> WordAt R
+def Subs : Carrier -> Type 1 := fun R => WordAt R -> WordAt R -> WordAt R
+-- b0 selects equality (i64.eq + i64.extend_i32_u); b1 selects unsigned <= (i64.le_u + extend).
+def Compares : Carrier -> Type 1 := fun R => Bit -> WordAt R -> WordAt R -> BitAt R
+def Tuples : Carrier -> Type 1 :=
+  fun R => (A : Type 0) -> (w : A -> U64) -> ViewAt R A A (identityRep A) w -> WordAt R ->
+    ViewAt R (Prod A U64) (Prod A U64) (identityRep (Prod A U64)) (ignoreWord (Prod A U64))
+def Choices : Carrier -> Type 1 :=
+  fun R => (A : Type 0) -> (e : A -> U64) ->
+    ViewAt R A U64 e sameWord -> ViewAt R A U64 e sameWord -> BitAt R ->
+    ViewAt R A U64 e sameWord
+def Invocations : Carrier -> Type 1 :=
+  fun R => (A : Type 0) -> (w : A -> U64) -> ViewAt R A A (identityRep A) w ->
+    (A -> WordAt R) -> WordAt R
+
+def Scalar : (A B : Type 0) -> (A -> B) -> (B -> U64) -> Type 1 :=
+  fun A B e w => (R : Carrier) -> WordVals R -> BitVals R ->
+    Adds R -> Muls R -> Subs R -> Compares R ->
+    Tuples R -> Choices R -> Invocations R -> ViewAt R A B e w
+def WTerm : Type 1 := Scalar U64 U64 sameWord sameWord
+def BTerm : Type 1 := Scalar Bit U64 flag sameWord
+def Args : (A : Type 0) -> (A -> U64) -> Type 1 :=
+  fun A w => Scalar A A (identityRep A) w
+
+def scalarWord : U64 -> WTerm :=
+  fun x R wv bv ad ml sb cm tp ch iv => wv x
+def scalarBit : Bit -> BTerm :=
+  fun b R wv bv ad ml sb cm tp ch iv => bv b
+def scalarAdd : WTerm -> WTerm -> WTerm :=
+  fun p q R wv bv ad ml sb cm tp ch iv =>
+    ad (p R wv bv ad ml sb cm tp ch iv) (q R wv bv ad ml sb cm tp ch iv)
+def scalarMul : WTerm -> WTerm -> WTerm :=
+  fun p q R wv bv ad ml sb cm tp ch iv =>
+    ml (p R wv bv ad ml sb cm tp ch iv) (q R wv bv ad ml sb cm tp ch iv)
+def scalarSub : WTerm -> WTerm -> WTerm :=
+  fun p q R wv bv ad ml sb cm tp ch iv =>
+    sb (p R wv bv ad ml sb cm tp ch iv) (q R wv bv ad ml sb cm tp ch iv)
+def scalarCmp : Bit -> WTerm -> WTerm -> BTerm :=
+  fun which p q R wv bv ad ml sb cm tp ch iv =>
+    cm which (p R wv bv ad ml sb cm tp ch iv) (q R wv bv ad ml sb cm tp ch iv)
+def scalarEq : WTerm -> WTerm -> BTerm := scalarCmp b0
+def scalarLe : WTerm -> WTerm -> BTerm := scalarCmp b1
+def scalarTuple : (A : Type 0) -> (w : A -> U64) -> Args A w -> WTerm ->
+  Args (Prod A U64) (ignoreWord (Prod A U64)) :=
+  fun A w p q R wv bv ad ml sb cm tp ch iv =>
+    tp A w (p R wv bv ad ml sb cm tp ch iv) (q R wv bv ad ml sb cm tp ch iv)
+def scalarChoice : (A : Type 0) -> (e : A -> U64) ->
+  Scalar A U64 e sameWord -> Scalar A U64 e sameWord -> BTerm ->
+  Scalar A U64 e sameWord :=
+  fun A e p q b R wv bv ad ml sb cm tp ch iv =>
+    ch A e (p R wv bv ad ml sb cm tp ch iv)
+           (q R wv bv ad ml sb cm tp ch iv)
+           (b R wv bv ad ml sb cm tp ch iv)
+def scalarInvoke : (A : Type 0) -> (w : A -> U64) -> Args A w -> (A -> WTerm) -> WTerm :=
+  fun A w p g R wv bv ad ml sb cm tp ch iv =>
+    iv A w (p R wv bv ad ml sb cm tp ch iv)
+         (fun a => g a R wv bv ad ml sb cm tp ch iv)

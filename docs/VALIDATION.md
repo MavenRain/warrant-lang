@@ -1,5 +1,41 @@
 # Validation
 
+## S9, 2026-12-15
+
+Start at the reviewed S8 commit
+`bd67551d337c00163acaead3e79ae0671223b09e`. Preserve its statement,
+profile and prelude bytes. Repeat every S8 gate below. At this
+baseline the command and case counts in the S8 table still apply.
+Keep the two trace directions, silent progress, signed conversions,
+selection, counterexample, alternate client and both scan routes.
+Check the [corpus](RELEASE.md#corpus-v1) separately from the build
+and [example locks](REPLAY.md#changing-the-release).
+
+Use two clean exports. Follow the [checkout guide](../AGENTS.md)
+and [launcher example](WASM.md). Derive the [independent goals](REPLAY.md#checked-wasm-records)
+before looking at proposed records. Run `make check-s9` separately
+and as part of `make check` in each export.
+
+| Check | Required evidence |
+| --- | --- |
+| [Warrant](../test/s9-proof.h) | Check the complete model, verify goal and fixture directory inventories, reject 19 wrong laws at their pinned declarations, prove and replay 18 independent statements with zero search, and refuse four damaged S9 replay controls. |
+| [Comparison](../test/s9-compare.h) | Compare the evaluator, common machine, Node and checked launcher on 37 rows and three [boundary cases](../test/s9-limits.h), validate emitted modules with `wasm-validate`, and check value, declared status, cost and canonical response bytes. |
+| [Mutations](../test/s9-mutations.h) | Pin 213 damaged artifacts. Require 68 manifest, 32 module, 54 request and 59 response refusals. Include every manifest field, changed functions and valid Wasm with an import or a trapping start. Never instantiate a mutation. |
+| [Limits](../test/s9.c) | Require all 660 commands. Test unsafe sources, CLI syntax refusals, `machine` refusals, pre-existing output preservation, long-export manifest refusals, symlink and FIFO refusals, 12 and 13 parameters, 32 and 33 frames, 128 and 129 operand slots and 1,024 and 1,025 M0 steps. Check all four capacity options at the exact requirements and one below. |
+| [Validator](../test/s9-validator.c) | Change 14 plan fields, omit a definition and alter the plan and module together. Only the identity and its restoration pass. |
+| [Reservation](../test/s9-platform.c) | Check disjoint, adjacent, overlapping and wrapping addresses, exact 64 KiB stack window, segment-table audits and denying each lock in turn. Verify cleanup after partial failure and retention through a successful reservation. |
+| [Native audit](../test/s9-native.c) | Decode Mach-O segments, symbols and AArch64 instructions directly from `build/langc`, run 13 negative self-tests, verify no extra callers into `_interpret`, audit `_run_reserved` and `_interpret` prologue-only stack use and bare return, and compare branch offsets, counts and stack use with the reviewed pin. |
+
+Check the exit, diagnostic and empty result of each rejected launch.
+The accepted status examples return both success and failure. Review
+the single entry edge and the [proof and capacity argument](WASM.md).
+Host tests and disassembly alone cannot establish it. Compare the
+nine generated products against [their pins](../kernel/S9.sha256).
+The [exchange](RELEASE.md#offline-exchange) now covers 217 records
+in each direction. Require byte equality, matching theorem,
+assumption and dependency identities and zero search. Also reject
+a stale S8 record. Repeat the package check in two fresh directories.
+
 ## S8, 2026-12-15
 
 Start at the reviewed S7 commit
@@ -265,8 +301,8 @@ rules. On other hosts the original scripts require their usual tools.
 ### Cumulative gate
 
 `make check` runs corpus pin verification, strict Clang syntax checks,
-the TinyCC C11 fixture, the M0, S3, S4, M1, M2, M3, M4, M5, M6, M7 and
-corpus v1 gates and the original kit in separate build paths. Use
+the TinyCC C11 fixture, the M0, S3, S4, M1, M2, M3, M4, M5, M6, M7,
+corpus v1 and S9 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
 The [C driver](../test/m0.c) checks 393 assertions including stale
 vendor and memory inventory inputs and bounded speculative conversion. The arithmetic,

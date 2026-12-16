@@ -3,6 +3,7 @@
 #include <string.h>
 #include "kernel/entry.h"
 #include "kernel/limits.h"
+#include "launch/launch.h"
 
 static uint64_t plus(Kernel *k, uint64_t a, uint64_t b) {
   uint64_t r=0;
@@ -270,7 +271,7 @@ static void report(const Entry *e, const Module *module) {
          (unsigned long)module->size,(unsigned long long)e->resident,module->sha256);
 }
 
-static uint64_t decimal(Kernel *k, const char *s) {
+uint64_t decimal_word(Kernel *k, const char *s) {
   uint64_t n=0;
   if (!*s || (*s=='0' && s[1])) refuse(k,"INPUT","expected a canonical unsigned word");
   while (*s) {
@@ -292,7 +293,7 @@ static void evaluate(Plan *p, int argc, char **argv) {
   k->site=k->decls.items[k->prelude_count+i].body;
   if (argc-1!=(int)e->arity) refuse(k,"INPUT","wrong number of arguments");
   N *args[MAX_ARGS];
-  for (unsigned j=0; j<e->arity; j++) args[j]=literal(k,NUM,decimal(k,argv[j+1]));
+  for (unsigned j=0; j<e->arity; j++) args[j]=literal(k,NUM,decimal_word(k,argv[j+1]));
   N *fn=k->defs[k->prelude_count+i].value.x;
   N *v=whnf(k,open_many(k,fn,args,(int)e->arity));
   invariant(k,v->tag==NUM && v->val<=e->result_max);
@@ -333,5 +334,7 @@ void scalar(Kernel *k, const char *command, int argc, char **argv) {
   Module m=checked_module(&p);
   if (!strcmp(command,"build")) publish_file(k,argv[1],m.bytes,m.size);
   else if (!strcmp(command,"eval")) evaluate(&p,argc,argv);
-  else for (size_t i=0; i<p.count; i++) report(&p.entries[i],&m);
+  else if (!strcmp(command,"bounds")) {
+    for (size_t i=0; i<p.count; i++) report(&p.entries[i],&m);
+  } else entry_command(&p,&m,command,argc,argv);
 }
