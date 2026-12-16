@@ -1,0 +1,2 @@
+def confusingFailure : Path W2
+  (first (sample alwaysNo viaHelper)) (pair b1 b0) := refl

@@ -1,0 +1,3 @@
+def sameEmpty : Path W2
+  (first (loopStep (running (start zero64 one64))))
+  (first (execute alwaysYes (retCall b1) (start zero64 one64))) := refl

@@ -1,0 +1,2 @@
+def overlapping : Path U64
+  (slotRead (slotClear (pair one64 zero64) b0) b0) one64 := refl

@@ -1,0 +1,10 @@
+def truthZ : Number -> Bit := fun v => no (natEq (second v) 0)
+def resultZ : Bit -> Number := fun r => posZ (bitValue r)
+def armOK : IntKind -> IntKind -> IntKind -> Bit -> Bit -> Arm -> Bit :=
+  fun c a b two d slot =>
+    allB (no (sameArm slot invalidArm)) (sameArm (selection c a b two d) slot)
+def convertedOK : IntKind -> IntKind -> IntKind -> Number -> Number -> Bit :=
+  fun t l r x y => allB (sameT t (usualT l r)) (allB (fitsT t x) (fitsT t y))
+def binaryOK : IntKind -> IntKind -> IntKind -> Number -> Number -> Number -> Bit :=
+  fun t l r x y z => allB (sameT t intT)
+    (allB (convertedOK t l r x y) (fitsInt z))

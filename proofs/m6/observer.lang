@@ -1,0 +1,26 @@
+-- A request tag is zero for read_flag and one for write_record.
+def Request : Type 0 := Prod Bit U64
+def readOp : U64 -> Request := fun key => pair b0 key
+def writeOp : U64 -> Request := fun value => pair b1 value
+def Event : Type 0 := Prod Request (Prod Bit (Prod U64 U64))
+def Slot : Type 0 := Prod Bit Event
+def emptySlot : Slot :=
+  pair b0 (pair (readOp zero64) (pair b0 (pair zero64 zero64)))
+def someEvent : Event -> Slot := fun e => pair b1 e
+def World : Type 0 := Prod (Prod U64 U64) (Prod Slot Slot)
+def start : U64 -> U64 -> World :=
+  fun old frame => pair (pair old frame) (pair emptySlot emptySlot)
+def Strategy : Type 0 := World -> Request -> Bit
+def fullLog : World -> Bit := fun w => first (second (second w))
+def putEvent : World -> U64 -> Event -> World :=
+  fun w new e => pair (pair new (second (first w)))
+    (pick (Prod Slot Slot) (first (first (second w)))
+      (pair (first (second w)) (someEvent e)) (pair (someEvent e) emptySlot))
+def nextWord : U64 -> Request -> Bit -> U64 :=
+  fun old c r => pick U64 (first c) (pick U64 r (second c) old) old
+def advance : World -> Request -> Bit -> World :=
+  fun w c r => pick World (fullLog w) w
+    (putEvent w (nextWord (first (first w)) c r)
+      (pair c (pair r (pair (first (first w)) (nextWord (first (first w)) c r)))))
+def lowBit : U64 -> Bit := fun x => first (first (first (first (first (first x)))))
+def recall : Strategy := fun w c => lowBit (second (first (second (first (second w)))))

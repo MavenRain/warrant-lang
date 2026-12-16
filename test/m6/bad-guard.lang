@@ -1,0 +1,5 @@
+def forgotGuard : Path Outcome
+  (execute alwaysNo (sequenceOk (ask (writeOp one64)) (ask (writeOp zero64)))
+    (start zero64 zero64))
+  (execute alwaysNo (thenCall (ask (writeOp one64)) (fun r => ask (writeOp zero64)))
+    (start zero64 zero64)) := refl

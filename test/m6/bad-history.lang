@@ -1,0 +1,3 @@
+def collapsed : Path Bit
+  (recall (advance (start zero64 zero64) (writeOp zero64) b0) (readOp zero64))
+  (recall (advance (start zero64 zero64) (writeOp one64) b0) (readOp zero64)) := refl

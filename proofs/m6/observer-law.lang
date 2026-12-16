@@ -1,0 +1,23 @@
+-- The same initial store and frame, with no earlier requests.
+-- Check the whole label, the two slots and the resulting state together.
+def observerLaw : (old frame x : U64) -> Path (Prod World (Prod World (Prod World World)))
+  (pair (advance (start old frame) (writeOp x) b1)
+    (pair (advance (start old frame) (writeOp x) b0)
+      (pair (advance (start old frame) (readOp x) b1)
+            (advance (start old frame) (readOp x) b0))))
+  (pair (pair (pair x frame)
+          (pair (someEvent (pair (pair b1 x) (pair b1 (pair old x)))) emptySlot))
+    (pair (pair (pair old frame)
+            (pair (someEvent (pair (pair b1 x) (pair b0 (pair old old)))) emptySlot))
+      (pair (pair (pair old frame)
+              (pair (someEvent (pair (pair b0 x) (pair b1 (pair old old)))) emptySlot))
+            (pair (pair old frame)
+              (pair (someEvent (pair (pair b0 x) (pair b0 (pair old old)))) emptySlot))))) :=
+  fun old frame x => refl
+
+-- The next response may depend on the first argument, even when a
+-- failure left the store and frame untouched.
+def differentHistories : (old frame : U64) -> Path W2
+  (pair (recall (advance (start old frame) (writeOp zero64) b0) (readOp zero64))
+        (recall (advance (start old frame) (writeOp one64) b0) (readOp zero64)))
+  (pair b0 b1) := fun old frame => refl

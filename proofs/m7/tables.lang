@@ -1,0 +1,16 @@
+def wrapped : (W : Type 0) -> (o : Ops W) -> (z e t : W) ->
+  Trials W o z e t -> Path W (lowSum W o (ones W o) e b0) z :=
+  fun W o z e t r i => first (second (first (r @ i)))
+def increments : (W : Type 0) -> (o : Ops W) -> (z e t : W) ->
+  Trials W o z e t ->
+  Path (Prod W W) (pair (lowSum W o z e b0) (lowSum W o e e b0))
+  (pair e t) := fun W o z e t r i =>
+    pair (first (first (second (second (r @ i)))))
+         (first (second (second (second (r @ i)))))
+def testTable : Tests := pair (pair (pair b1 b1) (pair b0 b1)) b0
+def decisions : Path Tests (guards zero64 one64 two64) testTable := refl
+def startWord : Path U64 (add64 max64 one64) zero64 :=
+  wrapped U64 (witness block64) zero64 one64 two64 trials64
+def nextWords : Path Cells (pair (add64 zero64 one64) (add64 one64 one64))
+  (pair one64 two64) :=
+  increments U64 (witness block64) zero64 one64 two64 trials64

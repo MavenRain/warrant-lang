@@ -1,13 +1,23 @@
 # M0 scalar safety
 
-The [M1 C model](M1.md#execution-and-safety), [flow model](FLOW.md)
-and [memory model](MEMORY.md) have separate source rules. Modular
+The [M1 C model](M1.md#execution-and-safety), [flow model](FLOW.md),
+[memory model](MEMORY.md), [finite observer](TRACE.md) and
+[selected C11 model](C11.md) have separate source rules. Modular
 operations, partial correctness, induction, pointers and conditional
 allocation add no new operations to Warrant scalar entries. The
 checker interprets a bounded model for diagnostics. It never runs
 submitted C or emits it as an executable entry. A source termination
 proof supplies no Wasm resource reservation. The M5 service contract
 does not authorize a host allocation on behalf of a submitted unit.
+
+M6 service calls are steps in a finite model. The CLI uses a
+supplied response plan. It performs no external write. The running
+tag for the empty loop does not start an ongoing computation.
+M7 restricts signed operations to checked conversions and ranges.
+Its four proposal steps spend a separate budget. Reaching a limit
+produces no theorem. None of these forms changes scalar lowering,
+loader obligations or the bounds below. The corpus wall deadline
+is a host test of noncompletion. It gives no source time bound.
 
 Run `build/langc bounds proofs/safe.lang` from the root. One row
 describes one export on **every** admitted input. All rows name the

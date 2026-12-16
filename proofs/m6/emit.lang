@@ -1,0 +1,21 @@
+def emitAgreement : (e : Strategy) -> (old f x y : U64) ->
+  Path (Prod Outcome Outcome)
+    (pair (execute e (sourceHelper x y) (start old f))
+          (execute e (sourceInline x y) (start old f)))
+    (pair (specified e old f x (add64 x y)) (specified e old f x (add64 x y))) :=
+  fun e old f x y (i : I) =>
+    pair (twoRecords e old f x (add64 x y) @ i)
+         (twoRecords e old f x (add64 x y) @ i)
+
+def emitEquivalent : (e : Strategy) -> (old f x y : U64) ->
+  Sigma (p : Path (Prod Outcome Outcome)
+    (pair (execute e (sourceHelper x y) (start old f))
+          (execute e (sourceInline x y) (start old f)))
+    (pair (specified e old f x (add64 x y)) (specified e old f x (add64 x y))))
+  (Prod (Equivalent (execute e (sourceHelper x y) (start old f))
+                    (execute e (sourceInline x y) (start old f)))
+    (Prod (Complete (execute e (sourceHelper x y) (start old f)))
+          (Complete (execute e (sourceInline x y) (start old f))))) :=
+  fun e old f x y => pack (emitAgreement e old f x y)
+    (pair (prefixes e old f x y)
+      (pair (totalPair e old f x (add64 x y)) (totalPair e old f x (add64 x y))))

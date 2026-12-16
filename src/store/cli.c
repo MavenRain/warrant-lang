@@ -9,7 +9,8 @@ static int usage(void) {
         "       langc --db FILE c-update ROOT FILE --expect GOAL [--repair SOURCE]\n"
         "       langc --db FILE flow-add ROOT FILE [--spec SPEC] --expect GOAL\n"
         "       langc --db FILE flow-update ROOT FILE [--spec SPEC] --expect GOAL [--repair SOURCE]\n"
-        "       mem-add and mem-update take the same arguments as flow-add and flow-update.\n"
+        "       mem-, trace- and c11- use the same arguments as flow-add and flow-update.\n"
+        "       c11- also accepts --cert FILE in place of --spec SIDECAR.\n"
         "       langc --db FILE query ROOT c-record NAME\n"
         "       langc --db FILE query ROOT dump\n"
         "       langc --db FILE query ROOT (name|type|refs|callers|dependents|evidence) NAME\n"
@@ -52,10 +53,14 @@ static int command(Store *s, int argc, char **argv) {
   int add=!strcmp(op,"add"), update=!strcmp(op,"update"), rename=!strcmp(op,"rename");
   int flow=!strcmp(op,"flow-add") || !strcmp(op,"flow-update");
   int memory=!strcmp(op,"mem-add") || !strcmp(op,"mem-update");
-  int cadd=!strcmp(op,"mem-add") || !strcmp(op,"c-add") || !strcmp(op,"flow-add");
-  int cupdate=!strcmp(op,"mem-update") || !strcmp(op,"c-update") || !strcmp(op,"flow-update");
+  int trace=!strcmp(op,"trace-add") || !strcmp(op,"trace-update");
+  int c11=!strcmp(op,"c11-add") || !strcmp(op,"c11-update");
+  int typed=memory || flow || trace || c11;
+  int cadd=!strcmp(op,"c-add") || (typed && !strcmp(strchr(op,'-'),"-add"));
+  int cupdate=!strcmp(op,"c-update") || (typed && !cadd);
   const char *spec=NULL;
-  if ((memory || flow) && argc>=8 && !strcmp(argv[6],"--spec")) {
+  int certificate=c11 && argc>=8 && !strcmp(argv[6],"--cert");
+  if (certificate || (typed && argc>=8 && !strcmp(argv[6],"--spec"))) {
     spec=argv[7];
     memmove(argv+6,argv+8,(size_t)(argc-7)*sizeof *argv);
     argc-=2;
@@ -96,6 +101,9 @@ static int command(Store *s, int argc, char **argv) {
         s->claim->c_source=s->claim->to_store=1;
         s->claim->flow=flow;
         s->claim->memory=memory;
+        s->claim->trace=trace;
+        s->claim->c11=c11;
+        s->claim->certificate=certificate;
         s->claim->spec_file=spec;
       }
       read_submission(s,argv[5],add || cadd,s->claim ? 0 : argc-6,argv+6);

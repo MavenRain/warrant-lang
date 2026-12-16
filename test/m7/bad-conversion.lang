@@ -1,0 +1,1 @@
+def fakeCast : Path Bit (castOK ucharT (negZ 1) (posZ 1) 0) b1 := refl

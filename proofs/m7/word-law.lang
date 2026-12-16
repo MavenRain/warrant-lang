@@ -1,0 +1,11 @@
+def trials2 : Trials W2 (witness block2) zero2 one2 (pair b0 b1) := refl
+def trials4 : Trials W4 (witness block4) zero4 one4 (pair (pair b0 b1) zero2) :=
+  liftedTrials W2 (witness block2) zero2 one2 (pair b0 b1) trials2
+def trials8 : Trials U8 (witness block8) zero8 one8 (first (first (first two64))) :=
+  liftedTrials W4 (witness block4) zero4 one4 (first (first (first (first two64)))) trials4
+def trials16 : Trials U16 (witness block16) zero16 one16 (first (first two64)) :=
+  liftedTrials U8 (witness block8) zero8 one8 (first (first (first two64))) trials8
+def trials32 : Trials U32 (witness block32) zero32 one32 (first two64) :=
+  liftedTrials U16 (witness block16) zero16 one16 (first (first two64)) trials16
+def trials64 : Trials U64 (witness block64) zero64 one64 two64 :=
+  liftedTrials U32 (witness block32) zero32 one32 (first two64) trials32

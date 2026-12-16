@@ -1,0 +1,49 @@
+def Matches : Outcome -> Outcome -> Type 0 :=
+  fun x y => (v : Outcome) -> Path Outcome x v -> Path Outcome y v
+def Equivalent : Outcome -> Outcome -> Type 0 :=
+  fun x y => Prod (Matches x y) (Matches y x)
+
+-- Specification by records. No fold, command or transition function.
+def written : U64 -> U64 -> Bit -> Slot :=
+  fun old a r => pair b1 (pair (pair b1 a) (pair r (pair old (pick U64 r a old))))
+def once : U64 -> U64 -> U64 -> Bit -> World :=
+  fun old f a r => pair (pair (pick U64 r a old) f) (pair (written old a r) emptySlot)
+def twiceWritten : U64 -> U64 -> U64 -> U64 -> Bit -> Outcome :=
+  fun old f a b s => returned s
+    (pair (pair (pick U64 s b a) f) (pair (written old a b1) (written a b s)))
+def report : Strategy -> U64 -> U64 -> U64 -> U64 -> Bit -> Outcome :=
+  fun e old f a b r => pick Outcome r
+    (twiceWritten old f a b (e (once old f a b1) (pair b1 b)))
+    (returned b0 (once old f a b0))
+def specified : Strategy -> U64 -> U64 -> U64 -> U64 -> Outcome :=
+  fun e old f a b => report e old f a b (e (start old f) (pair b1 a))
+
+def sendBoth : U64 -> U64 -> Command :=
+  fun a b => sequenceOk (ask (writeOp a)) (ask (writeOp b))
+def atFirst : Strategy -> U64 -> U64 -> U64 -> U64 -> Bit -> Outcome :=
+  fun e old f a b r => dispatchReply (writeOp a)
+    (fun v => execute e (guardCall (ask (writeOp b)) v)) (start old f) r
+def localEmit : U64 -> Command := fun a => thenCall (ask (writeOp a)) retCall
+def viaHelper : U64 -> U64 -> Command :=
+  fun x y => sequenceOk (localEmit x) (localEmit (add64 x y))
+def inlinePair : U64 -> U64 -> Command := fun x y => sendBoth x (add64 x y)
+
+-- Control experiments, with no special treatment by the interpreter.
+def swapped : U64 -> U64 -> Command := fun x y => sendBoth (add64 x y) x
+def duplicate : U64 -> U64 -> Command := fun x y => sendBoth x x
+def keepGoing : Command -> Command -> Bit -> Command :=
+  fun failed rest r => elimBit (fun b => Command)
+    (thenCall failed (fun s => retCall b0)) rest r
+def continued : U64 -> U64 -> Command :=
+  fun x y => thenCall (ask (writeOp x)) (keepGoing
+    (ask (writeOp (add64 x y))) (ask (writeOp (add64 x y))))
+def secondFails : Strategy := fun w c => pick Bit (first (first (second w))) b0 b1
+def sample : Strategy -> (U64 -> U64 -> Command) -> Outcome :=
+  fun e p => execute e (p one64 one64) (start zero64 zero64)
+def argumentBit : Slot -> Bit := fun s => lowBit (second (first (second s)))
+def observeFirst : Outcome -> W2 := fun o =>
+  pair (first (second o)) (argumentBit (first (second (second (second o)))))
+def observeLast : Outcome -> W2 := fun o =>
+  pair (first (second o)) (argumentBit (second (second (second (second o)))))
+def observeLength : Outcome -> W2 := fun o =>
+  pair (first (second o)) (fullLog (second (second o)))

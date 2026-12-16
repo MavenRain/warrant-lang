@@ -1,0 +1,6 @@
+-- All three loop heads, both branches, the exit test, the returned
+-- value and the two disjoint observations are checked at once.
+def scanCorrect : (x y : U64) -> Path ScanEvidence
+  (observations sourceIndex (sourceLeft x y) (sourceRight x y))
+  (requirements (sourceLeft x y) (sourceRight x y)) :=
+  scanDerivation

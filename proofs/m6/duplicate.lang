@@ -1,0 +1,4 @@
+def duplicateWitness : Path (Prod W2 W2)
+  (pair (observeLast (sample alwaysYes sourceHelper))
+        (observeLast (sample alwaysYes sourceInline)))
+  (pair (pair b1 b0) (pair b1 b1)) := refl

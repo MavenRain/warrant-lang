@@ -224,6 +224,34 @@ the layout, program, external assumptions and source. The database
 contains no actual pointer or live allocation. Check exported records
 by [offline memory replay](REPLAY.md#memory-records).
 
+### Finite effects and selected C11
+
+Use a fresh database for each example and the current root for
+each edit. The same closed-group, repair and rollback rules apply.
+
+```text
+build/langc --db FILE trace-add ROOT FILE.c [--spec SIDECAR] --expect GOAL
+build/langc --db FILE trace-update ROOT FILE.c [--spec SIDECAR] --expect GOAL [--repair SOURCE]
+build/langc --db FILE c11-add ROOT FILE.c [--spec SIDECAR | --cert CERT] --expect GOAL
+build/langc --db FILE c11-update ROOT FILE.c [--spec SIDECAR | --cert CERT] --expect GOAL [--repair SOURCE]
+```
+
+For the [two writes](TRACE.md), add `test/m6/prefix.c` with
+`test/m6/prefix.spec` and `kernel/goals/m6/emitEquivalent.goal`.
+Query `c-record emitEquivalent`. An edit to the continuation after
+failure leaves the old root and an inspectable obligation.
+
+For the [scan](C11.md), add `test/m7/scan.c` with
+`kernel/goals/m7/scan.goal`. Update with the same files and
+`--cert test/m7/scan.cert`. The proof dependencies change. Both
+roots expose the same statement. Replacing that certified claim back
+with the manual route is refused (`REPAIR_REQUIRED`) because the
+store retains all existing live bindings and the four certificate
+steps are absent from the manual submission. A false proposal leaves the
+previous root usable. After a rename, query `c-record` by the new
+name. Replay the returned record using the original source and goal
+and the proof input from that revision. No service is executed.
+
 ## Identity and history
 
 The [codec](../src/store/codec.c) hashes the following byte sequence

@@ -16,8 +16,8 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S7 changes the rule inventory and embedded input digest. The M0,
-R3 and M1 through M3 goals are unchanged. The theorem identity includes the
+S8 changes the rule inventory and embedded input digest. The M0,
+R3 and M1 through M5 goals are unchanged. The theorem identity includes the
 rule inventory. Use fresh records with the independent goals. A
 record from another release is stale even if the statement agrees.
 
@@ -294,6 +294,53 @@ copy with local source paths, checker, sidecars and pins. Exchange
 both ways. Compare all record bytes, theorem, goal, assumptions and
 dependencies. Require zero search. Neither the model grid nor a
 stored success authorizes skipping an offline check.
+
+## Trace and C11 records
+
+Use the commands in [TRACE](TRACE.md#commands) and
+[C11](C11.md#commands). Check the [M6](../kernel/goals/m6) and
+[M7](../kernel/goals/m7) statements locally with `trace-goal` and
+`c11-goal`. For a scan, first derive the goal without a certificate.
+Compare the result with the proposed route and the independent pin.
+Review the service line, initial state, events, guards, reachability,
+type judgments and selected operations in the source translation.
+
+| Family | Record | Contract | Additional source rules |
+| --- | --- | --- | --- |
+| `trace-` | `warrant-tr 1` | `closed-TR` | M1, trace importer and observer |
+| `c11-` | `warrant-c7 1` | `closed-C7` | M1, trace and selected C11 |
+
+In each family the checker hashes the ordered source rule files
+and the library before adding the source-specific definitions.
+`src/c11/suggest.c` is excluded from `semantic-rules` so proposer
+edits do not alter M7 statement goals, while remaining compiled into
+`build/langc` and pinned in `INPUTS` and `LOCK.sha256`. The ground
+evaluators (`src/m1/evaluate.c`, `src/flow/evaluate.c`,
+`src/mem/evaluate.c`, `src/trace/evaluate.c`) remain hashed in
+`semantic-rules` even though offline replay never invokes them.
+It binds the translation, original source, preprocessing evidence,
+contract and complete proof program. A service sidecar affects the
+translation and assumptions. Both command families require the raw
+source digest in that sidecar. Omit it for closed units.
+
+A scan certificate is proof input. The record prefix binds its
+digest in `annotations`. The translation and assumed contract stay
+the same. Both proofs end at `scanDerivation`, so the last proof
+reference also has the same digest. The complete program, dependency
+graph and records differ. The verifier reads the four rows, rebuilds
+their local paths and checks the fixed claim. Replaying with the
+other route, changing the source, removing a field or using a
+different pin fails. There is no search fallback.
+
+Run `make check-m6`, `make check-m7` and `make check-corpus` in each
+fresh copy. Exchange `build/m6/*.record` and `build/m7/*.record`.
+Use the receiving copy's `build/langc`, relative input names, local
+sidecars and independent goals for every row. The two M7 files
+`scanCert.record` and `reversedCert.record` use `scan.goal` and
+`reversed.goal` respectively. Supply the corresponding `--cert` after
+the C source. All other record stems match their goal stems. Check
+the complete records, receipts and zero-search diagnostics in both
+directions. See the [release procedure](RELEASE.md).
 
 ## Changing the release
 

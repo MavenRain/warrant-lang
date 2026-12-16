@@ -1,5 +1,13 @@
 # warrant-lang
 
+**Checked source claims for the documented sequential TinyCC C11 profile on AArch64 Darwin.**
+
+Profile SHA-256
+`bd297a81fd0d61c44173f5011dc383f8d50bf36d4213a7cc9bd7d701b1cc146c`.
+The [local release](docs/RELEASE.md) covers the listed source
+productions. It excludes full ISO conformance, general concurrent C
+and guarantees about compiled binaries.
+
 Two C functions report the carry from an unsigned 64-bit addition.
 Do they agree for every input?
 
@@ -20,7 +28,7 @@ The [memory examples](#inspect-a-block-and-a-copy) cover a bounded
 array, a by-value struct and disjoint word regions. A successful
 allocation must be released before the copy client returns.
 
-The checker imports a [closed C11 fragment](docs/M1.md). It verifies
+The checker imports [closed C11 fragments](docs/RELEASE.md#coverage). It verifies
 cubical proofs and checks bounds before it emits scalar Wasm.
 The [definition store](docs/STORE.md) keeps checked versions and their
 proofs in SQLite. An edit that breaks a proof leaves the previous root
@@ -43,6 +51,8 @@ zero-knowledge proofs of executions without lattice assumptions.
 | Check a claim about C11 | This checkout and the [pinned host](PIN) | Reprocess the C files and replay the carry theorem offline. |
 | Review a guard or loop | This checkout and the [flow rules](docs/FLOW.md) | Locate a missing premise or replay a sum proof with its sidecar. |
 | Check a memory claim | The [memory rules](docs/MEMORY.md) | Inspect a region contract and replay allocation failure or success. |
+| Compare observable calls | The [trace rules](docs/TRACE.md) | Check order, failure and final state for two writes. |
+| Check selected C11 features | The [integer and proposal rules](docs/C11.md) | Inspect skipped arms or replay a two-slot loop certificate. |
 | Automate files, processes or HTTP today | errand-lang | Run a check and collect diagnostics. |
 
 ## Try the sample
@@ -76,6 +86,9 @@ make check-m2
 make check-m3
 make check-m4
 make check-m5
+make check-m6
+make check-m7
+make check-corpus
 make check
 ```
 
@@ -160,6 +173,37 @@ build/langc mem-import test/m4/weak.c --spec test/m4/weak.spec
 build/langc mem-import test/m5/copy.c --spec test/m5/alias.spec
 ```
 
+## Watch a failed write
+
+The [two callers](test/m6/prefix.c) both write x and then x+y.
+The second call occurs only after success. With inputs 1 and 1,
+plan `10` accepts the first write and rejects the second. Both
+attempts appear in the trace. The status is zero, the store is
+one and the frame is unchanged. The [proof](proofs/m6/emit.lang)
+allows the response to depend on the entire visible history.
+
+```text
+build/langc trace-eval test/m6/prefix.c --spec test/m6/prefix.spec helper 0 0 1 1 10
+build/langc trace-eval test/m6/prefix.c --spec test/m6/prefix.spec inlined 0 0 1 1 10
+build/langc trace-replay test/m6/prefix.c --spec test/m6/prefix.spec --expect kernel/goals/m6/emitEquivalent.goal --offline build/m6/emitEquivalent.record
+```
+
+## Inspect a selection and a loop certificate
+
+[The generic selection](test/m7/generic.c) returns -7. The control
+and the unchosen arm are typed but skipped. The [calibration](test/m7/independent.c)
+uses signed division and returns -19. For the [loop](test/m7/scan.c),
+compare the proposed rows with [the checked input](test/m7/scan.cert).
+Both replays use the same independently supplied goal.
+
+```text
+build/langc c11-eval test/m7/generic.c constant
+build/langc c11-eval test/m7/independent.c constant
+build/langc c11-suggest test/m7/scan.c --steps 4
+build/langc c11-replay test/m7/scan.c --expect kernel/goals/m7/scan.goal --offline build/m7/scan.record
+build/langc c11-replay test/m7/scan.c --cert test/m7/scan.cert --expect kernel/goals/m7/scan.goal --offline build/m7/scanCert.record
+```
+
 ## Why suffix order matters
 
 Put one suffix around another. The inner suffix lies next to the history. The
@@ -191,7 +235,9 @@ the source file. Use `export` to move one complete database file.
 - [S1 decisions](SPEC.md#9-open-items) distinguish rulings from open proofs.
 - [Trust](docs/TRUST.md), [replay](docs/REPLAY.md),
   [scalar safety](docs/SAFETY.md), [C expressions](docs/M1.md),
-  [control flow](docs/FLOW.md) and [memory](docs/MEMORY.md)
+  [control flow](docs/FLOW.md), [memory](docs/MEMORY.md),
+  [observable effects](docs/TRACE.md), [selected C11](docs/C11.md)
+  and [local release](docs/RELEASE.md)
   describe the guarantees and limits.
 - [The kit guide](docs/host/README.md), [type formers](formers/FORMERS.md)
   and [Wasm support](formers/tcc-wasm.md) describe the starting kit.

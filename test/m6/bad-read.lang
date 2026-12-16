@@ -1,0 +1,2 @@
+def readWrites : Path U64
+  (first (first (advance (start zero64 one64) (readOp one64) b1))) one64 := refl

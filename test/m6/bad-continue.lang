@@ -1,0 +1,2 @@
+def continueHidden : Path Outcome
+  (sample alwaysNo inlinePair) (sample alwaysNo continued) := refl

@@ -1,0 +1,40 @@
+-- Sign and mathematical magnitude. The input bound is rechecked before
+-- use. The two subtractions expose a static upper bound even on an open
+-- magnitude. No open Nat addition or multiplication can overflow.
+def Number : Type 0 := Prod Bit Nat
+def no : Bit -> Bit := fun b => pick Bit b b0 b1
+def allB : Bit -> Bit -> Bit := fun b c => pick Bit b c b0
+def anyB : Bit -> Bit -> Bit := fun b c => pick Bit b b1 c
+def sameB : Bit -> Bit -> Bit := fun b c => pick Bit b c (no c)
+def posZ : Nat -> Number := fun m => pair b0 m
+def signedZ : Bit -> Nat -> Number :=
+  fun s m => pair (pick Bit (natEq m 0) b0 s) m
+def negZ : Nat -> Number := signedZ b1
+def negateZ : Number -> Number := fun a => signedZ (no (first a)) (second a)
+def eqZ : Number -> Number -> Bit :=
+  fun a b => allB (sameB (first a) (first b)) (natEq (second a) (second b))
+def cap32 : Nat -> Nat := fun m => natSub 4294967295 (natSub 4294967295 m)
+def mag : Number -> Nat := fun z => cap32 (second z)
+def fitsInt : Number -> Bit := fun z => pick Bit (first z)
+  (allB (natLe 1 (second z)) (natLe (second z) 2147483648))
+  (natLe (second z) 2147483647)
+
+def addZ : Number -> Number -> Number := fun a b =>
+  pick Number (sameB (first a) (first b))
+    (signedZ (first a) (natAdd (mag a) (mag b)))
+    (pick Number (natLe (mag a) (mag b))
+      (signedZ (first b) (natSub (mag b) (mag a)))
+      (signedZ (first a) (natSub (mag a) (mag b))))
+def subZ : Number -> Number -> Number := fun a b => addZ a (negateZ b)
+def mulZ : Number -> Number -> Number :=
+  fun a b => signedZ (no (sameB (first a) (first b))) (natMul (mag a) (mag b))
+
+-- Require canonical operands, quotient and remainder. The magnitude
+-- equation and the signs characterize the unique truncating result.
+def dividesZ : Number -> Number -> Number -> Number -> Bit := fun a b q r =>
+  allB (allB (fitsInt a) (fitsInt b))
+  (allB (allB (fitsInt q) (fitsInt r))
+  (allB (no (natLe (mag b) (mag r)))
+  (allB (eqZ q (signedZ (no (sameB (first a) (first b))) (mag q)))
+  (allB (eqZ r (signedZ (first a) (mag r)))
+        (natEq (mag a) (natAdd (natMul (mag b) (mag q)) (mag r)))))))

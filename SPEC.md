@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S7, 2026-12-15. The S1 decisions stand. Statements about the kit
+S8, 2026-12-15. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [trust inventory](docs/TRUST.md) for the current checker.
 
@@ -262,7 +262,7 @@ positive cases and refusals.
 | Pointer, region, permission and allocation outcome | Null or allocation identity with bounds and offset. Track ownership, read sharing, separation, failure and frame. | [M5.1 to M5.4](design/DESIGN.md#m5-prove-heap-safety) | M5 |
 | Command, response, environment strategy, event, trace and observable state | Finite syntax, response families and histories with failure and progress. Include rules for fresh names. | [M6.1 to M6.4](design/DESIGN.md#m6-compare-observable-effects) | M6 |
 | Dual observation Co A and finite quotient | Section 4 gives the response structure, history classes and allowed queries. S4 checks these for the three finite images in section 4; reopen before other observers or ongoing behavior. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
-| Local truncation | Local proposition or set condition when a proof needs irrelevance. S4 derives local sethood for the section 4 class codes and checks nondependent descent into small sets for split finite images; propositional truncation and general truncation elimination remain open for M6. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
+| Local truncation | Local proposition or set condition when a proof needs irrelevance. S4 derives local sethood for the section 4 class codes and checks nondependent descent into small sets for split finite images; propositional truncation and general truncation elimination remain open beyond M7. | [Richer structures](design/DESIGN.md#add-richer-structures-when-a-theorem-needs-them), [M6](design/DESIGN.md#m6-compare-observable-effects) | M6 |
 | Selected signed words, constant expression, generic association, certificate and corpus | Exact signed ranges, typed syntax, checked proof steps and pinned expected outcomes. | [M7.1 to M7.4](design/DESIGN.md#m7-publish-the-checked-profile) | M7 |
 
 ## 6. Core operations
@@ -386,6 +386,43 @@ completed failure. On success prove transfer before release, retirement
 of the owned object, preservation of remaining regions and no escape.
 Replay [both outcomes](docs/REPLAY.md#memory-records) independently.
 These are source claims. There is no general effect or trace rule.
+
+### Observable effects (M6)
+
+Apply the [finite observer](docs/TRACE.md) to the exact admitted
+programs. Specialize the R3 response family and finite tree to
+one-bit replies. Initial inputs, service state and frame are shared.
+Keep the entire visible history. Count attempted writes even on
+failure. Check sequencing, return, the failure continuation and
+completion before publishing a terminating protocol. No allocation
+identity is generated in these productions.
+
+Require an observation-preserving behavior map under the same
+strategy. Require both directions for equivalence. The [prefix
+claim](proofs/m6/emit.lang) covers two words, including both write
+failures. For the silent loop require the [running invariant](proofs/m6/progress-law.lang)
+on every finite prefix. This supplies no rule for productive streams.
+No quotient of the strategy input, general effect primitive or new
+public former is admitted.
+
+### Selected source features and local evidence (M7)
+
+Use the [integer and loop grammar](docs/C11.md). Type the control
+and every association. Check demand separately. Check exact target
+alignment and type compatibility, including distinct equal-width
+ranks. Require truth of each static assertion. For every evaluated
+signed operation check its operands after conversion, the local
+equation and the representable result. Check the quotient even for
+remainder. Use [bounded domain types](proofs/m7/types.lang) for
+type codes, generic choices and alignment.
+
+The manual and proposed [scan derivations](proofs/m7/scan-law.lang)
+have one common statement. Reconstruct word, guard, loop-state and
+frame evidence as local paths. Check the proof of the whole result.
+A proposal is optional. Replay has zero search. Enforce the
+[versioned corpus](docs/RELEASE.md#corpus-v1) with separate positive,
+mutation, unsupported and limit cases. The [coverage table](docs/RELEASE.md#coverage)
+states the source boundary. No correspondence to C binaries follows.
 
 ## 7. Target and instance encoding
 
@@ -599,6 +636,9 @@ with replay evidence and atomic repair of ordinary callers. S6 extends
 stored claims and offline replay to [branches, calls and loops](docs/FLOW.md)
 (`flow-*`). S7 adds the C11 [layout probes](memory/layout.c) and
 [typed memory claims](docs/STORE.md#arrays-structs-and-regions) (`mem-*`).
+S8 adds [finite effect and selected C11 claims](docs/STORE.md#finite-effects-and-selected-c11)
+(`trace-*` and `c11-*`) and the pinned [corpus v1](docs/RELEASE.md#corpus-v1)
+regression matrix.
 
 ### Evidence still owed
 
@@ -652,3 +692,9 @@ the checks. Branches, calls and loops belong to S6.
 **2026-12-15, S7.** S6 added branch, call and loop proofs. S7 adds
 [typed memory](docs/MEMORY.md) through M5. The M6 and M7 gates
 remain open. Keep the earlier release and replay checks in S8.
+
+**2026-12-15, S8.** S8 closes M6 ([finite observations](docs/TRACE.md))
+and M7 ([selected C11](docs/C11.md) and [corpus v1](docs/RELEASE.md#corpus-v1))
+with offline replay and stored `trace-*` and `c11-*` claims. Earlier
+release and replay gates remain intact. S9 (Wasm target and correspondence)
+and later slices remain open.

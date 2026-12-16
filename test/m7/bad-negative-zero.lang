@@ -1,0 +1,1 @@
+def aliasZero : Path Bit (fitsInt (pair b1 0)) b1 := refl

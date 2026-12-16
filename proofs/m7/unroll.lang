@@ -1,0 +1,13 @@
+def propagate : (step : Head -> Head) -> (s a b c : Head) ->
+  Path Head s a -> Path (Prod Head Head) (pair (step a) (step b)) (pair b c) ->
+  Path (Prod Heads U64)
+    (pair (pair s (pair (step s) (step (step s)))) (first (second (step (step s)))))
+    (pair (pair a (pair b c)) (first (second c))) :=
+  fun step s a b c p qr =>
+    allHeads step s a b c p (fun i => first (qr @ i)) (fun i => second (qr @ i))
+
+def apart : (v : Cells) -> Path Preserved (frames v b0 b1)
+  (pair (pair b0 b1) (pair (second v) (first v))) := fun v => refl
+def exactCounters : (u : U64) -> Path U64 u zero64 ->
+  Path Indices (indices u) (pair zero64 (pair one64 two64)) :=
+  fun u p => counterPath u (fun i => add64 i one64) p nextWords

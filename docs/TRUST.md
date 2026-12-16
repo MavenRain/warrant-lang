@@ -1,6 +1,6 @@
 # Warrant trust inventory
 
-This is the rule inventory for the local S7 checker. Its exact bytes
+This is the rule inventory for the local S8 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
@@ -9,6 +9,9 @@ has passed the R3 gate. A C theorem also depends on the
 For branches, calls and loops also review the [flow boundary](#flow-boundary)
 and [flow ledger](FLOW.md). For arrays, structs and heap operations see
 the [memory boundary](#memory-boundary) and [memory ledger](MEMORY.md).
+For observable calls see the [trace boundary](#trace-boundary).
+For constant expressions, selection and loop proposals see
+[selected C11](#selected-c11-boundary).
 
 ## Provenance and build
 
@@ -35,8 +38,9 @@ The [Makefile](../Makefile) lists the complete local closure in
 `INPUTS`. The M0 host uses C99 as specified in [PIN](../PIN),
 `-DWARRANT_KERNEL`, the local lexer, parser and arena,
 [src/kernel](../src/kernel), [src/store](../src/store),
-[src/m1](../src/m1), [src/flow](../src/flow) and [src/mem](../src/mem).
-The last three directories translate C source.
+[src/m1](../src/m1), [src/flow](../src/flow), [src/mem](../src/mem),
+[src/trace](../src/trace) and [src/c11](../src/c11).
+The last five directories translate C source.
 SQLite is compiled separately. The port omits the other project's
 storage, evidence format and unrelated rules. It has its own driver,
 Bit eliminator, direction checks, bounded arithmetic, lowering and
@@ -135,7 +139,8 @@ code to the boundary for stored results.
   conversions and [scalar bounds](SAFETY.md#stored-entries) before commit.
   No new type former or execution path is admitted here.
   C claims follow the closed-group rules in the [M1 source boundary](#m1-source-boundary),
-  [flow boundary](#flow-boundary) and [memory boundary](#memory-boundary).
+  [flow boundary](#flow-boundary), [memory boundary](#memory-boundary),
+  [trace boundary](#trace-boundary) and [selected C11 boundary](#selected-c11-boundary).
 - [Publication](../src/store/history.c) and [queries](../src/store/query.c)
   rely on the seals and indexes. A full read verifies the ordered
   root history, selected editions and resolved objects. The current
@@ -542,3 +547,79 @@ the C trust boundary.
    A fixed model comparison checks selected observations only.
    Store transactions and offline reconstruction use the same
    importer, assumptions and independent statement as a fresh proof.
+
+## Trace boundary
+
+The [M6 observer](TRACE.md) uses the internal response family and
+finite tree checked in [R3](R3.md). It adds no kernel primitive,
+public constructor, scalar opcode or external execution authority.
+The following choices matter to a source claim.
+
+1. The [importer](../src/trace) shares the M1 input and preprocessing
+   boundary. Trust its closed productions, type and binding decisions,
+   call sites, argument order, control edges and translation to commands.
+   Like M4 and M5 and unlike M1 and M2, M6 emits no kernel-checked
+   `Schedule` proofs for binary operands; operand-order independence
+   rests on the reviewed pure-operand and single-effect-per-full-expression
+   C11 assumptions. The connection between this translation and C
+   evaluation is reviewed code. The kernel checks the resulting Warrant
+   definitions and laws. The fixed [C11 model](../test/m6/model.c) runs
+   only in tests, compiled with pinned TinyCC and unpinned Clang (`$(CC)`),
+   against [ground evaluation](../src/trace/evaluate.c). Like the M1,
+   flow and memory evaluators, `src/trace/evaluate.c` is compiled into
+   `build/langc` and hashed into `INPUTS` and `semantic-rules` even
+   though offline replay never invokes it.
+2. The [service contract](TRACE.md#interface-and-assumptions) is a
+   hypothesis. Calls return exactly once. Every attempted call is
+   logged, including failure. A successful write replaces one word.
+   On failure that word is unchanged. A read preserves both words.
+   The frame is disjoint. No claim covers another service behavior.
+3. The [command proofs](../proofs/m6) quantify over the same total
+   strategy on the full visible history. The interpreter records log
+   capacity failure. Completion excludes that case. The proof checks
+   both behavior inclusions without conflating histories. The silent
+   loop proof uses a step and a finite-prefix invariant. No productive
+   stream, cost, scheduling or fresh-allocation theorem follows.
+
+## Selected C11 boundary
+
+Use the [M7 grammar and contract](C11.md). Each rule is local to
+its production. There is no unrestricted composition of the C fragments.
+
+1. Trust [parsing](../src/c11/parse.c), [routing and contract binding](../src/c11/import.c),
+   the target typedefs, source typing, operator choice, precedence, scope
+   and the construction of the per-node obligations in
+   [terms.c](../src/c11/terms.c). The [calculator](../src/c11/compute.c)
+   supplies concrete candidates. The checker separately verifies the
+   emitted type, promotion, selection, range, arithmetic and demand
+   conditions. A skipped operation is still typed. Like M4, M5 and M6,
+   M7 emits no kernel-checked `Schedule` proofs for binary operands;
+   operand-order independence rests on the reviewed pure-operand and
+   single-effect-per-full-expression C11 assumptions. The kernel cannot
+   detect omission of an entire obligation by a faulty translator. The
+   fixed [C11 model](../test/m7/model.c) tests this boundary on specific
+   inputs under pinned TinyCC and unpinned Clang (`$(CC)`), outside the
+   proof boundary.
+2. The [signed and type rules](../proofs/m7) use bounded magnitudes,
+   dependent pairs and paths. No host division, cast or overflow
+   oracle is a kernel rule. The selected write law also relies on
+   the trace boundary above. The [two-slot importer](../src/c11/scan.c)
+   fixes local lifetime, lack of aliases, initialization, branch
+   order and the links between each source statement and its step.
+3. The [proposer](../src/c11/suggest.c) has no proof authority. It is
+   compiled into `build/langc` and pinned in `INPUTS` and `LOCK.sha256`,
+   and excluded from `semantic-rules` so proposer edits do not alter
+   independent `kernel/goals/m7/*.goal` statement digests. The
+   [reader](../src/c11/certificate.c) translates a closed vocabulary
+   into checked paths. It cannot introduce a premise or change the
+   statement. Each path has a required endpoint fixed by the
+   independently translated loop. Their product must check against
+   the same type as the manual proof. The top-level law is fixed.
+   The kernel rechecks all definitions, including unused ones.
+   Parsing and safe elaboration remain part of the host boundary.
+   Offline replay uses neither the proposer nor a solver.
+4. The [corpus](RELEASE.md#corpus-v1) pins reviewed inputs and checks
+   outcomes. It adds regression evidence only. Hashes identify bytes
+   under the existing collision-resistance assumption. Review the
+   proposed inputs and independent statements before trusting a new
+   lock or package. No claim covers the compiler's generated binaries.

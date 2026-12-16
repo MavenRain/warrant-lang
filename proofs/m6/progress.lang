@@ -1,0 +1,9 @@
+def Complete : Outcome -> Type 0 := fun q => Path W2 (first q) (pair b1 b1)
+-- Internal loop head, constant true test, empty body, unchanged state.
+-- The guard's false edge would reach the following return.
+def running : World -> Outcome := fun w => pair (pair b1 b0) (pair b0 w)
+def loopStep : Outcome -> Outcome :=
+  fun q => pick Outcome b1 q (returned b1 (second (second q)))
+def Prefix : (Outcome -> Outcome) -> Outcome -> Outcome -> Type 1 :=
+  fun step initial final => (P : Outcome -> Type 0) -> P initial ->
+    ((q : Outcome) -> P q -> P (step q)) -> P final

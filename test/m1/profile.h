@@ -45,7 +45,8 @@ static void profile_inputs(void) {
   };
   static const char *const links[]={
     "Makefile","PIN","LICENSE-MIT","LICENSE-APACHE","src","docs","vendor","gen",
-    "proofs/m2","proofs/m3","proofs/m4","proofs/m5","memory",
+    "proofs/m2","proofs/m3","proofs/m4","proofs/m5","proofs/m6","proofs/m7",
+    "proofs/r3","memory",
     "profiles","test","kernel","build/langc","build/inputs.c","build/prelude.c",
     "build/inputs.sha256","build/c11/sdk","build/c11/evidence/profile",
     "build/c11/evidence/logs/p-cpu.out","build/c11/evidence/logs/p-os.out",

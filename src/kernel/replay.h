@@ -6,8 +6,11 @@
 typedef struct {
   const char *name, *goal_file, *record_file;
   int offline;
-  int c_source, flow, memory, counterexample, to_store;
+  int c_source, flow, memory, trace, c11, counterexample, to_store;
   const char *spec_file, *spec;
+  int certificate, suggest;
+  unsigned steps;
+  const char *proof_input;
   char spec_hash[65];
   char binding[65], semantics[65], m1_rules[65];
   const char *contract, *translation;

@@ -1,0 +1,2 @@
+def floorDivision : Path Bit
+  (dividesZ (negZ 17) (posZ 5) (negZ 4) (posZ 3)) b1 := refl

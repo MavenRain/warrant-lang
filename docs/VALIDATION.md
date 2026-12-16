@@ -1,5 +1,58 @@
 # Validation
 
+## S8, 2026-12-15
+
+Start at the reviewed S7 commit
+`9ca6a8ee1e1603750c85002c1fa9a2efcef2a147`. Keep the earlier
+statement files, prelude and profile bytes fixed. Verify the review
+changes, including the alternate client. The [release procedure](RELEASE.md)
+separates corpus pins, the [build lock](REPLAY.md#changing-the-release)
+and independently reviewed goals. A new rule inventory changes theorem
+identities. Rebuild earlier records. Reject stale S7 records.
+
+Use two clean exports and the checker built in each. Run the
+[commands](../AGENTS.md), including individual gates, before
+`make check`. Verify these denominators.
+
+| Gate | Required evidence |
+| --- | --- |
+| Host and M0 | Compiler, layout, header and preprocessing pins, Clang checks, 393 M0 checks and the separate limits, dimensions, memory and digest tests |
+| Store | 628 commands, 30937 checks, 37 obligation refusals and 46 unchanged views |
+| S4 | 353 commands, 104 replayed proofs, 44 rejected terms, four preserved roots and one finite refutation |
+| M1 | 313 commands, eight goals including the witness, 70 grammar refusals and 65536 byte pairs |
+| M2 | 222 commands, 14 goals and 4864 model cases |
+| M3 | 138 commands, 11 goals and 512 model cases |
+| M4 | 224 commands, 12 goals and 68 model cases |
+| M5 | 334 commands, 22 goals and 82 model cases. Also prove and replay the alternate client in corpus v1. |
+| [M6](../test/m6.c) | 295 commands, seven goals and 164 model cases |
+| [M7](../test/m7.c) | 452 commands, eight goals, two more certificate routes and 180 model cases |
+| [Corpus v1](RELEASE.md#corpus-v1) | 165 named cases, 261 commands. Verify all outcome counts and the content list. |
+| Kit | 813 original comparisons, zero mismatches. Keep its checker isolated from Warrant claims. |
+
+For M6 inspect the source translation, both two-word commands,
+the independently specified outcome and the maps in both directions.
+Check success, failure at either site, history-dependent responses,
+the frame, log capacity, swapped or repeated output, continuation
+after failure and silent running. Require the exact contract and
+mutate the program, record and observer. Preserve the prior store
+root on failure. Replay the renamed record after export.
+
+For M7 check signed endpoints and promotions, negative division,
+remainder, narrow unsigned conversion, compatible types, typed but
+skipped expressions and selected effects. Mutate the type, demand
+and value of individual nodes. Check bad syntax, stale certificates,
+changed guards, word wrap, all loop heads and both disjoint reads.
+Damage each proposal row independently. Exercise the manual route
+without a proposal. Check matching goals, theorem and assumptions
+and different dependency hashes for the two proof routes. Refuse
+the other route's record. Check store replacement and rollback.
+
+Only fixed C11 models run on the two compilers. Compare their grids
+with the evaluator. Use [cross replay](REPLAY.md#trace-and-c11-records)
+for every proof and the carry counterexample with the receiving
+checker's own goals. Compare records, identities and zero search.
+Preserve the first failure. A false acceptance blocks the release.
+
 ## S7, 2026-12-15
 
 The starting point is the reviewed S6 commit
@@ -211,8 +264,9 @@ rules. On other hosts the original scripts require their usual tools.
 
 ### Cumulative gate
 
-`make check` runs strict Clang syntax checks, the TinyCC C11 fixture,
-the M0, S3, S4, M1, M2, M3, M4 and M5 gates and the original kit in separate build paths. Use
+`make check` runs corpus pin verification, strict Clang syntax checks,
+the TinyCC C11 fixture, the M0, S3, S4, M1, M2, M3, M4, M5, M6, M7 and
+corpus v1 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
 The [C driver](../test/m0.c) checks 393 assertions including stale
 vendor and memory inventory inputs and bounded speculative conversion. The arithmetic,

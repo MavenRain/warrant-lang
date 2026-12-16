@@ -1,0 +1,13 @@
+-- Check static truth, equality after usual conversions and an unevaluated
+-- default. A compatible chosen type is required, even for a dead arm.
+def checksLaw : Path (Prod W2 W2)
+  (pair (pair (truthZ (negZ 1)) (truthZ (posZ 0)))
+    (pair (armOK ullT ulongT ullT b1 b1 secondArm)
+          (armOK ullT ulongT ullT b1 b1 defaultArm)))
+  (pair one2 one2) := refl
+def promotedLimits : Path W2
+  (pair (binaryOK intT ushortT ushortT (posZ 65535) (posZ 65535)
+          (mulZ (posZ 65535) (posZ 65535)))
+        (binaryOK intT ushortT ucharT (posZ 65535) (posZ 255)
+          (mulZ (posZ 65535) (posZ 255))))
+  (pair b0 b1) := refl

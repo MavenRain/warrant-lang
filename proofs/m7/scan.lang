@@ -1,0 +1,49 @@
+def two64 : U64 :=
+  pair (pair (pair (pair (pair (pair b0 b1) zero2) zero4) zero8) zero16) zero32
+def Cells : Type 0 := Prod U64 U64
+def slotRead : Cells -> Bit -> U64 := fun v i => pick U64 i (second v) (first v)
+def slotClear : Cells -> Bit -> Cells :=
+  fun v i => pick Cells i (pair (first v) zero64) (pair zero64 (second v))
+def Head : Type 0 := Prod U64 (Prod U64 Cells)
+def headAt : U64 -> U64 -> U64 -> U64 -> Head :=
+  fun i a l r => pair i (pair a (pair l r))
+def middle : U64 -> U64 -> Head := fun a b => headAt one64 a zero64 b
+def nextTotal : Head -> U64 -> U64 := fun h v =>
+  pick U64 (equal64 (first h) zero64) v (add64 (first (second h)) v)
+def scanBody : Head -> Head := fun h => pair (add64 (first h) one64)
+  (pair (nextTotal h (slotRead (second (second h)) (lowBit (first h))))
+        (slotClear (second (second h)) (lowBit (first h))))
+def scanStep : Head -> Head :=
+  fun h => pick Head (less64 (first h) two64) (scanBody h) h
+
+def Indices : Type 0 := Prod U64 Cells
+def Tests : Type 0 := Prod W4 Bit
+def Heads : Type 0 := Prod Head (Prod Head Head)
+def Preserved : Type 0 := Prod W2 Cells
+def ScanEvidence : Type 0 := Prod Indices (Prod Tests (Prod (Prod Heads U64) Preserved))
+def indices : U64 -> Indices := fun i => pair i (pair
+  (add64 i one64) (add64 (add64 i one64) one64))
+def guards : U64 -> U64 -> U64 -> Tests := fun i j k =>
+  pair (pair (pair (less64 i two64) (less64 j two64))
+        (pair (less64 k two64) (equal64 i zero64))) (equal64 j zero64)
+def frames : Cells -> Bit -> Bit -> Preserved := fun v i j =>
+  pair (pair i j)
+    (pair (slotRead (slotClear v i) j) (slotRead (slotClear v j) i))
+def reached : Head -> Prod Heads U64 := fun h =>
+  pair (pair h (pair (scanStep h) (scanStep (scanStep h))))
+    (first (second (scanStep (scanStep h))))
+def guardValues : Indices -> Tests := fun ns =>
+  guards (first ns) (first (second ns)) (second (second ns))
+def frameValues : Cells -> Indices -> Preserved := fun v ns =>
+  frames v (lowBit (first ns)) (lowBit (first (second ns)))
+def observations : U64 -> U64 -> U64 -> ScanEvidence := fun i x y =>
+  pair (indices i)
+    (pair (guardValues (indices i))
+      (pair (reached (headAt i zero64 x y)) (frameValues (pair x y) (indices i))))
+def requirements : U64 -> U64 -> ScanEvidence := fun x y =>
+  pair (pair zero64 (pair one64 two64))
+    (pair (pair (pair (pair b1 b1) (pair b0 b1)) b0)
+      (pair (pair (pair (headAt zero64 zero64 x y)
+                   (pair (middle x y) (headAt two64 (add64 x y) zero64 zero64)))
+                  (add64 x y))
+            (pair (pair b0 b1) (pair y x))))

@@ -1,4 +1,4 @@
-# Working on warrant-lang at S7
+# Working on warrant-lang at S8
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -32,11 +32,15 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-m3` | Check the sidecar, inductive sum, termination proof and partial claims. |
 | `make check-m4` | Check measured layout, initialization, array updates, field copies and the block prefix. |
 | `make check-m5` | Check pointer bounds, permissions, framed copying, failure and cleanup. |
+| `make check-m6` | Compare calls and inlining under one strategy. Check both failure sites and silent progress. |
+| `make check-m7` | Check converted ranges, generic demand, assertions, alignment and both scan proof routes. |
+| `make check-corpus-pins` | Verify the versioned manifest and each pinned input. |
+| `make check-corpus` | Check the direct proof, mutation, unsupported and limit cases against their declared outcomes. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
-intended failure. Use one outer Path over a product for related
-observations with the same assumptions. Keep independent laws and
+intended failure. Use one outer Path over precise domain types for
+related observations with the same assumptions. Keep independent laws and
 diagnostics separate. Review the premises, reductions and trust cost
 of each rule before relying on it. Internal rules grant no public
 former. Keep the first-use gates in SPEC sections 5 and 6.
@@ -66,6 +70,21 @@ the source of each grant, the zero path and both allocator outcomes.
 Review the wrapper assumptions and cleanup. Rebuild each
 [M4](kernel/goals/m4) and [M5](kernel/goals/m5) goal with `mem-goal`
 before proposing a record. Replay both ways between clean exports.
+
+Read [TRACE](docs/TRACE.md) for `trace-*` and [C11](docs/C11.md)
+for `c11-*`. Review the exact service hypothesis and every event,
+including failed attempts. Preserve the full history on both sides.
+Check skipped associations for type and zero demand. Review arithmetic
+after promotions and conversions. Derive [M6](kernel/goals/m6) and
+[M7](kernel/goals/m7) goals from source. Use the same independent
+pin for manual and certified scan proofs. A suggestion is never a
+premise. The fixed models in `test/m6/` and `test/m7/` run separately.
+
+Review [the local release](docs/RELEASE.md) before changing any
+fixture, proof or gate. Preserve refusals, open obligations and the
+first failure. A false acceptance stops release until the affected
+claims are invalidated, the cause is fixed and the reproducer is a
+permanent test. Review corpus pins before the separate checker lock.
 
 Read the [R3 ledger](docs/R3.md) before extending an observer.
 Edit the sources in `proofs/r3/`. Keep counterexamples in `test/r3/`.

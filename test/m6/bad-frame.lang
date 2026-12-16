@@ -1,0 +1,2 @@
+def frameChanged : Path U64
+  (second (first (advance (start zero64 zero64) (writeOp one64) b1))) one64 := refl

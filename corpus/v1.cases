@@ -1,0 +1,165 @@
+proof|m0-kan|PROVED|prove test/kernel/kan.lang --expect kernel/goals/kan.goal
+proof|m0-univalence|PROVED|prove test/kernel/univalence.lang --expect kernel/goals/univalence.goal
+proof|m0-paths|PROVED|prove test/kernel/paths.lang --expect kernel/goals/paths.goal
+proof|m0-pathp|PROVED|prove test/kernel/paths.lang --expect kernel/goals/pathp.goal
+proof|m0-rows|PROVED|prove test/kernel/adder.lang --expect kernel/goals/rows.goal
+proof|m0-adder|PROVED|prove test/kernel/adder.lang --expect kernel/goals/adder.goal
+proof|m0-bits|PROVED|prove test/kernel/words.lang --expect kernel/goals/bits.goal
+proof|m0-twists|PROVED|prove test/kernel/twists.lang --expect kernel/goals/twists.goal
+proof|m0-proof|PROVED|prove test/replay/chain.lang --expect kernel/goals/proof.goal
+proof|m0-edge|PROVED|prove test/kernel/edge.lang --expect kernel/goals/edge.goal
+proof|m1-carryLaw|PROVED|c-prove profiles/carry.c --expect kernel/goals/m1/carryLaw.goal
+proof|m1-canonicalFlags|PROVED|c-prove profiles/carry.c --expect kernel/goals/m1/canonicalFlags.goal
+proof|m1-carryEquivalent|PROVED|c-prove profiles/carry.c --expect kernel/goals/m1/carryEquivalent.goal
+proof|m1-boundaryLaw|PROVED|c-prove profiles/carry.c --expect kernel/goals/m1/boundaryLaw.goal
+proof|m1-helperLaw|PROVED|c-prove test/m1/helpers.c --expect kernel/goals/m1/helperLaw.goal
+mutation|m1-zeroWitness|REFUTED carryEquivalent|c-prove test/m1/bad-source.c --expect kernel/goals/m1/zeroWitness.goal
+proof|m1-rebound|PROVED|c-prove test/m1/rebound.c --expect kernel/goals/m1/rebound.goal
+proof|m1-respelled|PROVED|c-prove test/m1/respelled.c --expect kernel/goals/m1/respelled.goal
+proof|m2-blockLaw|PROVED|flow-prove test/m2/blocks.c --expect kernel/goals/m2/blockLaw.goal
+proof|m2-divideLaw|PROVED|flow-prove test/m2/divide.c --expect kernel/goals/m2/divideLaw.goal
+proof|m2-divideEquivalent|PROVED|flow-prove test/m2/divide.c --expect kernel/goals/m2/divideEquivalent.goal
+proof|m2-divideZero|PROVED|flow-prove test/m2/divide.c --expect kernel/goals/m2/divideZero.goal
+proof|m2-divideNonzero|PROVED|flow-prove test/m2/divide.c --expect kernel/goals/m2/divideNonzero.goal
+proof|m2-divideSmall|PROVED|flow-prove test/m2/divide.c --expect kernel/goals/m2/divideSmall.goal
+proof|m2-divideEuclidean|PROVED|flow-prove test/m2/divide.c --expect kernel/goals/m2/divideEuclidean.goal
+proof|m2-shortLaw|PROVED|flow-prove test/m2/short.c --expect kernel/goals/m2/shortLaw.goal
+proof|m2-compoundLaw|PROVED|flow-prove test/m2/compound.c --expect kernel/goals/m2/compoundLaw.goal
+proof|m2-callLaw|PROVED|flow-prove test/m2/calls.c --spec test/m2/calls.spec --expect kernel/goals/m2/callLaw.goal
+proof|m2-updated|PROVED|flow-prove test/m2/updated.c --spec test/m2/calls.spec --expect kernel/goals/m2/updated.goal
+proof|m2-argsLaw|PROVED|flow-prove test/m2/arguments.c --spec test/m2/narrow.spec --expect kernel/goals/m2/argsLaw.goal
+proof|m2-wideLaw|PROVED|flow-prove test/m2/wide.c --expect kernel/goals/m2/wideLaw.goal
+proof|m2-mixedLaw|PROVED|flow-prove test/m2/promotions.c --expect kernel/goals/m2/mixedLaw.goal
+proof|m3-sumLaw|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumLaw.goal
+proof|m3-sumExecution|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumExecution.goal
+proof|m3-sumTerminates|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumTerminates.goal
+proof|m3-sumEmpty|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/sumEmpty.goal
+proof|m3-largestBound|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/largestBound.goal
+proof|m3-rankExact0|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/rankExact0.goal
+proof|m3-rankDrops0|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/rankDrops0.goal
+proof|m3-pairedPartial|PROVED|flow-prove test/m3/sum.c --spec test/m3/sum.spec --expect kernel/goals/m3/pairedPartial.goal
+proof|m3-sumPartial|PROVED|flow-prove test/m3/sum.c --spec test/m3/partial.spec --expect kernel/goals/m3/sumPartial.goal
+proof|m3-still|PROVED|flow-prove test/m3/stutter.c --spec test/m3/still.spec --expect kernel/goals/m3/still.goal
+proof|m3-branches|PROVED|flow-prove test/m3/branches.c --spec test/m3/branches.spec --expect kernel/goals/m3/branches.goal
+proof|m4-layoutLaw|PROVED|mem-prove test/m4/fields.c --spec test/m4/fields.spec --expect kernel/goals/m4/layoutLaw.goal
+proof|m4-fieldLaw|PROVED|mem-prove test/m4/fields.c --spec test/m4/fields.spec --expect kernel/goals/m4/fieldLaw.goal
+proof|m4-localLaw|PROVED|mem-prove test/m4/local.c --expect kernel/goals/m4/localLaw.goal
+proof|m4-accessLaw|PROVED|mem-prove test/m4/local.c --expect kernel/goals/m4/accessLaw.goal
+proof|m4-maskLaw|PROVED|mem-prove test/m4/local.c --expect kernel/goals/m4/maskLaw.goal
+proof|m4-quadUpdate|PROVED|mem-prove test/m4/update.c --spec test/m4/update.spec --expect kernel/goals/m4/quadUpdate.goal
+proof|m4-slotRoundTrip|PROVED|mem-prove test/m4/update.c --spec test/m4/update.spec --expect kernel/goals/m4/slotRoundTrip.goal
+proof|m4-updateLaw|PROVED|mem-prove test/m4/update.c --spec test/m4/update.spec --expect kernel/goals/m4/updateLaw.goal
+proof|m4-blockExecution|PROVED|mem-prove test/m4/prefix.c --spec test/m4/prefix.spec --expect kernel/goals/m4/blockExecution.goal
+proof|m4-blockPrefix|PROVED|mem-prove test/m4/prefix.c --spec test/m4/prefix.spec --expect kernel/goals/m4/blockPrefix.goal
+proof|m4-blockEdges|PROVED|mem-prove test/m4/prefix.c --spec test/m4/prefix.spec --expect kernel/goals/m4/blockEdges.goal
+proof|m4-alternate|PROVED|mem-prove test/m4/alternate.c --expect kernel/goals/m4/alternate.goal
+proof|m5-provenanceLaw|PROVED|mem-prove test/m5/end.c --spec test/m5/end.spec --expect kernel/goals/m5/provenanceLaw.goal
+proof|m5-endLaw|PROVED|mem-prove test/m5/end.c --spec test/m5/end.spec --expect kernel/goals/m5/endLaw.goal
+proof|m5-endZero|PROVED|mem-prove test/m5/end.c --spec test/m5/end.spec --expect kernel/goals/m5/endZero.goal
+proof|m5-shareLaw|PROVED|mem-prove test/m5/sum.c --spec test/m5/sum.spec --expect kernel/goals/m5/shareLaw.goal
+proof|m5-loadLaw|PROVED|mem-prove test/m5/sum.c --spec test/m5/sum.spec --expect kernel/goals/m5/loadLaw.goal
+proof|m5-wordsExecution|PROVED|mem-prove test/m5/sum.c --spec test/m5/sum.spec --expect kernel/goals/m5/wordsExecution.goal
+proof|m5-wordsLaw|PROVED|mem-prove test/m5/sum.c --spec test/m5/sum.spec --expect kernel/goals/m5/wordsLaw.goal
+proof|m5-wordsZero|PROVED|mem-prove test/m5/sum.c --spec test/m5/sum.spec --expect kernel/goals/m5/wordsZero.goal
+proof|m5-storeLaw|PROVED|mem-prove test/m5/copy.c --spec test/m5/copy.spec --expect kernel/goals/m5/storeLaw.goal
+proof|m5-regionCall|PROVED|mem-prove test/m5/copy.c --spec test/m5/copy.spec --expect kernel/goals/m5/regionCall.goal
+proof|m5-copyExecution|PROVED|mem-prove test/m5/copy.c --spec test/m5/copy.spec --expect kernel/goals/m5/copyExecution.goal
+proof|m5-copyLaw|PROVED|mem-prove test/m5/copy.c --spec test/m5/copy.spec --expect kernel/goals/m5/copyLaw.goal
+proof|m5-copyZero|PROVED|mem-prove test/m5/copy.c --spec test/m5/copy.spec --expect kernel/goals/m5/copyZero.goal
+proof|m5-byteGuard|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/byteGuard.goal
+proof|m5-exactBytes|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/exactBytes.goal
+proof|m5-freshLaw|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/freshLaw.goal
+proof|m5-reserveLaw|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/reserveLaw.goal
+proof|m5-releaseLaw|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/releaseLaw.goal
+proof|m5-clientZero|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientZero.goal
+proof|m5-clientOverflow|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientOverflow.goal
+proof|m5-clientFailure|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientFailure.goal
+proof|m5-clientSuccess|PROVED|mem-prove test/m5/client.c --spec test/m5/client.spec --expect kernel/goals/m5/clientSuccess.goal
+proof|m5-client-alt|PROVED|mem-prove test/m5/client-alt.c --spec test/m5/client-alt.spec --expect corpus/client-alt.goal
+proof|m6-emitEquivalent|PROVED|trace-prove test/m6/prefix.c --spec test/m6/prefix.spec --expect kernel/goals/m6/emitEquivalent.goal
+proof|m6-probeLaw|PROVED|trace-prove test/m6/read.c --spec test/m6/read.spec --expect kernel/goals/m6/probeLaw.goal
+proof|m6-silentContrast|PROVED|trace-prove test/m6/empty.c --expect kernel/goals/m6/silentContrast.goal
+proof|m6-swappedWitness|PROVED|trace-prove test/m6/swap.c --spec test/m6/swap.spec --expect kernel/goals/m6/swappedWitness.goal
+proof|m6-duplicateWitness|PROVED|trace-prove test/m6/duplicate.c --spec test/m6/duplicate.spec --expect kernel/goals/m6/duplicateWitness.goal
+proof|m6-continueWitness|PROVED|trace-prove test/m6/continue.c --spec test/m6/continue.spec --expect kernel/goals/m6/continueWitness.goal
+proof|m6-emitExamples|PROVED|trace-prove test/m6/prefix.c --spec test/m6/prefix.spec --expect kernel/goals/m6/emitExamples.goal
+proof|m7-signed|PROVED|c11-prove test/m7/signed.c --expect kernel/goals/m7/signed.goal
+proof|m7-alignment|PROVED|c11-prove test/m7/alignment.c --expect kernel/goals/m7/alignment.goal
+proof|m7-conversion|PROVED|c11-prove test/m7/conversion.c --expect kernel/goals/m7/conversion.goal
+proof|m7-generic|PROVED|c11-prove test/m7/generic.c --expect kernel/goals/m7/generic.goal
+proof|m7-independent|PROVED|c11-prove test/m7/independent.c --expect kernel/goals/m7/independent.goal
+proof|m7-selectedPrefixes|PROVED|c11-prove test/m7/selected.c --spec test/m7/selected.spec --expect kernel/goals/m7/selectedPrefixes.goal
+proof|m7-scan|PROVED|c11-prove test/m7/scan.c --expect kernel/goals/m7/scan.goal
+proof|m7-reversed|PROVED|c11-prove test/m7/scan-reversed.c --expect kernel/goals/m7/reversed.goal
+proof|m7-scanCert|PROVED|c11-prove test/m7/scan.c --cert test/m7/scan.cert --expect kernel/goals/m7/scan.goal
+proof|m7-reversedCert|PROVED|c11-prove test/m7/scan-reversed.c --cert test/m7/scan-reversed.cert --expect kernel/goals/m7/reversed.goal
+mutation|m2-early|OPEN FLOW_DIVISOR|flow-import test/m2/early-divide.c|test/m2/early-divide.c:3:20: bytes=81:82 nonzero divisor required
+mutation|m2-shift|OPEN FLOW_SHIFT|flow-import test/m2/bad-shift.c|test/m2/bad-shift.c:3:28: bytes=87:89 count must be below promoted left width
+mutation|m2-init|OPEN FLOW_INIT|flow-import test/m2/uninitialized.c|test/m2/uninitialized.c:5:12: bytes=95:96 read requires an initialized slot
+mutation|m3-invariant|OPEN FLOW_EXIT|flow-import test/m3/sum.c --spec test/m3/weak.spec|test/m3/weak.spec:5:1: bytes=132:156 missing accumulator prefix in the invariant
+mutation|m3-descent|OPEN FLOW_DESCENT|flow-import test/m3/missing.c --spec test/m3/missing.spec|test/m3/missing.c:7:5: bytes=138:139 unchanged index leaves the measure fixed
+mutation|m3-stale|INVALID STALE|flow-import test/m3/sum.c --spec test/m3/wrong-site.spec|test/m3/wrong-site.spec:2:1: bytes=76:89 while location differs
+mutation|m4-read|OPEN MEM_BOUNDS|mem-import test/m4/weak.c --spec test/m4/weak.spec|test/m4/weak.c:10:21: bytes=212:213 read b.words[i]
+mutation|m4-init|OPEN MEM_UNINITIALIZED|mem-import test/m4/missing.c|test/m4/missing.c:5:12: bytes=99:100 uninitialized word
+mutation|m4-fields|OPEN MEM_LAYOUT|mem-import test/m4/fields.c --spec test/m4/offset.spec|test/m4/fields.c:6:1: bytes=78:84 missing or mismatched memory contract
+mutation|m5-copy|OPEN MEM_SEPARATION|mem-import test/m5/copy.c --spec test/m5/alias.spec|test/m5/copy.c:3:5: bytes=90:92 missing or mismatched memory contract
+mutation|m5-past|OPEN MEM_ONE_PAST|mem-import test/m5/one-past.c --spec test/m5/one-past.spec|test/m5/one-past.c:5:21: bytes=144:146 one-past load or store at offset n
+mutation|m5-dangling|OPEN MEM_AFTER_RELEASE|mem-import test/m5/use-after.c --spec test/m5/use-after.spec|test/m5/use-after.c:19:12: bytes=528:531 use after release
+mutation|m5-double|OPEN MEM_DOUBLE_RELEASE|mem-import test/m5/twice.c --spec test/m5/twice.spec|test/m5/twice.c:19:5: bytes=521:534 double release of destination
+mutation|m5-leak|OPEN MEM_CLEANUP|mem-import test/m5/leak.c --spec test/m5/leak.spec|test/m5/leak.c:18:5: bytes=497:503 exit without releasing the live destination
+mutation|m5-null|OPEN MEM_NULL|mem-import test/m5/no-failure.c --spec test/m5/no-failure.spec|test/m5/no-failure.c:16:5: bytes=439:449 unchecked allocation result
+mutation|m6-order|OPEN TRACE_AGREEMENT|trace-goal test/m6/swap.c --spec test/m6/swap.spec emitEquivalent|test/m6/swap.c:1:1: first-error prefix proof does not cover these calls
+mutation|m6-repeat|OPEN TRACE_AGREEMENT|trace-goal test/m6/duplicate.c --spec test/m6/duplicate.spec emitEquivalent|test/m6/duplicate.c:1:1: first-error prefix proof does not cover these calls
+mutation|m6-guard|OPEN TRACE_AGREEMENT|trace-goal test/m6/continue.c --spec test/m6/continue.spec emitEquivalent|test/m6/continue.c:1:1: first-error prefix proof does not cover these calls
+mutation|m6-contract|OPEN TRACE_CONTRACT|trace-import test/m6/prefix.c|test/m6/prefix.c:17:1: bytes=356:356 provide the external contract
+mutation|m0-dependency|INVALID STALE|prove test/replay/other-dependency.lang --expect kernel/goals/proof.goal|test/replay/other-dependency.lang:3:13: statement differs from the supplied goal
+mutation|m0-axiom|INVALID REFUSE_AXIOM|prove test/kernel/bad-axiom.lang --expect kernel/goals/proof.goal|test/kernel/bad-axiom.lang:1:16: a declaration needs a proof
+mutation|m0-hole|OPEN MISSING_PROOF|prove test/replay/hole.lang --expect kernel/goals/proof.goal|test/replay/hole.lang:1:51: give a complete term
+mutation|m0-truncated|INVALID STALE|truncate test/replay/chain.lang --expect kernel/goals/proof.goal|test/replay/chain.lang:3:13: evidence differs from reconstruction
+mutation|m1-pin|INVALID STALE|c-prove profiles/carry.c --expect kernel/goals/m1/zeroWitness.goal|profiles/carry.c:1:1: zero witness does not have observations 1 and 0
+mutation|m7-assert|INVALID STATIC_ASSERT|c11-import test/m7/false.c|test/m7/false.c:2:18: bytes=37:38 false integer constant expression
+mutation|m7-align|INVALID STATIC_ASSERT|c11-import test/m7/bad-align.c|test/m7/bad-align.c:2:35: bytes=54:56 false integer constant expression
+mutation|m7-types|INVALID GENERIC_TYPES|c11-import test/m7/duplicate.c|test/m7/duplicate.c:3:57: bytes=97:105 duplicate compatible types
+mutation|m7-dead|INVALID GENERIC_TYPES|c11-import test/m7/dead-duplicate.c|test/m7/dead-duplicate.c:4:50: bytes=121:127 duplicate compatible types
+mutation|m7-match|INVALID GENERIC_MATCH|c11-import test/m7/no-match.c|test/m7/no-match.c:2:29: bytes=48:56 no matching type and no default
+mutation|m7-selection|OPEN TRACE_SELECTION|c11-goal test/m7/wrong-selection.c --spec test/m7/wrong-selection.spec selectedPrefixes|test/m7/wrong-selection.c:9:9: bytes=186:194 selected call is not the next prefix
+mutation|m7-selected-zero|INVALID ZERO_DIVISOR|c11-import test/m7/selected-zero.c|test/m7/selected-zero.c:2:48: bytes=67:68 division or remainder by zero
+mutation|m7-zero-mod|INVALID ZERO_DIVISOR|c11-import test/m7/zero-mod.c|test/m7/zero-mod.c:2:31: bytes=50:51 division or remainder by zero
+mutation|m7-overflow|INVALID INT_OVERFLOW|c11-import test/m7/overflow.c|test/m7/overflow.c:2:40: bytes=59:60 result outside converted int range
+mutation|m7-underflow|INVALID INT_OVERFLOW|c11-import test/m7/underflow.c|test/m7/underflow.c:2:41: bytes=60:61 result outside converted int range
+mutation|m7-negate|INVALID INT_OVERFLOW|c11-import test/m7/negate.c|test/m7/negate.c:2:29: bytes=48:49 result outside converted int range
+mutation|m7-promote|INVALID INT_OVERFLOW|c11-import test/m7/promotion.c|test/m7/promotion.c:2:45: bytes=64:65 result outside converted int range
+mutation|m7-minimum|INVALID DIV_OVERFLOW|c11-import test/m7/minimum.c|test/m7/minimum.c:2:47: bytes=66:67 quotient of minimum by -1 is unrepresentable
+mutation|m7-modulo|INVALID DIV_OVERFLOW|c11-import test/m7/modulo.c|test/m7/modulo.c:2:47: bytes=66:67 quotient of minimum by -1 is unrepresentable
+mutation|m7-short|INVALID BAD_CERT|c11-import test/m7/scan.c --cert test/m7/short.cert|test/m7/short.cert:1:1: missing row, bad order or separator
+mutation|m7-source|INVALID STALE|c11-import test/m7/scan-reversed.c --cert test/m7/scan.cert|test/m7/scan.cert:1:1: certificate source differs
+mutation|m7-invariant|INVALID TYPE_MISMATCH|c11-import test/m7/scan.c --cert test/m7/bad-proof.cert|TYPE_MISMATCH: certInvariant:
+unsupported|m1-signature|UNSUPPORTED C_SIGNATURE|c-goal profiles/carry.c helperLaw|C_SIGNATURE: nl_carry: profiles/carry.c:1:1: required C definition is missing
+unsupported|m2-order|UNSUPPORTED C_ORDER|flow-import test/m2/order.c|test/m2/order.c:6:18: writes require separate full expressions
+unsupported|m2-calls|UNSUPPORTED C_RECURSION|flow-import test/m2/recursive.c|test/m2/recursive.c:3:12: recursive call
+unsupported|m3-break|UNSUPPORTED C_CONTROL|flow-import test/m3/break.c|test/m3/break.c:3:15: unsupported control transfer
+unsupported|m3-nested|UNSUPPORTED C_LOOP|flow-import test/m3/nested.c|test/m3/nested.c:3:15: only one outer while
+unsupported|m4-union|UNSUPPORTED C_UNION|mem-import test/m4/union.c|test/m4/union.c:2:1: bytes=20:25 unions excluded
+unsupported|m4-punning|UNSUPPORTED C_PUNNING|mem-import test/m4/punning.c|test/m4/punning.c:7:22: bytes=137:138 no address or reinterpretation of block storage
+unsupported|m5-cast|UNSUPPORTED C_POINTER_CAST|mem-import test/m5/integer.c --spec test/m5/integer.spec|test/m5/integer.c:4:12: bytes=119:120 pointer casts excluded
+unsupported|m5-compare|UNSUPPORTED C_POINTER_COMPARE|mem-import test/m5/compare.c|test/m5/compare.c:3:15: bytes=99:100 cross-region ordering excluded
+unsupported|m6-spin|UNSUPPORTED C_SYNTAX|trace-import test/m6/bad-spin.c|test/m6/bad-spin.c:4:12: bytes=91:93 expected 1u, found 0u
+unsupported|m6-state|UNSUPPORTED C_SYNTAX|trace-import test/m6/bad-state.c|test/m6/bad-state.c:4:26: bytes=110:111 expected ), found +
+unsupported|m7-expression|UNSUPPORTED C_EXPRESSION|c11-import test/m7/nonconstant.c|test/m7/nonconstant.c:2:16: bytes=35:40 expected closed integer expression
+unsupported|m7-arm|UNSUPPORTED C_EXPRESSION|c11-import test/m7/ill-typed.c|test/m7/ill-typed.c:2:58: bytes=77:84 expected closed integer expression
+unsupported|m7-call|UNSUPPORTED C_EXPRESSION|c11-import test/m7/bad-call.c|test/m7/bad-call.c:2:58: bytes=77:81 expected closed integer expression
+unsupported|m7-default|UNSUPPORTED C_GENERIC|c11-import test/m7/bad-default.c|test/m7/bad-default.c:2:41: bytes=60:67 typed association first
+unsupported|m7-mixed|UNSUPPORTED C_ARITHMETIC|c11-import test/m7/mixed.c|test/m7/mixed.c:2:32: bytes=51:52 arithmetic requires converted int operands
+unsupported|m7-unrepresentable|UNSUPPORTED C_CONVERSION|c11-import test/m7/unrepresentable.c|test/m7/unrepresentable.c:2:29: bytes=48:49 non-exact wider or signed cast
+unsupported|m7-compare|UNSUPPORTED C_CONVERSION|c11-import test/m7/negative-mixed.c|test/m7/negative-mixed.c:2:32: bytes=51:53 require value-preserving usual conversions
+unsupported|m7-message|UNSUPPORTED C_MESSAGE|c11-import test/m7/bad-message.c|test/m7/bad-message.c:2:19: bytes=38:39 expected literal message ok
+unsupported|m7-scan-bound|UNSUPPORTED C_SYNTAX|c11-import test/m7/scan-bound.c|test/m7/scan-bound.c:6:14: bytes=170:172 expected <, found <=
+unsupported|m7-proposer|UNSUPPORTED C_PROPOSAL|c11-suggest test/m7/generic.c|test/m7/generic.c:1:1: no proposer for this production
+limit|m0-conversion|OPEN CONVERSION_LIMIT|prove test/replay/chain.lang --expect kernel/goals/proof.goal --conversion 1|conversion budget exhausted
+limit|m0-fuel|OPEN CHECK_BUDGET|prove test/replay/chain.lang --expect kernel/goals/proof.goal --fuel 1|work limit while checking the term
+limit|m0-timeout|OPEN TIMEOUT|timeout test/replay/chain.lang --expect kernel/goals/proof.goal
+limit|m7-size|OPEN CHECK_LIMIT|c11-import test/m7/limit.c|test/m7/limit.c:10:1: bytes=220:234 too many assertions
+limit|m7-word|OPEN CHECK_LIMIT|c11-suggest test/m7/scan.c --steps 0|test/m7/scan.c:1:1: proposal budget before word normalization
+limit|m7-branch|OPEN CHECK_LIMIT|c11-suggest test/m7/scan.c --steps 1|test/m7/scan.c:1:1: proposal budget before branch simplification
+limit|m7-invariant-budget|OPEN CHECK_LIMIT|c11-suggest test/m7/scan.c --steps 2|test/m7/scan.c:1:1: proposal budget before invariant
+limit|m7-apart|OPEN CHECK_LIMIT|c11-suggest test/m7/scan.c --steps 3|test/m7/scan.c:1:1: proposal budget before separation

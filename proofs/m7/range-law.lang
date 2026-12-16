@@ -1,0 +1,19 @@
+-- Both signed endpoints are representable. One step further on
+-- either side is outside the C int range. Negative zero is excluded.
+def signedBounds : Path (Prod W4 W2)
+  (pair
+    (pair (pair (fitsInt (posZ 2147483647)) (fitsInt (negZ 2147483648)))
+          (pair (fitsInt (addZ (posZ 2147483647) (posZ 1)))
+                (fitsInt (subZ (negZ 2147483648) (posZ 1)))))
+    (pair (fitsInt (mulZ (negZ 2147483648) (negZ 1)))
+          (fitsInt (pair b1 0))))
+  (pair (pair (pair b1 b1) zero2) zero2) := refl
+
+-- C truncates division toward zero. The same quotient premise applies
+-- to remainder. In particular, minimum % -1 is not defined.
+def signedDivision : Path W4
+  (pair (pair (dividesZ (negZ 17) (posZ 5) (negZ 3) (negZ 2))
+              (dividesZ (negZ 17) (negZ 5) (posZ 3) (negZ 2)))
+        (pair (dividesZ (negZ 2147483648) (negZ 1) (posZ 2147483648) (posZ 0))
+              (dividesZ (posZ 2) (posZ 0) (posZ 0) (posZ 2))))
+  (pair (pair b1 b1) zero2) := refl

@@ -1,0 +1,1 @@
+def exceedsInt : Path Bit (fitsInt (negateZ (negZ 2147483648))) b1 := refl

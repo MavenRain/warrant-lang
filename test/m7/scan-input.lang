@@ -1,0 +1,4 @@
+def sourceIndex : U64 := add64 max64 one64
+def sourceLeft : U64 -> U64 -> U64 := fun x y => x
+def sourceRight : U64 -> U64 -> U64 := fun x y => y
+def sourceStart : Path U64 sourceIndex zero64 := startWord

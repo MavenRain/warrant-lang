@@ -1,0 +1,1 @@
+def omittedPromotion : Path IntKind (usualT ucharT ushortT) ushortT := refl

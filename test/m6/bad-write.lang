@@ -1,0 +1,2 @@
+def failedWrite : Path U64
+  (first (first (advance (start zero64 zero64) (writeOp one64) b0))) one64 := refl

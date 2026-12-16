@@ -1,0 +1,23 @@
+-- uint64_t and unsigned long long share a type tag. An equal width
+-- does not make unsigned long compatible. The second type can be absent.
+def typeLaws : Path (Prod (Prod IntKind IntKind)
+  (Prod Arm (Prod Arm (Prod Arm (Prod Arm Arm)))))
+  (pair (pair (promoteT ucharT) (usualT ushortT intT))
+    (pair (selection ulongT ullT ulongT b1 b1)
+      (pair (selection intT ullT ulongT b1 b1)
+        (pair (selection ullT ullT ullT b1 b1)
+          (pair (selection ullT ullT ullT b0 b0) (selection ulongT ullT ulongT b0 b0))))))
+  (pair (pair intT intT)
+    (pair secondArm (pair defaultArm (pair invalidArm (pair firstArm invalidArm))))) := refl
+def alignmentLaw : Path (Prod (Prod Alignment Alignment)
+  (Prod (Prod Alignment Alignment) (Prod Alignment Alignment)))
+  (pair (pair (alignT ucharT) (alignT ushortT))
+    (pair (pair (alignT intT) (alignT uintT)) (pair (alignT ulongT) (alignT ullT))))
+  (pair (pair (pack 1 refl) (pack 2 refl))
+    (pair (pair (pack 4 refl) (pack 4 refl)) (pair (pack 8 refl) (pack 8 refl)))) := refl
+def conversionsLaw : Path (Prod W2 W2)
+  (pair (pair (castOK ucharT (negZ 1) (posZ 255) 0)
+              (castOK ushortT (posZ 65536) (posZ 0) 1))
+        (pair (fitsT intT (posZ 2147483648))
+              (fitsT uintT (posZ 2147483648))))
+  (pair (pair b1 b1) (pair b0 b1)) := refl

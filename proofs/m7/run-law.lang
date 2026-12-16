@@ -1,0 +1,25 @@
+-- Keep the step opaque when propagating already checked loop heads.
+def connectSteps : (A : Type 0) -> (step : A -> A) -> (u a b : A) ->
+  Path A u a -> Path A (step a) b -> Path A (step u) b :=
+  fun A step u a b p q => compose A (step u) (step a) b (fun i => step (p @ i)) q
+
+def counterPath : (i : U64) -> (next : U64 -> U64) ->
+  Path U64 i zero64 -> Path Cells (pair (next zero64) (next one64)) (pair one64 two64) ->
+  Path Indices (pair i (pair (next i) (next (next i)))) (pair zero64 (pair one64 two64)) :=
+  fun i next p q (j : I) => pair (p @ j)
+    (pair (connectSteps U64 next i zero64 one64 p (fun k => first (q @ k)) @ j)
+          (connectSteps U64 next (next i) one64 two64
+            (connectSteps U64 next i zero64 one64 p (fun k => first (q @ k)))
+            (fun k => second (q @ k)) @ j))
+
+def allHeads : (step : Head -> Head) -> (s a b c : Head) ->
+  Path Head s a -> Path Head (step a) b -> Path Head (step b) c ->
+  Path (Prod Heads U64)
+    (pair (pair s (pair (step s) (step (step s)))) (first (second (step (step s)))))
+    (pair (pair a (pair b c)) (first (second c))) :=
+  fun step s a b c p q r (i : I) => pair
+    (pair (p @ i) (pair
+      (connectSteps Head step s a b p q @ i)
+      (connectSteps Head step (step s) b c (connectSteps Head step s a b p q) r @ i)))
+    (first (second (connectSteps Head step (step s) b c
+      (connectSteps Head step s a b p q) r @ i)))

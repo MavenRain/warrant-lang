@@ -1,0 +1,4 @@
+def continueWitness : Path (Prod W2 W2)
+  (pair (observeLength (sample alwaysNo sourceHelper))
+        (observeLength (sample alwaysNo sourceInline)))
+  (pair (pair b0 b0) (pair b0 b1)) := refl

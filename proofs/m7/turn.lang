@@ -1,0 +1,21 @@
+-- Vary just the computed next index, guard and equality test. This
+-- preserves the branch body and the two distinct accesses.
+def turn : (U64 -> U64 -> U64) -> Head -> U64 -> Bit -> Bit -> Head :=
+  fun plusWord h next test initial => pick Head test
+    (pair next (pair
+      (pick U64 initial
+        (slotRead (second (second h)) (lowBit (first h)))
+        (plusWord (first (second h)) (slotRead (second (second h)) (lowBit (first h)))))
+      (slotClear (second (second h)) (lowBit (first h))))) h
+def turns : (f : U64 -> U64 -> U64) -> (x y : U64) -> Cells -> Tests -> Prod Head Head :=
+  fun f x y steps tests => pair
+    (turn f (headAt zero64 zero64 x y) (first steps)
+      (first (first (first tests))) (second (second (first tests))))
+    (turn f (middle x y) (second steps)
+      (second (first (first tests))) (second tests))
+def atHeads : (f : U64 -> U64 -> U64) -> (x y : U64) ->
+  (steps : Cells) -> (tests : Tests) ->
+  Path Cells steps (pair one64 two64) -> Path Tests tests testTable ->
+  Path (Prod Head Head) (turns f x y steps tests)
+    (pair (middle x y) (headAt two64 (f x y) zero64 zero64)) :=
+  fun f x y steps tests ns gs (i : I) => turns f x y (ns @ i) (gs @ i)

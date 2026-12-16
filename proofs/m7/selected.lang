@@ -1,0 +1,15 @@
+-- Selection must give just the helper call, at the correct arguments.
+-- Check source typing and reachability before comparing observations.
+def selectedCall : Path (Prod W2 (U64 -> U64 -> Command))
+  (pair sourceChecks sourceSelected) (pair (pair b1 b1) viaHelper) := refl
+def selectedPrefixes : (e : Strategy) -> (old f x y : U64) ->
+  Sigma (p : Path (Prod W2 (U64 -> U64 -> Command))
+    (pair sourceChecks sourceSelected) (pair (pair b1 b1) viaHelper))
+  (Prod (Path Outcome (execute e (sourceSelected x y) (start old f))
+                      (specified e old f x (add64 x y)))
+    (Prod (Equivalent (execute e (sourceSelected x y) (start old f))
+                      (execute e (inlinePair x y) (start old f)))
+          (Complete (execute e (sourceSelected x y) (start old f))))) :=
+  fun e old f x y => pack selectedCall
+    (pair (twoRecords e old f x (add64 x y))
+      (pair (prefixes e old f x y) (totalPair e old f x (add64 x y))))

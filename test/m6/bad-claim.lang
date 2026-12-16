@@ -1,0 +1,2 @@
+def wrongSum : (x y : U64) -> Path Command (sourceHelper x y) (sendBoth x y) :=
+  fun x y => refl

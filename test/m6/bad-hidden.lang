@@ -1,0 +1,3 @@
+def hiddenFailure : (old frame x : U64) -> Path World
+  (advance (start old frame) (writeOp x) b0) (start old frame) :=
+  fun old frame x => refl

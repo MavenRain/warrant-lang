@@ -1,0 +1,26 @@
+-- Valid protocol, termination, status (only on return), and observed state.
+def Outcome : Type 0 := Prod W2 (Prod Bit World)
+def returned : Bit -> World -> Outcome :=
+  fun r w => pair (pair b1 b1) (pair r w)
+def outside : World -> Outcome := fun w => pair zero2 (pair b0 w)
+def Run : Type 0 := World -> Outcome
+def Interface : Signature := pack Request (fun c => Bit)
+def Command : Type 1 := Tree Interface Bit
+def retCall : Bit -> Command := leaf Interface Bit
+def ask : Request -> Command := fun c => nodeT Interface Bit c retCall
+def thenCall : Command -> (Bit -> Command) -> Command :=
+  bindT Interface Bit Bit
+def guardCall : Command -> Bit -> Command :=
+  fun rest r => elimBit (fun b => Command) (retCall b0) rest r
+def sequenceOk : Command -> Command -> Command :=
+  fun t rest => thenCall t (guardCall rest)
+
+def dispatchReply : Request -> (Bit -> Run) -> World -> Bit -> Outcome :=
+  fun c next w r => pick Outcome (fullLog w) (outside w) (next r (advance w c r))
+def dispatch : Strategy -> Algebra Interface Run :=
+  fun e c next w => dispatchReply c next w (e w c)
+def drive : Strategy -> Command -> (Bit -> Run) -> Run :=
+  fun e t k => foldT Interface Bit Run k (dispatch e) t
+def execute : Strategy -> Command -> Run := fun e t => drive e t returned
+def alwaysYes : Strategy := fun w c => b1
+def alwaysNo : Strategy := fun w c => b0

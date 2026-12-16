@@ -1,0 +1,2 @@
+def duplicateHidden : Path Outcome
+  (sample alwaysYes inlinePair) (sample alwaysYes duplicate) := refl

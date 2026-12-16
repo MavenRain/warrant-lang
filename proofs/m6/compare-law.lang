@@ -1,0 +1,45 @@
+-- Split on the actual first reply. On success the second reply is
+-- arbitrary, including a function of the first event and the second sum.
+def firstCase : (e : Strategy) -> (old frame a b : U64) -> (r : Bit) ->
+  Path Outcome (atFirst e old frame a b r) (report e old frame a b r) :=
+  fun e old frame a b r =>
+    elimBit (fun t => Path Outcome
+      (atFirst e old frame a b t) (report e old frame a b t)) refl refl r
+
+def twoRecords : (e : Strategy) -> (old frame a b : U64) ->
+  Path Outcome (execute e (sendBoth a b) (start old frame))
+    (specified e old frame a b) :=
+  fun e old frame a b => firstCase e old frame a b (e (start old frame) (writeOp a))
+
+-- The specification may take exactly the same observation, in both directions.
+def bothWays : (x y : Outcome) -> Path Outcome x y -> Equivalent x y :=
+  fun x y p => pair
+    (fun v q => compose Outcome y x v (invert Outcome x y p) q)
+    (fun v q => compose Outcome x y v p q)
+
+def prefixes : (e : Strategy) -> (old frame x y : U64) ->
+  Equivalent (execute e (viaHelper x y) (start old frame))
+    (execute e (inlinePair x y) (start old frame)) :=
+  fun e old frame x y =>
+    bothWays (execute e (viaHelper x y) (start old frame))
+      (execute e (inlinePair x y) (start old frame))
+      (joinProjections Outcome
+        (execute e (viaHelper x y) (start old frame))
+        (execute e (inlinePair x y) (start old frame))
+        (specified e old frame x (add64 x y))
+        (fun i => pair (twoRecords e old frame x (add64 x y) @ i)
+                       (twoRecords e old frame x (add64 x y) @ i)))
+
+-- Same status, different visible observations. The record with low bit
+-- zero is 1 + 1 modulo 2^64. Presence of a second event distinguishes
+-- continuing on failure even if the first status is returned.
+def witnesses : Path (Prod (Prod W2 W2) (Prod (Prod W2 W2) (Prod W2 W2)))
+  (pair (pair (observeFirst (sample alwaysYes inlinePair))
+              (observeFirst (sample alwaysYes swapped)))
+    (pair (pair (observeLast (sample alwaysYes inlinePair))
+                (observeLast (sample alwaysYes duplicate)))
+          (pair (observeLength (sample alwaysNo inlinePair))
+                (observeLength (sample alwaysNo continued)))))
+  (pair (pair (pair b1 b1) (pair b1 b0))
+    (pair (pair (pair b1 b0) (pair b1 b1))
+          (pair (pair b0 b0) (pair b0 b1)))) := refl

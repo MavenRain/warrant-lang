@@ -1,0 +1,12 @@
+def bothSamples : Strategy -> Prod Outcome Outcome :=
+  fun e => pair (sample e sourceHelper) (sample e sourceInline)
+def sameSample : Outcome -> Prod Outcome Outcome := fun o => pair o o
+
+-- A nonempty admissible example for each return edge. The chosen input
+-- produces distinct writes. Check both whole observations on each edge.
+def emitExamples : Path (Prod (Prod Outcome Outcome)
+                            (Prod (Prod Outcome Outcome) (Prod Outcome Outcome)))
+  (pair (bothSamples alwaysYes) (pair (bothSamples alwaysNo) (bothSamples secondFails)))
+  (pair (sameSample (twiceWritten zero64 zero64 one64 (add64 one64 one64) b1))
+    (pair (sameSample (returned b0 (once zero64 zero64 one64 b0)))
+          (sameSample (twiceWritten zero64 zero64 one64 (add64 one64 one64) b0)))) := refl

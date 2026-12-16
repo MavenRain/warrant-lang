@@ -1,0 +1,3 @@
+def commutes : Path Run
+  (execute alwaysYes (sequenceOk (ask (readOp one64)) (ask (writeOp zero64))))
+  (execute alwaysYes (sequenceOk (ask (writeOp zero64)) (ask (readOp one64)))) := refl

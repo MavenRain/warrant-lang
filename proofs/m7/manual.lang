@@ -1,0 +1,23 @@
+def scanDerivation : (x y : U64) -> Path ScanEvidence
+  (observations sourceIndex (sourceLeft x y) (sourceRight x y))
+  (requirements (sourceLeft x y) (sourceRight x y)) :=
+  fun x y (j : I) => pair (exactCounters sourceIndex sourceStart @ j)
+    (pair (compose Tests (guardValues (indices sourceIndex))
+            (guards zero64 one64 two64) testTable
+            (fun k => guardValues (exactCounters sourceIndex sourceStart @ k))
+            decisions @ j)
+      (pair (propagate scanStep
+              (headAt sourceIndex zero64 (sourceLeft x y) (sourceRight x y))
+              (headAt zero64 zero64 (sourceLeft x y) (sourceRight x y))
+              (middle (sourceLeft x y) (sourceRight x y))
+              (headAt two64 (add64 (sourceLeft x y) (sourceRight x y)) zero64 zero64)
+              (fun k => headAt (sourceStart @ k) zero64 (sourceLeft x y) (sourceRight x y))
+              (atHeads add64 (sourceLeft x y) (sourceRight x y)
+                (pair (add64 zero64 one64) (add64 one64 one64))
+                (guards zero64 one64 two64) nextWords decisions) @ j)
+            (compose Preserved (frameValues (pair (sourceLeft x y) (sourceRight x y)) (indices sourceIndex))
+              (frames (pair (sourceLeft x y) (sourceRight x y)) b0 b1)
+              (pair (pair b0 b1) (pair (sourceRight x y) (sourceLeft x y)))
+              (fun k => frameValues (pair (sourceLeft x y) (sourceRight x y))
+                (exactCounters sourceIndex sourceStart @ k))
+              (apart (pair (sourceLeft x y) (sourceRight x y))) @ j)))

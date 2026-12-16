@@ -1,0 +1,9 @@
+def probeLaw : (e : Strategy) -> (key old f : U64) ->
+  Path (Prod Outcome W2)
+    (pair (execute e (sourceProbe key) (start old f))
+      (first (execute e (sourceProbe key) (start old f))))
+    (pair (returned (e (start old f) (readOp key))
+      (pair (pair old f)
+        (pair (someEvent (pair (pair b0 key)
+          (pair (e (start old f) (readOp key)) (pair old old)))) emptySlot))) (pair b1 b1)) :=
+  fun e key old f (i : I) => pair (oneRead e key old f @ i) (pair b1 b1)

@@ -75,10 +75,24 @@ HEAP_LIB = proofs/m5/pointers.lang proofs/m5/provenance-law.lang proofs/m5/end.l
            proofs/m5/lengths.lang proofs/m5/admit.lang proofs/m5/region-sample.lang \
            proofs/m5/region-input.lang proofs/m5/alloc-sample.lang proofs/m5/alloc-input.lang \
            proofs/m5/client-input.lang
+TRACE = src/trace/input.c src/trace/parse.c src/trace/evaluate.c
+TRACE_LIB = proofs/r3/tree.lang proofs/m6/observer.lang proofs/m6/observer-law.lang \
+            proofs/m6/commands.lang proofs/m6/commands-law.lang proofs/m6/compare.lang \
+            proofs/m6/compare-law.lang proofs/m6/progress.lang proofs/m6/progress-law.lang \
+            proofs/m6/emit.lang proofs/m6/replies.lang proofs/m6/probe.lang proofs/m6/empty.lang \
+            proofs/m6/swap.lang proofs/m6/duplicate.lang proofs/m6/continue.lang
+C11 = src/c11/parse.c src/c11/compute.c src/c11/terms.c src/c11/import.c \
+      src/c11/scan.c src/c11/suggest.c src/c11/certificate.c
+C11_LIB = proofs/m7/range.lang proofs/m7/range-law.lang proofs/m7/types.lang \
+          proofs/m7/types-law.lang proofs/m7/checks.lang proofs/m7/checks-law.lang \
+          proofs/m7/constant.lang proofs/m7/selected.lang proofs/m7/scan.lang \
+          proofs/m7/word.lang proofs/m7/word-law.lang proofs/m7/tables.lang \
+          proofs/m7/run-law.lang proofs/m7/turn.lang proofs/m7/unroll.lang \
+          proofs/m7/manual.lang proofs/m7/scan-law.lang
 KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM)
+         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11)
 # Both grammars use the file-private rules in the two M1 sources.
 # flow/parse.c includes them. Keep them in the inventory in S5 order.
 KERNEL = $(filter-out src/m1/parser.c src/m1/tokens.c,$(KERNEL_INPUTS))
@@ -86,7 +100,7 @@ KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/front/parser.h src/kernel/digest.h src/kernel/dim.h src/kernel/entry.h \
      src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
      src/store/store.h src/store/internal.h src/m1/m1.h src/flow/flow.h \
-     src/mem/mem.h src/mem/heap.h
+     src/mem/mem.h src/mem/heap.h src/trace/trace.h src/c11/c11.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
@@ -96,7 +110,8 @@ INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md do
          docs/M1.md docs/FLOW.md gen/embed.c \
          kernel/prelude.lang $(PROFILE) $(KH) src/kernel/main.c $(KERNEL_INPUTS) build/prelude.c \
          $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS) \
-         docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB)
+         docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB) \
+         docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
 .PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
@@ -161,6 +176,7 @@ build/fronttool: $(FRONT_TOOL) $(HEADERS) | check-host
 check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) test/m1.c
 	$(CC) $(CLANG_FLAGS) test/m2.c test/m3.c test/m4.c test/m5.c
+	$(CC) $(CLANG_FLAGS) test/m6.c test/m7.c test/corpus.c
 	$(CC) $(CLANG_FLAGS) test/s4.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
@@ -301,7 +317,36 @@ check-m5: check-pins check-profile
 	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m5/model-clang test/m5/model.c
 	build/m5-tests
 
-check: check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 kit
+.PHONY: check-m6
+check-m6: check-pins check-profile
+	mkdir -p build/m6
+	$(TCC) $(CFLAGS) -o build/m6-tests test/m6.c
+	$(TCC) -std=c11 -Wall -Werror -o build/m6/model-tcc test/m6/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m6/model-clang test/m6/model.c
+	build/m6-tests
+
+.PHONY: check-m7
+check-m7: check-pins check-profile
+	mkdir -p build/m7
+	$(TCC) $(CFLAGS) -o build/m7-tests test/m7.c
+	$(TCC) -std=c11 -Wall -Werror -o build/m7/model-tcc test/m7/model.c
+	$(CC) -std=c11 -Wall -Wextra -Werror -pedantic -o build/m7/model-clang test/m7/model.c
+	build/m7-tests
+
+# Pin cases independently of the records they produce. The checker
+# inventory includes this Makefile. The case manifest excludes it.
+CORPUS_V1 = d3fe25dbeb71413d560f01d383d64061f528a3c0546d12fb9123dbcc18afd9bf
+.PHONY: check-corpus-pins check-corpus
+check-corpus-pins:
+	printf '%s  corpus/v1.sha256\n' $(CORPUS_V1) | shasum -a 256 -c --quiet -
+	shasum -a 256 -c --quiet corpus/v1.sha256
+
+check-corpus: check-corpus-pins check-pins check-profile
+	mkdir -p build/corpus
+	$(TCC) $(CFLAGS) -o build/corpus-tests test/corpus.c
+	build/corpus-tests
+
+check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus kit
 
 clean:
 	rm -rf build

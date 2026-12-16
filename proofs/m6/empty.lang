@@ -1,0 +1,6 @@
+def silentContrast : (e : Strategy) -> (old f : U64) -> Sigma (different : Path (Prod Outcome Outcome)
+  (pair (sourceStep (running (start old f))) (execute e sourceEmpty (start old f)))
+  (pair (pair (pair b1 b0) (pair b0 (start old f))) (returned b1 (start old f))))
+  ((q : Outcome) -> Prefix sourceStep (running (start old f)) q -> Path Outcome q (running (start old f))) :=
+  fun e old f => pack (emptyContrast e (start old f))
+    (silentInvariant sourceStep (start old f) refl)

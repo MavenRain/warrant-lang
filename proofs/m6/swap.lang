@@ -1,0 +1,4 @@
+def swappedWitness : Path (Prod W2 W2)
+  (pair (observeFirst (sample alwaysYes sourceHelper))
+        (observeFirst (sample alwaysYes sourceInline)))
+  (pair (pair b1 b1) (pair b1 b0)) := refl

@@ -1,0 +1,2 @@
+def statusOnly : Path Outcome
+  (sample alwaysYes inlinePair) (sample alwaysYes swapped) := refl

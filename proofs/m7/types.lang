@@ -1,0 +1,53 @@
+-- A canonical type carries a proof that its rank code is in the
+-- profile. The int code precedes every promoted unsigned type.
+def IntKind : Type 0 := Sigma (n : Nat) (Path Bit (natLe n 5) b1)
+def intT : IntKind := pack 0 refl
+def ucharT : IntKind := pack 1 refl
+def ushortT : IntKind := pack 2 refl
+def uintT : IntKind := pack 3 refl
+def ulongT : IntKind := pack 4 refl
+def ullT : IntKind := pack 5 refl
+def sameT : IntKind -> IntKind -> Bit := fun a b => natEq (witness a) (witness b)
+def promoteT : IntKind -> IntKind :=
+  fun t => pick IntKind (natLe (witness t) 2) intT t
+def usualT : IntKind -> IntKind -> IntKind :=
+  fun a b => pick IntKind (natLe (witness (promoteT a)) (witness (promoteT b)))
+    (promoteT b) (promoteT a)
+
+def Alignment : Type 0 := Sigma (n : Nat) (Path Bit
+  (anyB (anyB (natEq n 1) (natEq n 2)) (anyB (natEq n 4) (natEq n 8))) b1)
+def alignT : IntKind -> Alignment := fun t =>
+  pick Alignment (sameT t ucharT) (pack 1 refl)
+    (pick Alignment (sameT t ushortT) (pack 2 refl)
+      (pick Alignment (natLe (witness t) 3) (pack 4 refl) (pack 8 refl)))
+def fitsT : IntKind -> Number -> Bit := fun t v =>
+  pick Bit (sameT t intT) (fitsInt v)
+    (allB (no (first v))
+      (natLe (second v) (pick Nat (sameT t ucharT) 255
+        (pick Nat (sameT t ushortT) 65535 4294967295))))
+
+-- A second typed association and a final default are optional.
+-- Invalid includes duplicate compatible types and missing matches.
+def Arm : Type 0 := Sigma (n : Nat) (Path Bit (natLe n 3) b1)
+def firstArm : Arm := pack 0 refl
+def secondArm : Arm := pack 1 refl
+def defaultArm : Arm := pack 2 refl
+def invalidArm : Arm := pack 3 refl
+def sameArm : Arm -> Arm -> Bit := fun a b => natEq (witness a) (witness b)
+def selection : IntKind -> IntKind -> IntKind -> Bit -> Bit -> Arm :=
+  fun c a b two d =>
+    pick Arm (allB two (sameT a b)) invalidArm
+      (pick Arm (sameT c a) firstArm
+        (pick Arm (allB two (sameT c b)) secondArm (pick Arm d defaultArm invalidArm)))
+
+def narrowT : IntKind -> Bit := fun t => anyB (sameT t ucharT) (sameT t ushortT)
+def modulusT : IntKind -> Nat := fun t => pick Nat (sameT t ucharT) 256 65536
+def castOK : IntKind -> Number -> Number -> Nat -> Bit := fun t x y q =>
+  allB (fitsT t y)
+    (pick Bit (narrowT t)
+      (allB (natLe q 4294967295)
+        (natEq (second x)
+          (natAdd (natMul (modulusT t) (cap32 q))
+            (pick Nat (allB (first x) (no (natEq (second y) 0)))
+              (natSub (modulusT t) (mag y)) (mag y)))))
+      (allB (natEq q 0) (eqZ x y)))

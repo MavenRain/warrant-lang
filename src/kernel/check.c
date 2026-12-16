@@ -654,4 +654,6 @@ void program(Kernel *k) {
     check_declaration(k,k->done);
   }
   k->file = input;
+  k->name = NULL;
+  k->site = NULL;
 }

@@ -1,0 +1,1 @@
+def seventhKind : IntKind := pack 6 refl

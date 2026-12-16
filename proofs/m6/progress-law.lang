@@ -1,0 +1,25 @@
+-- Termination follows from the two reply branches, independently of status.
+def reportReturns : (e : Strategy) -> (old f a b : U64) -> (r : Bit) ->
+  Path W2 (first (report e old f a b r)) (pair b1 b1) :=
+  fun e old f a b r => elimBit (fun t => Path W2
+    (first (report e old f a b t)) (pair b1 b1)) refl refl r
+
+def totalPair : (e : Strategy) -> (old f a b : U64) ->
+  Complete (execute e (sendBoth a b) (start old f)) :=
+  fun e old f a b => compose W2
+    (first (execute e (sendBoth a b) (start old f)))
+    (first (specified e old f a b)) (pair b1 b1)
+    (fun i => first (twoRecords e old f a b @ i))
+    (reportReturns e old f a b (e (start old f) (writeOp a)))
+
+-- No finite prefix of the silent loop reaches a returning state.
+def silentInvariant : (step : Outcome -> Outcome) -> (w : World) ->
+  Path Outcome (step (running w)) (running w) -> (q : Outcome) ->
+  Prefix step (running w) q -> Path Outcome q (running w) :=
+  fun step w fixed q p => p (fun t => Path Outcome t (running w)) refl
+    (fun t ih => compose Outcome (step t) (step (running w)) (running w)
+      (fun i => step (ih @ i)) fixed)
+def emptyContrast : (e : Strategy) -> (w : World) -> Path (Prod Outcome Outcome)
+  (pair (loopStep (running w)) (execute e (retCall b1) w))
+  (pair (pair (pair b1 b0) (pair b0 w)) (pair (pair b1 b1) (pair b1 w))) :=
+  fun e w => refl

@@ -1,0 +1,26 @@
+-- The continuation need not ignore failures. The C guard implements exit.
+def sequencingLaw : (e : Strategy) -> (t : Command) ->
+  (k : Bit -> Command) -> (post : Bit -> Run) -> Path Run
+    (drive e (thenCall t k) post)
+    (drive e t (fun r => drive e (k r) post)) :=
+  fun e t k post => sequencing Interface Bit Bit Run post (dispatch e) t k
+
+def stopFailure : (e : Strategy) -> (c : Request) -> (rest : Command) ->
+  (old frame : U64) -> Path Outcome
+  (dispatchReply c (fun r => execute e (guardCall rest r)) (start old frame) b0)
+  (returned b0 (advance (start old frame) c b0)) :=
+  fun e c rest old frame => refl
+
+def oneRead : (e : Strategy) -> (key old frame : U64) -> Path Outcome
+  (execute e (ask (readOp key)) (start old frame))
+  (returned (e (start old frame) (readOp key))
+    (pair (pair old frame)
+      (pair (someEvent (pair (pair b0 key)
+        (pair (e (start old frame) (readOp key)) (pair old old)))) emptySlot))) :=
+  fun e key old frame => refl
+
+def bounded : (x y z old frame : U64) -> Path Outcome
+  (execute alwaysYes (sequenceOk (ask (writeOp x))
+    (sequenceOk (ask (writeOp y)) (ask (writeOp z)))) (start old frame))
+  (outside (advance (advance (start old frame) (writeOp x) b1) (writeOp y) b1)) :=
+  fun x y z old frame => refl

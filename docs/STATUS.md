@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S7, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
+**S8, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -73,12 +73,17 @@ gate can each block publication. Old roots and their queries remain
 available. The process tests exercise interruption, a competing writer,
 a pinned reader and a standalone snapshot with committed WAL pages.
 
-## Next gate
+The [M6 checker](TRACE.md) proves agreement of two writes and their
+inlining for every common strategy over the visible history. It
+records failures and proves specific discrepancies for three edits.
+The empty-loop result distinguishes a running state from successful
+return on all finite prefixes. No ongoing protocol is certified.
 
-S8 covers effects and refinement at M6, then the checked C11
-profile and corpus at M7. Preserve the [trust boundary](../SPEC.md#8-host-and-target),
-M0, checked transactions, the R3 checks and the M1 through M5 replay
-gates. Each proposed surface form or observer still needs its own derivation.
+The [M7 checker](C11.md) checks typed constant expressions and a
+selected service wrapper. It checks both a manual proof and local
+certificates for a two-slot loop. The [release](RELEASE.md) gives
+the exact scope, corpus counts, commands, profile digest and package
+procedure. Every additional production still needs its own review.
 
 ## Later work
 

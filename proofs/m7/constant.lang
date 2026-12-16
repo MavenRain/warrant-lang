@@ -1,0 +1,4 @@
+-- All expressions are typed, including unchosen expressions. The
+-- execution checks cover the chosen expressions and assertions.
+def constantLaw : Path (Prod W2 Number) (pair sourceChecks sourceAnswer)
+  (pair (pair b1 b1) claimedAnswer) := refl

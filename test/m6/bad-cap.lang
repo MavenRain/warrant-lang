@@ -1,0 +1,4 @@
+def lostThird : Path W2
+  (first (execute alwaysYes (sequenceOk (ask (writeOp one64))
+    (sequenceOk (ask (writeOp one64)) (ask (writeOp one64)))) (start zero64 zero64)))
+  (pair b1 b1) := refl

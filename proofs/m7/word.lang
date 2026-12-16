@@ -1,0 +1,38 @@
+def halves : (W : Type 0) -> (f : Step W) -> (a b : Prod W W) -> (c : Bit) ->
+  (l h : Prod W Bit) ->
+  Path (Prod W Bit) (f (first a) (first b) c) l ->
+  Path (Prod W Bit) (f (second a) (second b) (second l)) h ->
+  Path (Prod (Prod W W) Bit) (ripple W f a b c) (stitch W l h) :=
+  fun W f a b c l h p q => compose (Prod (Prod W W) Bit)
+    (ripple W f a b c) (stitch W l (f (second a) (second b) (second l))) (stitch W l h)
+    (fun j => stitch W (p @ j) (f (second a) (second b) (second (p @ j))))
+    (fun j => stitch W l (q @ j))
+def Five : Type 0 -> Type 0 :=
+  fun A => Prod (Prod A A) (Prod A (Prod A A))
+def Trials : (W : Type 0) -> Ops W -> W -> W -> W -> Type 0 :=
+  fun W o z e t => Path (Five (Prod W Bit))
+    (pair (pair (plus W o (ones W o) z b1) (plus W o (ones W o) e b0))
+      (pair (plus W o z z b0) (pair (plus W o z e b0) (plus W o e e b0))))
+    (pair (pair (pair z b1) (pair z b1))
+      (pair (pair z b0) (pair (pair e b0) (pair t b0))))
+-- A discharged carry out of the low half becomes the incoming bit
+-- of the high half. The whole table is checked under one Path.
+def liftedTrials : (W : Type 0) -> (o : Ops W) -> (z e t : W) ->
+  Trials W o z e t ->
+  Trials (Prod W W) (twice W o) (pair z z) (pair e z) (pair t z) :=
+  fun W o z e t p (i : I) =>
+    pair (pair
+      (halves W (plus W o) (pair (ones W o) (ones W o)) (pair z z)
+        b1 (pair z b1) (pair z b1)
+        (fun j => first (first (p @ j))) (fun j => first (first (p @ j))) @ i)
+      (halves W (plus W o) (pair (ones W o) (ones W o)) (pair e z)
+        b0 (pair z b1) (pair z b1)
+        (fun j => second (first (p @ j))) (fun j => first (first (p @ j))) @ i))
+    (pair
+      (halves W (plus W o) (pair z z) (pair z z) b0 (pair z b0) (pair z b0)
+        (fun j => first (second (p @ j))) (fun j => first (second (p @ j))) @ i)
+    (pair
+      (halves W (plus W o) (pair z z) (pair e z) b0 (pair e b0) (pair z b0)
+        (fun j => first (second (second (p @ j)))) (fun j => first (second (p @ j))) @ i)
+      (halves W (plus W o) (pair e z) (pair e z) b0 (pair t b0) (pair z b0)
+        (fun j => second (second (second (p @ j)))) (fun j => first (second (p @ j))) @ i)))

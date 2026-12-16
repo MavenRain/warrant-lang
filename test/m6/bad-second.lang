@@ -1,0 +1,2 @@
+def forgotSecond : Path Bit
+  (first (second (sample secondFails viaHelper))) b1 := refl

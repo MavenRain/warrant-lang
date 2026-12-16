@@ -1,0 +1,2 @@
+def noDivisor : Path Bit
+  (dividesZ (posZ 0) (posZ 0) (posZ 1) (posZ 0)) b1 := refl
