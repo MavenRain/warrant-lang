@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S9, 2026-12-15. The S1 decisions stand. Statements about the kit
+S10, 2026-12-16. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [trust inventory](docs/TRUST.md) for the current checker.
 
@@ -521,6 +521,11 @@ zero-knowledge arguments against quantum adversaries, including the
 challenge transform. Exclude lattice assumptions. S1 makes no security
 claim.
 
+S10 specifies [W10-FORM](docs/EXECUTION.md) and
+[W10FRI01](docs/STARK.md). The first version permits private launch
+fields and public replay. The [security argument](docs/SECURITY.md)
+is conditional. It requires further independent review.
+
 ## 8. Host and target
 
 ### Trust at M0
@@ -707,3 +712,7 @@ and later slices remain open.
 for the scalar fragment. The launcher rejects an invalid request or
 failed reservation before entry. The execution provers and later
 slices remain open.
+
+**2026-12-16, S10.** The first execution prover checks bounded runs
+including replay. It pins the checked machine, inputs, observations
+and result. The second prover and later slices remain open.

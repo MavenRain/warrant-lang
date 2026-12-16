@@ -1,0 +1,2 @@
+def counterIsProof : U64 :=
+  checkedTerm U64 U8 Bit (refutedRun U64 U8 Bit zero8) refl

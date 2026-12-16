@@ -14,11 +14,18 @@ void refuse(Kernel *k, const char *code, const char *why) {
 void enter_kernel(Kernel *k) {
   if (!k->fuel) refuse(k,"CHECK_BUDGET","work limit while checking the term");
   k->fuel--;
-  if (k->depth >= MAX_DEPTH) refuse(k,"CHECK_DEPTH","term nesting limit");
+  if (k->depth >= MAX_DEPTH) {
+    if (k->observe) k->observe(k,J_FULL,0);
+    refuse(k,"CHECK_DEPTH","term nesting limit");
+  }
   k->depth++;
+  if (k->observe) k->observe(k,J_ENTER,0);
 }
 
-void leave_kernel(Kernel *k) { k->depth--; }
+void leave_kernel(Kernel *k) {
+  k->depth--;
+  if (k->observe) k->observe(k,J_LEAVE,0);
+}
 
 void *allocate(Kernel *k, size_t bytes) {
   void *p = arena_alloc(&k->arena,bytes);

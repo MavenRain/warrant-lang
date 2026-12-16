@@ -399,5 +399,16 @@ There is no machine-checked refinement of the native binary or proof
 of the OS. The independent Node runs, WABT checks, mutation tests,
 native audit and measurements are regression evidence. They cannot
 substitute for a proof or a successful reservation. There is no
-guarantee here for a general Wasm engine, C binaries, another target,
-an execution prover or a service.
+guarantee here for a general Wasm engine, C binaries, another target
+or a service.
+
+## Execution evidence
+
+The [S10 relation](EXECUTION.md#scalar-correspondence) expands the
+same validated instruction stream into field constraints. Its prover
+passes the checked tuple through the reserved interpreter once.
+The receiver independently validates the program and public statement.
+The [proof](STARK.md) is about the corresponding machine computation.
+It does not attest the producer's hardware, runtime or reservation.
+Both the pre-entry check and the post-release proof use host resources
+outside the guest charges.

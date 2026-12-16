@@ -1,0 +1,2 @@
+def liveEnd : Halted U64 Bit :=
+  pair (pack b0 refl) (pair (writeLE one64) (pair (pair one64 zero64) b0))

@@ -1,0 +1,2 @@
+def wrongSlot : Path U64
+  (first (second (afterWrites Bit Bit (fun c => c) b0 (pair one64 zero64) b0 b1 zero64 zero64 one64 one64))) zero64 := refl

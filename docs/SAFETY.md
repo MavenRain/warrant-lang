@@ -159,3 +159,11 @@ fixed interpreter in the loaded host image. Keep the reservation
 through completion. No allocation, fuel extension or trap recovery
 may be needed in that interval. See the [host conditions](WASM.md#reservation-and-trust-boundary)
 for the exact OS and compiled code assumptions.
+
+The [execution prover](EXECUTION.md) uses this same entry edge.
+It validates disclosures, constructs the public schedule and checks
+the statement before entry. The engine performs no proof work.
+After release the prover compares the actual result, builds the
+private assignment and self-verifies before publishing. Insufficient
+host memory, random bytes or storage can still prevent a proof.
+The verifier reconstructs the schedule without a private input.

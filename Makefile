@@ -97,10 +97,17 @@ S9_LIB = proofs/s9/arithmetic.lang proofs/s9/product.lang proofs/s9/arithmetic-l
          proofs/r3/quotient.lang proofs/r3/table.lang proofs/s9/observer.lang proofs/s9/observer-law.lang \
          proofs/s9/scalar.lang proofs/s9/folds.lang proofs/s9/compiler-law.lang \
          proofs/s9/sample.lang proofs/s9/sample-law.lang
+FORM = src/stark/field.c src/run/hash.c src/run/form.c
+STARK = src/stark/channel.c src/stark/merkle.c src/stark/batch.c \
+        src/stark/prove.c src/stark/verify.c
+EXECUTION = $(FORM) $(STARK) src/run/scalar.c src/run/public.c src/run/checker.c \
+            src/run/statement.c src/run/service.c src/run/command.c
+S10_LIB = proofs/s10/run.lang proofs/s10/run-law.lang proofs/s10/fri.lang proofs/s10/fri-law.lang \
+          proofs/s10/sum.lang proofs/s10/sum-law.lang
 KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11) $(LAUNCH)
+         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11) $(LAUNCH) $(EXECUTION)
 # Both grammars use the file-private rules in the two M1 sources.
 # flow/parse.c includes them. Keep them in the inventory in S5 order.
 KERNEL = $(filter-out src/m1/parser.c src/m1/tokens.c,$(KERNEL_INPUTS))
@@ -109,7 +116,9 @@ KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/kernel/kernel.h src/kernel/limits.h src/kernel/replay.h \
      src/store/store.h src/store/internal.h src/m1/m1.h src/flow/flow.h \
      src/mem/mem.h src/mem/heap.h src/trace/trace.h src/c11/c11.h \
-     src/launch/launch.h src/launch/internal.h src/launch/platform.h
+     src/launch/launch.h src/launch/internal.h src/launch/platform.h \
+     src/run/hash.h src/run/form.h src/run/steps.h src/run/public.h src/run/scalar.h \
+     src/run/command.h src/run/private.h src/stark/field.h src/stark/internal.h src/stark/proof.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
@@ -120,7 +129,8 @@ INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md do
          kernel/prelude.lang $(PROFILE) $(KH) src/kernel/main.c $(KERNEL_INPUTS) build/prelude.c \
          $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS) \
          docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB) \
-         docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB) docs/WASM.md $(S9_BASE) $(S9_LIB)
+         docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB) docs/WASM.md $(S9_BASE) $(S9_LIB) \
+         docs/EXECUTION.md docs/STARK.md docs/SECURITY.md $(S10_LIB)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
 .PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
@@ -189,6 +199,8 @@ check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) test/s4.c
 	$(CC) $(CLANG_FLAGS) test/s9.c test/s9-platform.c test/s9-native.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s9-validator.c
+	$(CC) $(CLANG_FLAGS) test/s10.c test/s10-field.c test/s10-relation.c \
+		test/s10-machine.c test/s10-public.c test/s10-protocol.c test/s10-fri.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
 	$(CC) $(CLANG_FLAGS) test/m0-limits.c test/m0-digest.c test/m0.c
@@ -346,7 +358,7 @@ check-m7: check-pins check-profile
 
 # Pin cases independently of the records they produce. The checker
 # inventory includes this Makefile. The case manifest excludes it.
-CORPUS_V1 = 5db1a63fdffafaed7ad1dc1a27d576fb214c022acfb606173d94c48e9407650a
+CORPUS_V1 = 6efef69b29d3f68a06fe051ada0459f43251cfc67761a8855a02f907ada5633e
 .PHONY: check-corpus-pins check-corpus
 check-corpus-pins:
 	printf '%s  corpus/v1.sha256\n' $(CORPUS_V1) | shasum -a 256 -c --quiet -
@@ -367,6 +379,14 @@ build/s9/checked.lang: $(WORD_LIB) $(S9_BASE) \
 
 s9: build/s9/checked.lang
 
+.PHONY: s10 check-s10
+build/s10/checked.lang: build/s9/checked.lang $(S10_LIB) Makefile
+	mkdir -p build/s10
+	cat $(filter %.lang,$^) > $@.new
+	mv $@.new $@
+
+s10: build/s10/checked.lang
+
 check-s9: check-host check-pins s9
 	$(TCC) $(CFLAGS) -o build/test-native test/s9-native.c
 	build/test-native > build/s9/native.txt
@@ -381,7 +401,24 @@ check-s9: check-host check-pins s9
 	build/test-s9
 	shasum -a 256 -c --quiet kernel/S9.sha256
 
-check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 kit
+check-s10: check-host check-pins check-profile s10
+	$(TCC) $(CFLAGS) -o build/test-s10-field test/s10-field.c src/stark/field.c
+	build/test-s10-field
+	$(TCC) $(CFLAGS) -o build/test-s10-relation test/s10-relation.c $(FORM)
+	build/test-s10-relation
+	$(TCC) $(CFLAGS) -o build/test-s10-machine test/s10-machine.c $(FORM) src/run/scalar.c
+	build/test-s10-machine
+	$(TCC) $(CFLAGS) -o build/test-s10-public test/s10-public.c $(FORM) src/run/public.c src/run/service.c
+	build/test-s10-public
+	$(TCC) $(CFLAGS) -o build/test-s10-protocol test/s10-protocol.c $(FORM) $(STARK)
+	build/test-s10-protocol
+	$(TCC) $(CFLAGS) -o build/test-s10-fri test/s10-fri.c $(FORM) $(filter-out src/stark/prove.c,$(STARK))
+	build/test-s10-fri
+	mkdir -p build/s10/cases
+	$(TCC) $(CFLAGS) -o build/test-s10 test/s10.c
+	build/test-s10
+
+check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 check-s10 kit
 
 clean:
 	rm -rf build

@@ -10,6 +10,7 @@
 #include "kernel/digest.h"
 #include "kernel/replay.h"
 #include "launch/internal.h"
+#include "run/command.h"
 
 int entry_syntax(int argc, char **argv) {
   if (argc<4) return 0;
@@ -96,10 +97,10 @@ static void manifest(Request *r, const Replay *release, const Module *m) {
 }
 #undef U
 
-static void capacity(const Request *r, int n, char **args) {
+static void capacity(const Request *r, int n, char **args, uint64_t *offered) {
   const char *options[]={"--memory","--stack","--fuel","--native"};
   uint64_t needed[]={r->charge.memory,r->charge.stack_limit,r->charge.fuel,r->charge.native_ops};
-  uint64_t offered[]={UINT64_MAX,UINT64_MAX,UINT64_MAX,UINT64_MAX};
+  for (unsigned i=0;i<4;i++) offered[i]=UINT64_MAX;
   unsigned seen=0;
   for (int i=0;i<n;i+=2) {
     unsigned j=0;
@@ -171,11 +172,17 @@ void entry_command(Plan *p, const Module *m, const char *command, int argc, char
     if (n!=r.size || memcmp(bytes,r.manifest,n))
       refuse(k,"ENTRY_MANIFEST","expected the exact checked entry");
     k->file=source;
-    bytes=read_bytes(k,argv[7],INPUT_CAP,&n,"ENTRY_INPUT");
-    k->file=argv[7];
-    read_tuple(&r,0,bytes,n,values);
-    k->file=source;
-    capacity(&r,argc-8,argv+8);
-    run_reserved(&r,bytes,n,values);
+    int supplied=!k->execution || k->execution->purpose==PROVE_RUN;
+    if (supplied) {
+      bytes=read_bytes(k,argv[7],INPUT_CAP,&n,"ENTRY_INPUT");
+      k->file=argv[7];
+      read_tuple(&r,0,bytes,n,values);
+      k->file=source;
+    }
+    uint64_t offered[4];
+    capacity(&r,argc-8,argv+8,offered);
+    if (k->execution)
+      execution_launch(&r,m,offered,supplied ? bytes : NULL,n,supplied ? values : NULL);
+    else (void)run_reserved(&r,bytes,n,values);
   }
 }

@@ -19,3 +19,8 @@ S9 uses the same TinyCC host and the Darwin arm64 16 KiB page ABI.
 Entry version 1 uses scalar-1, Wasm 1, wire 1 and darwin-arm64-1.
 kernel/S9.sha256 pins the example bytes, native audit, comparisons and mutations.
 test/s9-native.c audits Mach-O segments, symbols and AArch64 words directly without /usr/bin/otool. See docs/WASM.md.
+
+S10 uses the same host. CommonCrypto supplies SHA-512 and fresh randomness.
+W10-FORM version 1 and W10FRI01 use docs/EXECUTION.md, docs/STARK.md and
+docs/SECURITY.md. Pin the receiver's public statement and verify each proof.
+Random proof bytes are outside the deterministic build lock.

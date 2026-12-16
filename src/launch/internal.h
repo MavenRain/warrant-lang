@@ -62,7 +62,7 @@ Image validate_module(Plan *p, const Module *expected, const unsigned char *byte
 void machine(Plan *p, size_t index, const uint64_t *arguments);
 int interpret(Instance *vm);
 void cost_image(Request *r, size_t module_size);
-void run_reserved(Request *r, const unsigned char *wire, size_t n, const uint64_t *arguments);
+uint64_t run_reserved(Request *r, const unsigned char *wire, size_t n, const uint64_t *arguments);
 void schema_check(Request *r);
 size_t tuple_size(const Request *r, int output);
 size_t put_tuple(const Request *r, int output, const uint64_t *values, unsigned char *dest);

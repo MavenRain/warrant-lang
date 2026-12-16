@@ -1,0 +1,3 @@
+def dropMix : Path (Prod (Prod Bit Bit) Bit)
+  (combineFri Bit (fun x y => y) (fun x => x) (pair b0 b1))
+  (pair (pair b0 b1) b0) := refl

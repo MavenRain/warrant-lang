@@ -1,0 +1,40 @@
+-- Expose the algebra hypotheses. Times and divide are multiplication
+-- and division by the same nonzero evaluation point. Mix scales by
+-- the verifier's challenge. Recover both coefficients before folding.
+def friPair : (F : Type 0) -> (z : F) -> (plus : F -> F -> F) ->
+  (neg half times divide mix : End F) ->
+  (shuffle : (a b c d : F) ->
+    Path F (plus (plus a b) (plus c d)) (plus (plus a c) (plus b d))) ->
+  (cancel : (a : F) -> Path F (plus a (neg a)) z) ->
+  (left : (a : F) -> Path F (plus z a) a) ->
+  (right : (a : F) -> Path F (plus a z) a) ->
+  (distribute : (a b : F) -> Path F (neg (plus a b)) (plus (neg a) (neg b))) ->
+  (twice : (a : F) -> Path F (neg (neg a)) a) ->
+  (halve : (a : F) -> Path F (half (plus a a)) a) ->
+  (undo : (a : F) -> Path F (divide (times a)) a) ->
+  (even odd : F) ->
+  Path (Prod (Prod F F) F)
+    (combineFri F plus mix (splitFri F plus neg half divide
+      (plus even (times odd)) (plus even (neg (times odd)))))
+    (pair (pair even odd) (plus even (mix odd))) :=
+  fun F z plus neg half times divide mix shuffle cancel left right
+      distribute twice halve undo even odd i =>
+    combineFri F plus mix
+      (pair (findEven F z plus neg half shuffle cancel right halve even (times odd) @ i)
+            (divideOdd F plus neg half times divide undo even odd
+              (findOdd F z plus neg half shuffle cancel left
+                (pair distribute twice) halve even (times odd)) @ i))
+
+-- Z_H vanishes on live and padded rows alike. The random factors
+-- for the trace and the accumulator need not agree.
+def maskRows : (F : Type 0) -> (z : F) -> (plus mul : F -> F -> F) ->
+  (absorb : (a : F) -> Path F (mul z a) z) ->
+  (neutral : (a : F) -> Path F (plus a z) a) ->
+  (vanish : F) -> (root : Path F vanish z) ->
+  (cell acc r s : F) ->
+  Path (Prod F F)
+    (pair (maskAt F plus mul vanish cell r) (maskAt F plus mul vanish acc s))
+    (pair cell acc) :=
+  fun F z plus mul absorb neutral vanish root cell acc r s i =>
+    pair (unmask F z plus mul absorb neutral vanish root cell r @ i)
+         (unmask F z plus mul absorb neutral vanish root acc s @ i)

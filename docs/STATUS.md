@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S9, 2026-12-15.** The [rulings](../SPEC.md#9-open-items) stand.
+**S10, 2026-12-16.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -92,11 +92,18 @@ The checked program can return a declared failure. Refusal produces
 no program result. The [proofs and correspondence argument](WASM.md)
 cover this scalar fragment under the listed host assumptions.
 
+The [execution commands](EXECUTION.md) construct W10-FORM and prove
+one run with a [hash-based STARK and FRI](STARK.md). A checked launch
+can keep selected tuple fields private. The public checker path
+reexecutes locally with the receiver's goal and evidence. A proof of
+an `OPEN` run grants no C theorem. Review the [security assumptions
+and limitations](SECURITY.md) before relying on the result.
+
 ## Later work
 
 - The M7 profile covers source. C machine code is outside this plan.
-- S10 and S11 use a common execution trace including checker replay.
-  Neither prover exists here. There is no zero-knowledge claim.
+- Independent cryptographic review and a full quantum reduction remain
+  open. S11 will use the same relation for a second prover.
 - Local agent tools come first. Ruling 8B selects checking a proposed
   proof against a pinned claim as the first later priced job. No
   service, publication or payment is part of this release.

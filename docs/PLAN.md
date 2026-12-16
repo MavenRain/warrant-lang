@@ -309,6 +309,11 @@ opened values and leakage from public data. Exclude lattice assumptions.
 Passing tests cannot establish those properties. Neither S0 nor S1 has a
 prover, verifier or security claim.
 
+S10 implements [one bounded relation](EXECUTION.md) and the
+[hash-based STARK](STARK.md). The [security review](SECURITY.md)
+states the conditional bounds and outstanding quantum assumptions.
+Public replay requires local checking. The second prover is later work.
+
 ## 9. Agent adoption, discovery and funding (R9)
 
 Start with a concrete job. Given a pinned C source digest, profile and

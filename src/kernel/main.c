@@ -16,6 +16,7 @@
 #include "trace/trace.h"
 #include "c11/c11.h"
 #include "store/store.h"
+#include "run/command.h"
 
 static int aliases(const struct stat *out, const char *path) {
   struct stat in;
@@ -131,7 +132,8 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
                      !strcmp(k->diag.code,"IO") || !strcmp(k->diag.code,"CHECK_INTERNAL");
     return tool_error ? 2 : 1;
   }
-  read_source(k,!r && entry_syntax(argc,argv));
+  read_source(k,k->execution || (!r && entry_syntax(argc,argv)));
+  if (k->execution) execution_source(k->execution,k);
   if (r) preflight(k,r);
   if (r && r->c_source) {
     Flow *f=r->flow ? flow_import(k,r) : NULL;
@@ -148,7 +150,18 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
     else if (!strcmp(argv[1],"c-eval")) c_evaluate(u,argv[3],(unsigned)argc-4,argv+4);
     else if (!strcmp(argv[1],"flow-eval")) flow_evaluate(f,argv[3],(unsigned)argc-4,argv+4);
     else if (!strcmp(argv[1],"mem-eval")) mem_evaluate(m,argv[3],(unsigned)argc-4,argv+4);
-    else if (!strcmp(argv[1],"trace-eval")) trace_evaluate(t,argv[3],(unsigned)argc-4,argv+4);
+    else if (!strcmp(argv[1],"trace-eval")) {
+      if (k->execution && t->protocol==T_PAIR &&
+          (!strcmp(argv[3],"helper") || !strcmp(argv[3],"inlined"))) {
+        const Emitter *em=!strcmp(argv[3],"helper") ? &t->helper : &t->inlined;
+        k->execution->service.active=1;
+        k->execution->service.first=(unsigned)em->first;
+        k->execution->service.last=(unsigned)em->last;
+        k->execution->service.extra=(unsigned)em->extra;
+        k->execution->service.continues=em->continues;
+      }
+      trace_evaluate(t,argv[3],(unsigned)argc-4,argv+4);
+    }
     else if (!strcmp(argv[1],"c11-eval")) c11_evaluate(p,argv[3],(unsigned)argc-4,argv+4);
     else if (!strcmp(argv[1],"c-bytes")) c_bytes(u);
     else {
@@ -194,7 +207,7 @@ static int verify_store_host(Kernel *k) {
   return 0;
 }
 
-int main(int argc, char **argv) {
+static int driver(int argc, char **argv, Execution *execution) {
   if (argc>=2 && !strcmp(argv[1],"--db")) {
     Kernel host={0};
     host.file="store";
@@ -253,7 +266,7 @@ int main(int argc, char **argv) {
                (argc>=4 && !strcmp(argv[1],"eval")) ||
                (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")) ||
                entry_syntax(argc,argv))) {
-    fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
+    if (!execution) fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
           "       langc machine FILE NAME [WORDS...] | entry FILE NAME SCHEMA -o ENTRY\n"
           "       langc pack FILE NAME SCHEMA -o INPUT [WORDS...] | unpack FILE NAME SCHEMA OUTPUT\n"
           "       langc launch FILE NAME SCHEMA --expect ENTRY --module MODULE --input INPUT\n"
@@ -278,6 +291,14 @@ int main(int argc, char **argv) {
     return 2;
   }
   Kernel k = {0};
+  k.execution=execution;
+  if (execution && !execution->launch) k.observe=observe_step;
+  if (execution && argc>=4 && (!strcmp(op,"eval") || !strcmp(op,"machine")))
+    execution->selected=argv[3];
+  if (execution && !strcmp(argv[1],"trace-eval") && argc>=4 && argc<=9) {
+    execution->event_count=(unsigned)(argc-4);
+    for (int i=4; i<argc; ++i) execution->event_args[i-4]=argv[i];
+  }
   k.file = argv[2];
   k.goal_file=args.goal_file;
   k.spec_file=args.spec_file;
@@ -285,8 +306,17 @@ int main(int argc, char **argv) {
   k.fuel = k.budget = fuel;
   arena_init(&k.arena,(size_t)ARENA_MB << 20);
   int result = run(&k,argc,argv,r);
+  if (execution && !execution->launch)
+    result=execution_public(execution,&k,r,result) ? 0 : 1;
   if (k.diag.set) diag_print(&k.diag,stderr);
   if (fflush(stdout) || ferror(stdout)) result = 2;
   arena_release(&k.arena);
   return result;
+}
+
+int main(int argc, char **argv) {
+  if (argc>=2 && (!strcmp(argv[1],"run-goal") || !strcmp(argv[1],"stark-prove") ||
+                  !strcmp(argv[1],"stark-verify")))
+    return execution_command(argc,argv,driver);
+  return driver(argc,argv,NULL);
 }

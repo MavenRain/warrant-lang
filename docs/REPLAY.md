@@ -16,10 +16,39 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S9 changes the rule inventory and embedded input digest. The M0,
-R3 and M1 through M7 goals are unchanged. The theorem identity includes the
+S10 changes the rule inventory and embedded input digest. The M0,
+R3, M1 through M7 and S9 goals are unchanged. The theorem identity includes the
 rule inventory. Use fresh records with the independent goals. A
 record from another release is stale even if the statement agrees.
+
+## Execution records
+
+Read the [eight new statements](../kernel/goals/s10) against the
+[execution and FRI laws](../proofs/s10). Assemble with `make s10`.
+For each name derive `build/langc goal build/s10/checked.lang NAME`
+and compare its entire line with the local pin before reading records.
+Use `make check-s10` in each fresh release. Exchange and replay all
+eight ordinary records like the checked Wasm records below.
+
+Exchange the execution proofs separately. Run the following in
+each tree after its own gate. Replace OTHER by the other root.
+Preserve the local command log before running the receiver.
+
+```text
+cp build/s10/commands.log build/s10/local.log
+build/test-s10 --offline OTHER/build/s10/cases
+cmp build/s10/receipts build/s10/received
+cmp build/s10/received OTHER/build/s10/receipts
+```
+
+The receiver derives its statements locally. It checks the 53
+public byte strings and verifies each proof without the remote
+private tuple. Compare statement digests and require zero search.
+Both randomness and the authentication paths can change proof size.
+Do not compare proof bytes for equality. For a single invocation
+follow [the two-party example](EXECUTION.md). In the replay case
+the proof binds the local expected goal, profile, evidence, verdict
+and visible response. A verified `OPEN` run proves no C claim.
 
 ## Select the statement
 

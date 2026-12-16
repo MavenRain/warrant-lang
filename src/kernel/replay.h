@@ -2,6 +2,7 @@
 #define WARRANT_REPLAY_H
 
 #include "kernel/kernel.h"
+#include "run/hash.h"
 
 typedef struct {
   const char *name, *goal_file, *record_file;
@@ -16,6 +17,7 @@ typedef struct {
   const char *contract, *translation;
   const char *saved;
   char expected[65], source[65], inputs[65], checker[65];
+  Hash executable;
   char rules[65], profile[65], prelude[65];
   char *original;
   size_t length;

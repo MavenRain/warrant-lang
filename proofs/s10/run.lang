@@ -1,0 +1,247 @@
+-- The operation spine is fixed independently. Each edge carries its own
+-- transition equation and shares the next state with the following edge.
+def Edges : (E X : Type 0) -> (X -> E -> X) -> Spine E -> X -> X -> Type 1 :=
+  fun E X step ops start last =>
+    (P : Spine E -> X -> X -> Type 0) ->
+    ((x : X) -> P (empty E) x x) ->
+    ((e : E) -> (v : Spine E) -> (a b c : X) ->
+      Path X (step a e) b -> P v b c -> P (push E e v) a c) ->
+    P ops start last
+def joinEdge : (E X : Type 0) -> (step : X -> E -> X) ->
+  (e : E) -> (v : Spine E) -> (a b c : X) -> Path X (step a e) b ->
+  Path X (runSpine E X step v b) c ->
+  Path X (runSpine E X step (push E e v) a) c :=
+  fun E X step e v a b c edge rest =>
+    compose X (runSpine E X step v (step a e)) (runSpine E X step v b) c
+      (fun i => runSpine E X step v (edge @ i)) rest
+
+def readSlot : Bit -> Scratch -> U64 :=
+  fun slot m => pick U64 slot (second m) (first m)
+def flipSlot : Bit -> Bit := fun slot => pick Bit slot b0 b1
+def writeSlot : Bit -> U64 -> Scratch -> Scratch :=
+  fun slot value m => pick Scratch slot (pair (first m) value) (pair value (second m))
+def frameScratch : (A S C : Type 0) -> Frame A S C -> Scratch :=
+  fun A S C r => first (second r)
+def writeFrame : (A S C : Type 0) -> Bit -> U64 -> Frame A S C -> Frame A S C :=
+  fun A S C slot value r =>
+    pair (first r) (pair (writeSlot slot value (first (second r))) (second (second r)))
+def calleeClobber : Bit -> U64 -> U64 -> Code U64 :=
+  fun slot u v S C step s l z =>
+    writeFrame U64 S C (flipSlot slot) v
+      (writeFrame U64 S C slot u (pushValue U64 u S C step s l z))
+def nestedCall : (A S C : Type 0) -> End C -> Bit -> U64 -> U64 ->
+  Frame A S C -> Frame U64 S C :=
+  fun A S C step slot u v r =>
+    invoke A (fun arg => calleeClobber slot u v) S C step r
+def beforeNested : (S C : Type 0) -> S -> Scratch -> C -> Bit -> U64 ->
+  Frame U64 S C :=
+  fun S C s m z slot x => writeFrame U64 S C slot x (pair (pair x s) (pair m z))
+def acrossNested : (S C : Type 0) -> End C -> S -> Scratch -> C ->
+  Bit -> U64 -> U64 -> U64 -> Frame U64 S C :=
+  fun S C step s m z slot x u v =>
+    nestedCall U64 S C step slot u v (beforeNested S C s m z slot x)
+def afterNested : (S C : Type 0) -> End C -> S -> Scratch -> C ->
+  Bit -> U64 -> U64 -> U64 -> U64 -> Frame U64 S C :=
+  fun S C step s m z slot x y u v =>
+    writeFrame U64 S C slot y (acrossNested S C step s m z slot x u v)
+def afterWrites : (S C : Type 0) -> End C -> S -> Scratch -> C ->
+  Bit -> U64 -> U64 -> U64 -> U64 ->
+  Prod (Prod U64 (Prod U64 U64)) (Prod U64 (Frame U64 S C)) :=
+  fun S C step s m z slot x y u v =>
+    pair
+      (pair (readSlot slot (frameScratch U64 S C (beforeNested S C s m z slot x)))
+            (pair (readSlot slot (frameScratch U64 S C (acrossNested S C step s m z slot x u v)))
+                  (readSlot slot (frameScratch U64 S C (afterNested S C step s m z slot x y u v)))))
+      (pair (readSlot (flipSlot slot) (frameScratch U64 S C (afterNested S C step s m z slot x y u v)))
+            (afterNested S C step s m z slot x y u v))
+
+def ServiceEvent : Type 0 -> Type 0 :=
+  fun F => Prod (Prod Bit Bit) F
+def ServiceState : Type 0 -> Type 0 :=
+  fun F => Prod F F
+def ServiceOps : Type 0 -> Type 0 :=
+  fun F => Prod (Prod F F) (Prod (F -> F -> F) (Prod (F -> F -> F) (F -> F -> F)))
+def svcZero : (F : Type 0) -> ServiceOps F -> F :=
+  fun F ops => first (first ops)
+def svcOne : (F : Type 0) -> ServiceOps F -> F :=
+  fun F ops => second (first ops)
+def svcAdd : (F : Type 0) -> ServiceOps F -> F -> F -> F :=
+  fun F ops => first (second ops)
+def svcSub : (F : Type 0) -> ServiceOps F -> F -> F -> F :=
+  fun F ops => first (second (second ops))
+def svcMul : (F : Type 0) -> ServiceOps F -> F -> F -> F :=
+  fun F ops => second (second (second ops))
+def ServiceLaws : (F : Type 0) -> ServiceOps F -> Type 0 :=
+  fun F ops => Prod
+    (Prod ((x : F) -> Path F (svcMul F ops (svcZero F ops) x) (svcZero F ops))
+          ((x : F) -> Path F (svcMul F ops (svcOne F ops) x) x))
+    (Prod ((x : F) -> Path F (svcAdd F ops x (svcZero F ops)) x)
+          (Prod ((a b : F) -> Path F (svcAdd F ops b (svcSub F ops a b)) a)
+                ((a b c : F) -> Path F (svcSub F ops a b) c -> Path F a (svcAdd F ops b c))))
+def serviceEnable : (F : Type 0) -> ServiceOps F -> Bit -> Bit -> F :=
+  fun F ops action reply => pick F action (pick F reply (svcOne F ops) (svcZero F ops)) (svcZero F ops)
+def serviceStep : (F : Type 0) -> ServiceOps F ->
+  ServiceState F -> ServiceEvent F -> ServiceState F :=
+  fun F ops st ev =>
+    pair (svcAdd F ops (first st)
+              (svcMul F ops (serviceEnable F ops (first (first ev)) (second (first ev)))
+                   (svcSub F ops (second ev) (first st))))
+         (second st)
+def ServiceConstraint : (F : Type 0) -> ServiceOps F ->
+  ServiceState F -> ServiceEvent F -> ServiceState F -> Type 0 :=
+  fun F ops prev ev next =>
+    Prod (Path F (svcSub F ops (first next) (first prev))
+                 (svcMul F ops (serviceEnable F ops (first (first ev)) (second (first ev)))
+                      (svcSub F ops (second ev) (first prev))))
+         (Path F (second next) (second prev))
+def serviceIdle : (F : Type 0) -> (ops : ServiceOps F) -> ServiceLaws F ops ->
+  (action reply : Bit) -> Path F (serviceEnable F ops action reply) (svcZero F ops) ->
+  (st : ServiceState F) -> (arg : F) -> (next : ServiceState F) ->
+  ServiceConstraint F ops st (pair (pair action reply) arg) next ->
+  Path (ServiceState F) next st :=
+  fun F ops laws action reply off st arg next c i =>
+    pair
+      (compose F (first next)
+        (svcAdd F ops (first st)
+          (svcMul F ops (serviceEnable F ops action reply) (svcSub F ops arg (first st))))
+        (first st)
+        (second (second (second laws)) (first next) (first st)
+          (svcMul F ops (serviceEnable F ops action reply) (svcSub F ops arg (first st))) (first c))
+        (compose F
+          (svcAdd F ops (first st)
+            (svcMul F ops (serviceEnable F ops action reply) (svcSub F ops arg (first st))))
+          (svcAdd F ops (first st) (svcZero F ops)) (first st)
+          (compose F
+            (svcAdd F ops (first st)
+              (svcMul F ops (serviceEnable F ops action reply) (svcSub F ops arg (first st))))
+            (svcAdd F ops (first st)
+              (svcMul F ops (svcZero F ops) (svcSub F ops arg (first st))))
+            (svcAdd F ops (first st) (svcZero F ops))
+            (fun j => svcAdd F ops (first st) (svcMul F ops (off @ j) (svcSub F ops arg (first st))))
+            (fun j => svcAdd F ops (first st) (first (first laws) (svcSub F ops arg (first st)) @ j)))
+          (first (second laws) (first st))) @ i)
+      (second c @ i)
+def serviceWrite : (F : Type 0) -> (ops : ServiceOps F) -> ServiceLaws F ops ->
+  (st : ServiceState F) -> (arg : F) -> (next : ServiceState F) ->
+  ServiceConstraint F ops st (pair (pair b1 b1) arg) next ->
+  Path (ServiceState F) next (pair arg (second st)) :=
+  fun F ops laws st arg next c i =>
+    pair
+      (compose F (first next)
+        (svcAdd F ops (first st) (svcMul F ops (svcOne F ops) (svcSub F ops arg (first st)))) arg
+        (second (second (second laws)) (first next) (first st)
+          (svcMul F ops (svcOne F ops) (svcSub F ops arg (first st))) (first c))
+        (compose F
+          (svcAdd F ops (first st) (svcMul F ops (svcOne F ops) (svcSub F ops arg (first st))))
+          (svcAdd F ops (first st) (svcSub F ops arg (first st))) arg
+          (fun j => svcAdd F ops (first st) (second (first laws) (svcSub F ops arg (first st)) @ j))
+          (first (second (second laws)) arg (first st))) @ i)
+      (second c @ i)
+def serviceBitXor : Bit -> Bit -> Bit :=
+  fun a b => pick Bit a (pick Bit b b0 b1) b
+def serviceBitAnd : Bit -> Bit -> Bit :=
+  fun a b => pick Bit a b b0
+def serviceBitOps : ServiceOps Bit :=
+  pair (pair b0 b1) (pair serviceBitXor (pair serviceBitXor serviceBitAnd))
+
+def Pad : Type 0 := Sigma (halt : Bit) (Path Bit halt b1)
+def Halted : Type 0 -> Type 0 -> Type 0 :=
+  fun S C => Prod Pad (Prod Octets (Observed U64 S C))
+def sealResult : (S C : Type 0) -> U64 -> S -> C -> Halted S C :=
+  fun S C r s t => pair (pack b1 refl) (pair (writeLE r) (pair (pair r s) t))
+def padStep : (S C : Type 0) -> Halted S C -> Pad -> Halted S C :=
+  fun S C h p => pair p (second h)
+def padRun : (S C : Type 0) -> Word Pad -> End (Halted S C) :=
+  fun S C => walk Pad (Halted S C) (padStep S C)
+def padUnique : (p : Pad) -> Path Pad p (pack b1 refl) :=
+  fun p i => pack (payload p @ i) (fun j => payload p @ (i \/ j))
+def padEq : (p q : Pad) -> Path Pad p q :=
+  fun p q => compose Pad p (pack b1 refl) q (padUnique p)
+    (invert Pad q (pack b1 refl) (padUnique q))
+def padStepEq : (S C : Type 0) -> (h : Halted S C) -> (p : Pad) ->
+  Path (Halted S C) (padStep S C h p) h :=
+  fun S C h p i => pair (padEq p (first h) @ i) (second h)
+def freeze : (S C : Type 0) -> (pad : Word Pad) -> (h : Halted S C) ->
+  Path (Halted S C) (padRun S C pad h) h :=
+  fun S C pad => payload pad
+    (fun ops => (h : Halted S C) ->
+      Path (Halted S C) (runSpine Pad (Halted S C) (padStep S C) ops h) h)
+    (fun h => refl)
+    (fun p ops ih h => compose (Halted S C)
+      (runSpine Pad (Halted S C) (padStep S C) ops (padStep S C h p))
+      (padStep S C h p) h
+      (ih (padStep S C h p)) (padStepEq S C h p))
+def sealFrame : (S C : Type 0) -> End C -> Observed U64 S C -> Halted S C :=
+  fun S C step done => sealResult S C (first (first done)) (second (first done))
+                                     (step (second done))
+def finalFrame : WTerm -> (S C : Type 0) -> End C -> S -> Scratch -> C ->
+  Observed U64 S C :=
+  fun p S C step s sc z => projectFrame U64 S C
+    (lowerTerm U64 U64 sameWord sameWord p S C step s sc z)
+def finishTrace : WTerm -> (S C : Type 0) -> End C -> S -> Scratch -> C ->
+  Word Pad -> Halted S C :=
+  fun p S C step s sc z pad =>
+    padRun S C pad (sealFrame S C step (finalFrame p S C step s sc z))
+def wordAgreement : (p : WTerm) -> Built U64 U64 sameWord sameWord p ->
+  Holds Agreement U64 U64 sameWord sameWord p :=
+  compilerAgreement U64 U64 sameWord sameWord
+def finishAgreement : (p : WTerm) -> Built U64 U64 sameWord sameWord p ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (sc : Scratch) ->
+  (z : C) -> (pad : Word Pad) ->
+  Path (Halted S C)
+    (finishTrace p S C step s sc z pad)
+    (sealResult S C (meaning U64 U64 sameWord sameWord p) s
+      (step (work U64 U64 sameWord sameWord p C step z))) :=
+  fun p built S C step s sc z pad =>
+    compose (Halted S C) (finishTrace p S C step s sc z pad)
+      (sealFrame S C step (finalFrame p S C step s sc z))
+      (sealResult S C (meaning U64 U64 sameWord sameWord p) s
+        (step (work U64 U64 sameWord sameWord p C step z)))
+      (freeze S C pad (sealFrame S C step (finalFrame p S C step s sc z)))
+      (fun i => sealFrame S C step (first
+        (wordAgreement p built S C step s sc z (fun x => x) @ i)))
+
+def Unproved : Type 0 -> Type 0 -> Type 0 :=
+  fun B Why => Sigma (refuted : Bit) (elimBit (fun b => Type 0) Why B refuted)
+def Verdict : Type 0 -> Type 0 -> Type 0 -> Type 0 :=
+  fun A B Why => Sigma (yes : Bit) (elimBit (fun b => Type 0) (Unproved B Why) A yes)
+def openRun : (A B Why : Type 0) -> Why -> Verdict A B Why :=
+  fun A B Why why => pack b0 (pack b0 why)
+def refutedRun : (A B Why : Type 0) -> B -> Verdict A B Why :=
+  fun A B Why bad => pack b0 (pack b1 bad)
+def provedRun : (A B Why : Type 0) -> A -> Verdict A B Why :=
+  fun A B Why term => pack b1 term
+def accepted : (A B Why : Type 0) -> Verdict A B Why -> Bit :=
+  fun A B Why v => witness v
+def refuted : (A B Why : Type 0) -> Verdict A B Why -> Bit :=
+  fun A B Why v => elimBit
+    (fun b => elimBit (fun k => Type 0) (Unproved B Why) A b -> Bit)
+    (fun data => witness data) (fun term => b0) (witness v) (payload v)
+def verdictTag : (A B Why : Type 0) -> Verdict A B Why -> Two :=
+  fun A B Why v => pair (accepted A B Why v) (refuted A B Why v)
+def checkedTerm : (A B Why : Type 0) -> (v : Verdict A B Why) ->
+  Path Bit (accepted A B Why v) b1 -> A :=
+  fun A B Why v => elimBit
+    (fun b => elimBit (fun k => Type 0) (Unproved B Why) A b -> Path Bit b b1 -> A)
+    (fun data eq => apart eq A) (fun term eq => term) (witness v) (payload v)
+def checkedWitness : (A B Why : Type 0) -> (v : Verdict A B Why) ->
+  Path Bit (refuted A B Why v) b1 -> B :=
+  fun A B Why v => elimBit
+    (fun b => (p : elimBit (fun k => Type 0) (Unproved B Why) A b) ->
+      Path Bit (elimBit (fun c => elimBit (fun k => Type 0) (Unproved B Why) A c -> Bit)
+        (fun data => witness data) (fun term => b0) b p) b1 -> B)
+    (fun data => elimBit
+      (fun r => elimBit (fun k => Type 0) Why B r -> Path Bit r b1 -> B)
+      (fun why eq => apart eq B) (fun bad eq => bad) (witness data) (payload data))
+    (fun term eq => apart eq B) (witness v) (payload v)
+def openReason : (A B Why : Type 0) -> (v : Verdict A B Why) ->
+  Path Bit (accepted A B Why v) b0 -> Path Bit (refuted A B Why v) b0 -> Why :=
+  fun A B Why v => elimBit
+    (fun b => (p : elimBit (fun k => Type 0) (Unproved B Why) A b) ->
+      Path Bit b b0 ->
+      Path Bit (elimBit (fun c => elimBit (fun k => Type 0) (Unproved B Why) A c -> Bit)
+        (fun data => witness data) (fun term => b0) b p) b0 -> Why)
+    (fun data eqA => elimBit
+      (fun r => elimBit (fun k => Type 0) Why B r -> Path Bit r b0 -> Why)
+      (fun why eqR => why) (fun bad eqR => apartBack eqR Why) (witness data) (payload data))
+    (fun term eqA eqR => apartBack eqA Why) (witness v) (payload v)

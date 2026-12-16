@@ -1,0 +1,17 @@
+-- A local running-sum edge for every row, including the wrap to row
+-- zero, forces a zero total. The first accumulator need not be zero.
+def cyclicSum : (F : Type 0) -> (z : F) -> (plus : F -> F -> F) ->
+  (unitR : (x : F) -> Path F (plus x z) x) ->
+  (assoc : (x y u : F) -> Path F (plus (plus x y) u) (plus x (plus y u))) ->
+  (inject : (x y u : F) -> Path F (plus x y) (plus x u) -> Path F y u) ->
+  (rows : Word F) -> (anchor : F) ->
+  Edges F F plus (witness rows) anchor anchor ->
+  Path F (walk F F plus rows z) z :=
+  fun F z plus unitR assoc inject rows anchor edges =>
+    inject anchor (walk F F plus rows z) z
+      (compose F (plus anchor (walk F F plus rows z))
+        (walk F F plus rows anchor) (plus anchor z)
+        (shiftSum F z plus unitR assoc rows anchor)
+        (compose F (walk F F plus rows anchor) anchor (plus anchor z)
+          (traceEndpoint F F plus (witness rows) anchor anchor edges)
+          (invert F (plus anchor z) anchor (unitR anchor))))

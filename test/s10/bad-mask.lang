@@ -1,0 +1,2 @@
+def revealMask : Path Bit
+  (maskAt Bit (fun x y => y) (fun x y => x) b0 b0 b1) b1 := refl

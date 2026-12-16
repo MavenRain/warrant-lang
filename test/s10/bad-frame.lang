@@ -1,0 +1,2 @@
+def calleeLeak : Path U64
+  (first (second (first (afterWrites Bit Bit (fun c => c) b1 zeroScratch b0 b1 one64 zero64 zero64 one64)))) zero64 := refl

@@ -205,6 +205,7 @@ static N *head(Kernel *k, N *x, int stop_at_glue) {
     if (stop_at_glue && x->tag == GLUE) break;
     if (!k->fuel) refuse(k,"CHECK_BUDGET","head reduction limit");
     k->fuel--;
+    if (k->observe) k->observe(k,J_HEAD,((uint64_t)x->id<<32)|(unsigned)x->tag);
     N *r = step(k,x);
     if (r == x) break;
     x = r;
@@ -545,6 +546,7 @@ int same(Kernel *k, N *ty, N *a, N *b) {
   if (k->conversions>=k->conversion_limit)
     refuse(k,"CONVERSION_LIMIT","conversion budget exhausted");
   ++k->conversions;
+  if (k->observe) k->observe(k,J_CONVERT,((uint64_t)a->id<<32)|b->id);
   enter_kernel(k);
   int r = compare(k,ty,a,b);
   if (!r && !k->different[0]) {

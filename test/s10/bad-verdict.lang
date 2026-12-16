@@ -1,0 +1,1 @@
+def openIsProved : Path Bit (accepted U64 U8 Bit (openRun U64 U8 Bit b1)) b1 := refl

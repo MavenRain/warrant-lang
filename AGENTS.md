@@ -1,4 +1,4 @@
-# Working on warrant-lang at S9
+# Working on warrant-lang at S10
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -38,6 +38,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-corpus` | Check the direct proof, mutation, unsupported and limit cases against their declared outcomes. |
 | `make s9` | Assemble the scalar, arithmetic, wire and emission proofs. |
 | `make check-s9` | Check the native code, reservation, offline laws, module validation, mutations and four-way comparisons. |
+| `make s10` | Assemble the execution and FRI laws after the complete S9 model. |
+| `make check-s10` | Check eight goals, refusals, arithmetic and protocol controls and 53 offline execution proofs. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -90,6 +92,14 @@ single call into the engine. Preserve pre-entry refusal and keep
 the reservation until the response is checked. Derive [S9 goals](kernel/goals/s9)
 before proving them. Review [the executable pins](kernel/S9.sha256)
 separately from statement and release pins.
+
+Read [the execution contract](docs/EXECUTION.md), [STARK](docs/STARK.md)
+and [security review](docs/SECURITY.md) together. Derive the independent
+[law goals](kernel/goals/s10) before reading proposed records. Rebuild
+each public run statement on the receiver. Compare deterministic receipts
+and check both sets of randomized proofs. Never pin a random proof,
+reuse masking coins or treat an execution verdict as a new C theorem.
+Keep proof work outside the S9 reservation and public replay offline.
 
 Review [the local release](docs/RELEASE.md) before changing any
 fixture, proof or gate. Preserve refusals, open obligations and the

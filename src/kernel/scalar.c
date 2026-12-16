@@ -4,6 +4,7 @@
 #include "kernel/entry.h"
 #include "kernel/limits.h"
 #include "launch/launch.h"
+#include "run/command.h"
 
 static uint64_t plus(Kernel *k, uint64_t a, uint64_t b) {
   uint64_t r=0;
@@ -337,4 +338,6 @@ void scalar(Kernel *k, const char *command, int argc, char **argv) {
   else if (!strcmp(command,"bounds")) {
     for (size_t i=0; i<p.count; i++) report(&p.entries[i],&m);
   } else entry_command(&p,&m,command,argc,argv);
+  if (k->execution && (!strcmp(command,"eval") || !strcmp(command,"machine")))
+    execution_projection(&p,&m,argv);
 }

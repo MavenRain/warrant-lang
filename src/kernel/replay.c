@@ -1,6 +1,10 @@
 /* Rebuild all evidence locally from the checked definitions. The caller
    supplies the expected goal independently of the replay record. */
+#define _POSIX_C_SOURCE 200809L
 #include <errno.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include <stdarg.h>
 #include <string.h>
 #include "front/front.h"
@@ -53,7 +57,17 @@ static void stale(Kernel *k, const char *what) {
 
 static void read_input(Buffer *b, const char *path, int annotations) {
   Kernel *k=b->k;
-  FILE *f=fopen(path,"rb");
+  FILE *f;
+  if (k->execution) {
+    int fd=open(path,O_RDONLY|O_NONBLOCK);
+    struct stat info;
+    if (fd<0 || fstat(fd,&info) || !S_ISREG(info.st_mode) ||
+        !(f=fdopen(fd,"rb"))) {
+      if (fd>=0) close(fd);
+      refuse(k,"IO","need a regular replay input");
+      return;
+    }
+  } else f=fopen(path,"rb");
   if (!f) {
     if (errno==ENOENT && !annotations) stale(k,path);
     refuse(k,"IO",annotations ? "cannot open sidecar" : "cannot open replay input");
@@ -85,6 +99,7 @@ static void release(Kernel *k, Replay *r, Buffer *tmp) {
   if (_NSGetExecutablePath(path,&n)) refuse(k,"IO","cannot locate local checker");
   Buffer lock=buffer(k,FIELD_MAX);
   read_pin(tmp,path);
+  if (k->execution) r->executable=run_hash(tmp->p,(uint32_t)tmp->n);
   finish(tmp,r->checker);
   format(&lock,"%s  build/langc\n",r->checker);
   read_pin(tmp,"build/langc");
@@ -349,8 +364,11 @@ void certify(Kernel *k, Replay *r) {
   }
   if (r->offline) {
     if (!equal(&tmp,r->original,r->length)) stale(k,"evidence differs from reconstruction");
-  } else {
+  } else if (!k->execution) {
     publish_file(k,r->record_file,tmp.p,tmp.n);
+  } else {
+    r->original=tmp.p;
+    r->length=tmp.n;
   }
   fprintf(stderr,"measured name=%s span=%d:%d-%d:%d source_bytes=%lu proof_bytes=%lu "
           "record_bytes=%lu steps=%u conversions=%u arena_bytes=%lu search=0\n",

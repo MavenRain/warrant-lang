@@ -1,8 +1,6 @@
 /* Four executions per row. Only the launcher supplies the R1 boundary.
    The existing Node client independently exercises a general Wasm VM. */
-typedef struct {
-  const char *name,*schema,*result,*args[12];
-} Example;
+#include "scalar-examples.h"
 
 static void compare(FILE *report, const char *file, const char *module, const Example *x) {
   char number[40],answer[48],row[384];
@@ -55,41 +53,6 @@ static void compare(FILE *report, const char *file, const char *module, const Ex
 }
 
 static void comparisons(void) {
-  static const Example entries[]={
-    {NAME,FORMAT,"0",{"1","15"}},
-    {NAME,FORMAT,"1",{"1","1"}},
-    {NAME,"ww:b","1",{M,M}},
-    {NAME,"bb:b","0",{"1","0"}},
-    {"distance","ww:w",M,{"0",M}},
-    {"distance","ww:w",M,{M,"0"}},
-    {"distance","ww:w","0",{M,M}},
-    {"lesson","ww:w","17",{"8","9"}},
-    {"lesson","ww:w","0",{"99","3"}},
-    {"nibble","t:t","0",{"0"}},
-    {"nibble","w:t","15",{M}},
-    {"lastOfTwelve","wwwwwwwwwwww:w",M,{"1","2","3","4","5","6","7","8","9","10","11",M}},
-    {"firstNegative","w:w","9223372036854775808",{"0"}},
-    {"lastPositive","b:w","9223372036854775807",{"1"}},
-    {"negativeBoundary","b:w","18446744073709551551",{"0"}},
-    {"positiveBoundary","b:w","64",{"1"}},
-    {"negativeShort","b:w","18446744073709551552",{"0"}},
-    {"positiveShort","b:w","63",{"1"}},
-    {"topSum","ww:w",M,{M,M}},
-    {"topProduct","t:w",M,{"15"}}
-  };
-  static const Example bounded[]={
-    {"cap","w:w","0",{"0"}},{"cap","w:w","99",{"99"}},{"cap","w:w","100",{"101"}},
-    {"addPrice","ww:w","200",{M,M}},{"choose","ww:w","300",{M,"1"}},
-    {"choose","ww:w","19",{"7","12"}},{"choose","ww:w","8",{"4","4"}},
-    {"high","w:w",M,{M}}
-  };
-  static const Example arms[]={
-    {"nested","ww:w","12",{"7","5"}},{"nested","ww:w","88",{"7","0"}},
-    {"nested","ww:w","10",{"0","0"}},{"byEqual","ww:w","0",{"0",M}},
-    {"byEqual","ww:w","18446744073709551614",{M,"1"}},
-    {"maximum","b:w",M,{"1"}},{"maxProduct","b:w",M,{"1"}},
-    {"identity","w:w",M,{M}},{"zero","w:w","0",{M}}
-  };
   FILE *f=fopen(BUILD "comparisons.txt","wb");
   CHECK(f);
   for (size_t i=0;i<SIZE(entries);i++) compare(f,FILE9,MOD,entries+i);

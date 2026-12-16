@@ -8,6 +8,12 @@ The [local release](docs/RELEASE.md) covers the listed source
 productions. It excludes full ISO conformance, general concurrent C
 and guarantees about compiled binaries.
 
+To prove **one execution**, see the [launch and replay examples](docs/EXECUTION.md).
+The [hash-based STARK with FRI](docs/STARK.md) accepts private input
+fields for the checked Wasm launcher. A public checker proof requires
+local replay. Read the [security review](docs/SECURITY.md) for the
+quantum assumptions, public leakage and outstanding work.
+
 Two C functions report the carry from an unsigned 64-bit addition.
 Do they agree for every input?
 
@@ -97,6 +103,7 @@ make check-m6
 make check-m7
 make check-corpus
 make check-s9
+make check-s10
 make check
 ```
 
@@ -104,6 +111,11 @@ Each source check prints `ok`. For each example, proof and replay print
 `PROVED` with the same four identities. The [adder goal](kernel/goals/adder.goal) comes
 from a separate review of the [statement](test/kernel/adder.lang).
 The record carries no authority to pick its own goal.
+
+The S10 gate separately produces and checks 53 execution proofs.
+Rerunning it changes the masked proof bytes. The locally derived
+public statements and receipts must match. A verified run returning
+`OPEN` does not settle the source claim.
 
 The [carry goal](kernel/goals/m1/carryLaw.goal) also binds the input
 file, target, admitted inputs, environment and observer. The M1 gate

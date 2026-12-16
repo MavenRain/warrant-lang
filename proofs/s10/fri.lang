@@ -1,0 +1,74 @@
+-- One binary FRI layer on the pair +x,-x. The enclosing laws make
+-- the interpretation of all coefficient operations explicit.
+def splitFri : (F : Type 0) -> (F -> F -> F) -> End F -> End F -> End F ->
+  F -> F -> Prod F F :=
+  fun F plus neg half divide a b =>
+    pair (half (plus a b)) (divide (half (plus a (neg b))))
+def combineFri : (F : Type 0) -> (F -> F -> F) -> End F -> Prod F F ->
+  Prod (Prod F F) F :=
+  fun F plus mix parts => pair parts (plus (first parts) (mix (second parts)))
+def Shuffle : (F : Type 0) -> (F -> F -> F) -> Type 0 :=
+  fun F plus => (a b c d : F) ->
+    Path F (plus (plus a b) (plus c d)) (plus (plus a c) (plus b d))
+def findEven : (F : Type 0) -> (z : F) -> (plus : F -> F -> F) ->
+  (neg half : End F) -> Shuffle F plus ->
+  ((a : F) -> Path F (plus a (neg a)) z) ->
+  ((a : F) -> Path F (plus a z) a) ->
+  ((a : F) -> Path F (half (plus a a)) a) -> (e t : F) ->
+  Path F (half (plus (plus e t) (plus e (neg t)))) e :=
+  fun F z plus neg half shuffle cancel right halve e t =>
+    compose F (half (plus (plus e t) (plus e (neg t)))) (half (plus e e)) e
+      (fun i => half
+        (compose F (plus (plus e t) (plus e (neg t))) (plus (plus e e) z) (plus e e)
+          (compose F (plus (plus e t) (plus e (neg t)))
+            (plus (plus e e) (plus t (neg t))) (plus (plus e e) z)
+            (shuffle e t e (neg t)) (fun j => plus (plus e e) (cancel t @ j)))
+          (right (plus e e)) @ i))
+      (halve e)
+def NegRules : (F : Type 0) -> (F -> F -> F) -> End F -> Type 0 :=
+  fun F plus neg => Prod
+    ((a b : F) -> Path F (neg (plus a b)) (plus (neg a) (neg b)))
+    ((a : F) -> Path F (neg (neg a)) a)
+def negateOther : (F : Type 0) -> (plus : F -> F -> F) -> (neg : End F) ->
+  NegRules F plus neg -> (e t : F) ->
+  Path F (neg (plus e (neg t))) (plus (neg e) t) :=
+  fun F plus neg rules e t =>
+    compose F (neg (plus e (neg t))) (plus (neg e) (neg (neg t))) (plus (neg e) t)
+      (first rules e (neg t)) (fun i => plus (neg e) (second rules t @ i))
+def findOdd : (F : Type 0) -> (z : F) -> (plus : F -> F -> F) ->
+  (neg half : End F) -> Shuffle F plus ->
+  ((a : F) -> Path F (plus a (neg a)) z) ->
+  ((a : F) -> Path F (plus z a) a) -> NegRules F plus neg ->
+  ((a : F) -> Path F (half (plus a a)) a) -> (e t : F) ->
+  Path F (half (plus (plus e t) (neg (plus e (neg t))))) t :=
+  fun F z plus neg half shuffle cancel left rules halve e t =>
+    compose F (half (plus (plus e t) (neg (plus e (neg t))))) (half (plus t t)) t
+      (fun i => half
+        (compose F (plus (plus e t) (neg (plus e (neg t))))
+          (plus (plus e (neg e)) (plus t t)) (plus t t)
+          (compose F (plus (plus e t) (neg (plus e (neg t))))
+            (plus (plus e t) (plus (neg e) t)) (plus (plus e (neg e)) (plus t t))
+            (fun j => plus (plus e t) (negateOther F plus neg rules e t @ j))
+            (shuffle e t (neg e) t))
+          (compose F (plus (plus e (neg e)) (plus t t)) (plus z (plus t t)) (plus t t)
+            (fun j => plus (cancel e @ j) (plus t t)) (left (plus t t))) @ i))
+      (halve t)
+def divideOdd : (F : Type 0) -> (plus : F -> F -> F) ->
+  (neg half times divide : End F) ->
+  ((a : F) -> Path F (divide (times a)) a) -> (e o : F) ->
+  Path F (half (plus (plus e (times o)) (neg (plus e (neg (times o)))))) (times o) ->
+  Path F (divide (half (plus (plus e (times o)) (neg (plus e (neg (times o))))))) o :=
+  fun F plus neg half times divide undo e o recovery =>
+    compose F (divide (half (plus (plus e (times o)) (neg (plus e (neg (times o)))))))
+      (divide (times o)) o (fun i => divide (recovery @ i)) (undo o)
+def maskAt : (F : Type 0) -> (F -> F -> F) -> (F -> F -> F) -> F -> F -> F -> F :=
+  fun F plus mul vanish x r => plus x (mul vanish r)
+def unmask : (F : Type 0) -> (z : F) -> (plus mul : F -> F -> F) ->
+  ((a : F) -> Path F (mul z a) z) -> ((a : F) -> Path F (plus a z) a) ->
+  (vanish : F) -> Path F vanish z -> (x r : F) ->
+  Path F (maskAt F plus mul vanish x r) x :=
+  fun F z plus mul absorb neutral vanish root x r =>
+    compose F (maskAt F plus mul vanish x r) (plus x z) x
+      (fun i => plus x (compose F (mul vanish r) (mul z r) z
+        (fun j => mul (root @ j) r) (absorb r) @ i))
+      (neutral x)

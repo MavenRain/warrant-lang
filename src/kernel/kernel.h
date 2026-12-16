@@ -4,6 +4,7 @@
 #include <setjmp.h>
 #include "front/parser.h"
 #include "kernel/dim.h"
+#include "run/steps.h"
 
 enum {
   VAR, PVAR, DVAR, REF, UNIV, PI, SIG, LAM, APP, PATH, ABS, AT,
@@ -63,7 +64,9 @@ typedef struct {
   Dependency *deps;
 } Definition;
 
-typedef struct {
+typedef struct Kernel Kernel;
+struct Execution;
+struct Kernel {
   Arena arena;
   Diag diag;
   jmp_buf *abort;
@@ -84,7 +87,9 @@ typedef struct {
   const char *source;
   size_t source_len;
   Trace *trace;
-} Kernel;
+  struct Execution *execution;
+  void (*observe)(Kernel *, StepKind, uint64_t);
+};
 
 /* The upper sort classifies external judgements over dimensions.
    No term in the language denotes it. */

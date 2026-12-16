@@ -82,7 +82,7 @@ static int layout(const Request *r, Instance *vm) {
   return 1;
 }
 
-void run_reserved(Request *r, const unsigned char *wire, size_t n, const uint64_t *arguments) {
+uint64_t run_reserved(Request *r, const unsigned char *wire, size_t n, const uint64_t *arguments) {
   unsigned char reply[OUTPUT_CAP];
   uint64_t zero=0,check;
   size_t width=put_tuple(r,1,&zero,reply);
@@ -109,14 +109,17 @@ void run_reserved(Request *r, const unsigned char *wire, size_t n, const uint64_
   memcpy(reply,vm->output,width);
   release_pages(&pages);
   if (!complete) refuse(r->k,"CHECK_INTERNAL","broken execution invariant after entry");
-  observation(r,answer);
-  fputs("wire=",stdout);
-  for (size_t i=0;i<width;i++) printf("%02x",(unsigned)reply[i]);
-  putchar('\n');
+  if (!r->k->execution) {
+    observation(r,answer);
+    fputs("wire=",stdout);
+    for (size_t i=0;i<width;i++) printf("%02x",(unsigned)reply[i]);
+    putchar('\n');
+  }
   fprintf(stderr,"executed=%llu stack=%llu reserved=%lu image=%lu text=%lu native=%lu "
           "fuel=%llu native_ops=%llu\n",
           (unsigned long long)steps,(unsigned long long)r->entry->stack_bytes,
           (unsigned long)pages.size,(unsigned long)pages.image,(unsigned long)pages.text.size,
           (unsigned long)pages.stack.size,(unsigned long long)r->charge.fuel,
           (unsigned long long)r->charge.native_ops);
+  return answer;
 }

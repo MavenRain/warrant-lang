@@ -30,34 +30,6 @@ static void sources(void) {
   rejected_source(temporary,"REFUSE_LOWER");
 }
 
-static void depth(FILE *f, int extra) {
-  fputs("def chain0 : Nat -> Nat := fun x => x\n",f);
-  for (int j=1;j<32+extra;j++)
-    fprintf(f,"def chain%d : Nat -> Nat := fun x => chain%d x\n",j,j-1);
-}
-
-static void operands(FILE *f, int extra) {
-  fputs("def last : Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> Nat -> "
-        "Nat -> Nat -> Nat := fun a b c d e f g h i j k l => l\n"
-        "def wide : Nat -> Nat := fun x => ",f);
-  /* Eleven pending argument lists contribute 121 slots. */
-  for (int j=0;j<11;j++) fputs("last 0 0 0 0 0 0 0 0 0 0 0 (",f);
-  for (int j=0;j<6+extra;j++) fputs("natAdd 0 (",f);
-  fputs("x",f);
-  for (int j=0;j<17+extra;j++) fputs(")",f);
-  fputc('\n',f);
-}
-
-static void steps(FILE *f, int extra) {
-  fputs("def twice0 : Nat -> Nat := fun x => x\n",f);
-  for (int j=1;j<=7;j++)
-    fprintf(f,"def twice%d : Nat -> Nat := fun x => twice%d (twice%d x)\n",j,j-1,j-1);
-  /* twice0 costs 2 and twice(i+1) costs 2*twice(i)+4. twice7, twice5 and twice4 cost
-     764, 188, 92. Including 68 adapter ticks gives 1024 or 1025. */
-  fprintf(f,"def edge : Nat -> Nat := fun x => %s\n",
-          extra ? "natAdd 0 (natAdd 0 (twice7 (twice4 (twice4 x))))" : "twice7 (twice5 x)");
-}
-
 static void limits(void) {
   const struct { void (*write)(FILE *,int); const char *name,*marker; } tests[]={
     {depth,"chain31","frames=32 "},{operands,"wide","operand_slots=128 "},

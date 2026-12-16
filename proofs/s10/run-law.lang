@@ -1,0 +1,83 @@
+-- Consume only local edges. No final-state equation is assumed.
+def traceEndpoint : (E X : Type 0) -> (step : X -> E -> X) ->
+  (ops : Spine E) -> (start last : X) -> Edges E X step ops start last ->
+  Path X (runSpine E X step ops start) last :=
+  fun E X step ops start last trace => trace
+    (fun w x y => Path X (runSpine E X step w x) y)
+    (fun x => refl) (joinEdge E X step)
+
+-- A copy to one scratch slot must not change the other slot or the
+-- suspended caller frame across a clobbering nested call. Read from the
+-- latest caller write before the call, after return and after overwrite.
+def latestWrite : (S C : Type 0) -> (step : End C) -> (s : S) -> (m : Scratch) ->
+  (z : C) -> (slot : Bit) -> (x y u v : U64) ->
+  Path (Prod (Prod U64 (Prod U64 U64)) (Prod U64 (Frame U64 S C)))
+    (afterWrites S C step s m z slot x y u v)
+    (pair (pair x (pair x y))
+          (pair (readSlot (flipSlot slot) m)
+                (pair (pair u s) (pair (writeSlot slot y m) (step (step (step z))))))) :=
+  fun S C step s m z slot x y u v => elimBit
+    (fun b => Path (Prod (Prod U64 (Prod U64 U64)) (Prod U64 (Frame U64 S C)))
+      (afterWrites S C step s m z b x y u v)
+      (pair (pair x (pair x y))
+            (pair (readSlot (flipSlot b) m)
+                  (pair (pair u s) (pair (writeSlot b y m) (step (step (step z))))))))
+    refl refl slot
+
+-- Algebraic service constraint over an arbitrary carrier F:
+-- after - before = enable * (arg - before) with preserved frame.
+-- Derive all four (action, reply) outcomes without pick on the RHS,
+-- and chain arbitrary multi-event traces through Edges/traceEndpoint.
+def responseStep : (F : Type 0) -> (ops : ServiceOps F) -> (laws : ServiceLaws F ops) ->
+  (st : ServiceState F) -> (arg : F) -> (n00 n01 n10 n11 : ServiceState F) ->
+  ServiceConstraint F ops st (pair (pair b0 b0) arg) n00 ->
+  ServiceConstraint F ops st (pair (pair b0 b1) arg) n01 ->
+  ServiceConstraint F ops st (pair (pair b1 b0) arg) n10 ->
+  ServiceConstraint F ops st (pair (pair b1 b1) arg) n11 ->
+  (evs : Spine (ServiceEvent F)) -> (last : ServiceState F) ->
+  Edges (ServiceEvent F) (ServiceState F) (serviceStep F ops) evs st last ->
+  Path (Prod (Prod (Prod (ServiceState F) (ServiceState F))
+                   (Prod (ServiceState F) (ServiceState F)))
+             (ServiceState F))
+    (pair (pair (pair n00 n01) (pair n10 n11))
+          (runSpine (ServiceEvent F) (ServiceState F) (serviceStep F ops) evs st))
+    (pair (pair (pair st st) (pair st (pair arg (second st)))) last) :=
+  fun F ops laws st arg n00 n01 n10 n11 c00 c01 c10 c11 evs last chain i =>
+    pair
+      (pair
+        (pair (serviceIdle F ops laws b0 b0 refl st arg n00 c00 @ i)
+              (serviceIdle F ops laws b0 b1 refl st arg n01 c01 @ i))
+        (pair (serviceIdle F ops laws b1 b0 refl st arg n10 c10 @ i)
+              (serviceWrite F ops laws st arg n11 c11 @ i)))
+      (traceEndpoint (ServiceEvent F) (ServiceState F)
+        (serviceStep F ops) evs st last chain @ i)
+
+-- Padding must preserve the full halted observation, including the
+-- halted witness, clock, typed suffix and final wire word. Charge the outer end once.
+def paddedScalar : (p : WTerm) -> Built U64 U64 sameWord sameWord p ->
+  (S C : Type 0) -> (step : End C) -> (s : S) -> (sc : Scratch) ->
+  (z : C) -> (pad : Word Pad) ->
+  Path (Halted S C)
+    (finishTrace p S C step s sc z pad)
+    (sealResult S C (meaning U64 U64 sameWord sameWord p) s
+      (step (work U64 U64 sameWord sameWord p C step z))) :=
+  fun p built S C step s sc z pad =>
+    finishAgreement p built S C step s sc z pad
+
+-- Keep the three-way distinction between open, refuted and proved runs.
+-- Recovering each payload requires its matching tags.
+def verdictSeparation : (A B Why : Type 0) -> (proof : A) -> (counter : B) ->
+  (reason : Why) ->
+  Path (Prod (Prod (Prod Two Why) (Prod Two B)) (Prod Two A))
+    (pair
+      (pair
+        (pair (verdictTag A B Why (openRun A B Why reason))
+              (openReason A B Why (openRun A B Why reason) refl refl))
+        (pair (verdictTag A B Why (refutedRun A B Why counter))
+              (checkedWitness A B Why (refutedRun A B Why counter) refl)))
+      (pair (verdictTag A B Why (provedRun A B Why proof))
+            (checkedTerm A B Why (provedRun A B Why proof) refl)))
+    (pair
+      (pair (pair (pair b0 b0) reason) (pair (pair b0 b1) counter))
+      (pair (pair b1 b0) proof)) :=
+  fun A B Why proof counter reason => refl

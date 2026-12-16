@@ -1,0 +1,2 @@
+def openIsWitness : U8 :=
+  checkedWitness U64 U8 Bit (openRun U64 U8 Bit b1) refl

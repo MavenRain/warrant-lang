@@ -1,0 +1,2 @@
+def omitWrap : Edges Bit Bit (fun x y => y) (push Bit b1 (empty Bit)) b0 b0 :=
+  fun P done next => next b1 (empty Bit) b0 b1 b0 refl (done b1)

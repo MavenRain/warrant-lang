@@ -1,5 +1,31 @@
 # Validation
 
+## S10, 2026-12-16
+
+Start with a clean release. Verify the corpus, build and S9 locks
+separately. Independently derive goals before seeing records. Run
+`make check-s10` and repeat under `make check`. The new gate uses
+TinyCC for the checker and C99 host tests. It runs no C submission.
+
+| Check | Required evidence |
+|---|---|
+| [Laws](../test/s10-laws.h) | Check the combined model, all eight statement pins and 16 declaration-specific failures. Prove and replay each law with matching identities and zero search. |
+| [Field](../test/s10-field.c) | Check uninitialized fail-closed guards, canonical residues, independent byte arithmetic, roots, inverse transforms and shifted evaluation. |
+| [Rows](../test/s10-relation.c) | Check the exact bound and first failure. Change each of the 3,072 cells of the minimum instance. |
+| [Machine](../test/s10-machine.c) | Check word boundaries, calls, scratch reads and result consistency. |
+| [Public steps](../test/s10-public.c) | Check journal counters, response, service history, read and write arguments, store and frame. |
+| [Protocol](../test/s10-protocol.c) | Check uninitialized fail-closed guards, distinct proofs and reject bad assignments, commitments, paths, challenges, truncation and trailing bytes. |
+| [Independent FRI](../test/s10-fri.c) | Link without the production prover. With valid openings accept degree 2,047 and reject degree 2,048 and a wrong fold. |
+| [Commands](../test/s10.c) | Prove and verify all 40 S9 comparison and boundary cases, then 13 public executions. Include replay, the checked counterexample, both budget stops and service responses. |
+| [Refusals](../test/s10-mutations.h) | Check manifest and machine, records, verdict, public result, disclosure, resources, file bounds, symlinks, FIFOs, ENOENT, empty destinations, syntax exit codes, projection isolation, proof bytes and output preservation. Distinguish pre-entry refusal from a result mismatch after entry. |
+
+Repeat the [offline exchange](RELEASE.md#offline-exchange) in both
+directions with each receiver's checker, inputs and pins. Compare
+225 ordinary records including 224 proved routes and one checked
+counterexample. Keep revision controls separate. Compare 53 run
+statements and receipts and verify both randomized proof sets.
+See [the security review](SECURITY.md) for the limits of these tests.
+
 ## S9, 2026-12-15
 
 Start at the reviewed S8 commit
@@ -31,7 +57,7 @@ The accepted status examples return both success and failure. Review
 the single entry edge and the [proof and capacity argument](WASM.md).
 Host tests and disassembly alone cannot establish it. Compare the
 nine generated products against [their pins](../kernel/S9.sha256).
-The [exchange](RELEASE.md#offline-exchange) now covers 217 records
+The S9 [exchange](RELEASE.md#offline-exchange) covers 217 records
 in each direction. Require byte equality, matching theorem,
 assumption and dependency identities and zero search. Also reject
 a stale S8 record. Repeat the package check in two fresh directories.
@@ -302,7 +328,7 @@ rules. On other hosts the original scripts require their usual tools.
 
 `make check` runs corpus pin verification, strict Clang syntax checks,
 the TinyCC C11 fixture, the M0, S3, S4, M1, M2, M3, M4, M5, M6, M7,
-corpus v1 and S9 gates and the original kit in separate build paths. Use
+corpus v1, S9 and S10 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
 The [C driver](../test/m0.c) checks 393 assertions including stale
 vendor and memory inventory inputs and bounded speculative conversion. The arithmetic,

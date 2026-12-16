@@ -1,0 +1,19 @@
+def shiftSum : (F : Type 0) -> (z : F) -> (plus : F -> F -> F) ->
+  ((x : F) -> Path F (plus x z) x) ->
+  ((x y u : F) -> Path F (plus (plus x y) u) (plus x (plus y u))) ->
+  (rows : Word F) -> (a : F) ->
+  Path F (plus a (walk F F plus rows z)) (walk F F plus rows a) :=
+  fun F z plus unitR assoc rows a =>
+    compose F (plus a (walk F F plus rows z))
+      (walk F F plus rows (plus a z)) (walk F F plus rows a)
+      (payload rows (fun w => (x : F) ->
+          Path F (plus a (runSpine F F plus w x)) (runSpine F F plus w (plus a x)))
+        (fun x => refl)
+        (fun u w ih x =>
+          compose F (plus a (runSpine F F plus w (plus x u)))
+            (runSpine F F plus w (plus a (plus x u)))
+            (runSpine F F plus w (plus (plus a x) u))
+            (ih (plus x u))
+            (fun i => runSpine F F plus w
+              (invert F (plus (plus a x) u) (plus a (plus x u)) (assoc a x u) @ i))) z)
+      (fun i => walk F F plus rows (unitR a @ i))
