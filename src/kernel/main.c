@@ -315,8 +315,7 @@ static int driver(int argc, char **argv, Execution *execution) {
 }
 
 int main(int argc, char **argv) {
-  if (argc>=2 && (!strcmp(argv[1],"run-goal") || !strcmp(argv[1],"stark-prove") ||
-                  !strcmp(argv[1],"stark-verify")))
+  if (argc>=2 && execution_operation(argv[1]))
     return execution_command(argc,argv,driver);
   return driver(argc,argv,NULL);
 }

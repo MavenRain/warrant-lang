@@ -1,0 +1,3 @@
+def loseOffset : Path Bit
+  (lgProject Bit bitXor bitAnd bitXor
+    (single (LgWeighted Bit) (pair b1 (pair b1 b0))) b1) b1 := refl

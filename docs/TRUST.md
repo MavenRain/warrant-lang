@@ -1,6 +1,6 @@
 # Warrant trust inventory
 
-This is the rule inventory for the local S10 checker. Its exact bytes
+This is the rule inventory for the local S11 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
@@ -66,17 +66,17 @@ The examples, test driver, host probes, disassembler, WABT validator
 and Node calls are checks on this code. They cannot prove a goal.
 The compiler and metatheory have no machine-checked soundness proof.
 
-## S10 execution evidence
+## Execution evidence
 
-No STARK decision is a kernel rule. Neither a run statement nor a
-proof can discharge an ordinary goal. Trust the local source, prelude,
+Neither execution verifier is a kernel rule. A run statement or proof
+cannot discharge an ordinary goal. Trust the local source, prelude,
 profile, independent goal, checker, stable host files, actual executable,
 build, toolchain and operating system as for direct replay or launch.
-S10 additionally trusts the [public constructor](EXECUTION.md), correct
-observation and output capture, field operations, code implementing
-the [protocol](STARK.md), SHA-512, fresh system randomness and secure
-handling of any private data. Preserve the original release checks,
-including the SHA-256 pins. The proof cannot repair a false pin.
+Both protocols also rely on the [public constructor](EXECUTION.md),
+correct observation and output capture, field operations, SHA-512,
+fresh system randomness for hiding and secure handling of private
+data. Preserve the original release checks including the SHA-256 pins.
+A proof cannot repair a false pin.
 
 For a launch the hidden assignment supplies decoded words and
 intermediates. The receiver reconstructs the constraints from validated
@@ -84,10 +84,18 @@ Wasm. For public checking, all inputs including the record are public
 and both parties execute the same deterministic checker. Omitting that
 computation or relying on a proof-supplied summary breaks the argument.
 Verification certifies neither an OS reservation on a remote host nor
-that the prover ran a particular binary. The [Warrant laws](../proofs/s10)
-cover their stated models. Neither these laws nor the test results
-establish the [cryptographic assumptions](SECURITY.md). Independent
-review and a complete quantum reduction remain outstanding.
+that the prover ran a particular binary.
+
+W10FRI01 relies on its [FRI verifier](STARK.md) and
+[folding, masking and quantum arguments](SECURITY.md).
+W11LIG01 relies on its [Ligero verifier](LIGERO.md) and
+[affine projections, masked openings and quantum arguments](LIGERO.md#soundness-in-the-public-coin-game).
+The verifiers have distinct transcripts. They share the relation,
+field, hash and bounded proof I/O. Agreement cannot detect a shared
+error. The [S10](../proofs/s10) and [S11](../proofs/s11) laws cover
+their stated models. Neither laws nor tests establish the cryptographic
+assumptions. Both need independent review and a complete quantum
+reduction for their concrete encodings.
 
 ## S9 checked execution
 

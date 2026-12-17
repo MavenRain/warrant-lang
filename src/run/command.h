@@ -35,6 +35,7 @@ typedef struct Execution {
 } Execution;
 
 typedef int (*Driver)(int, char **, Execution *);
+int execution_operation(const char *op);
 int execution_command(int argc, char **argv, Driver driver);
 void observe_step(Kernel *, StepKind, uint64_t detail);
 void execution_source(Execution *, const Kernel *);

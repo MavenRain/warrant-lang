@@ -2,6 +2,7 @@
 #include "run/private.h"
 #include "front/front.h"
 #include "stark/proof.h"
+#include "ligero/proof.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <stdlib.h>
@@ -97,7 +98,29 @@ static int row_limit(const char *s, unsigned *value) {
   return n>=RUN_MIN && !(n&(n-1));
 }
 
-static int options(Execution *e, int argc, char **argv) {
+/* Dispatch by command alone. The statement and trace builder receive
+   no protocol selector. Proof bytes cannot select another verifier. */
+typedef struct {
+  const char *prove, *verify, *receipt;
+  int (*encode)(const Run *, Hash, Proof *);
+  int (*check)(const Run *, Hash, const unsigned char *, size_t);
+} Protocol;
+
+static const Protocol *protocol(const char *op) {
+  static const Protocol systems[]={
+    {"stark-prove","stark-verify","",stark_encode,stark_verify},
+    {"ligero-prove","ligero-verify"," protocol=W11LIG01",ligero_encode,ligero_verify}
+  };
+  for (size_t i=0; i<sizeof systems/sizeof *systems; ++i)
+    if (!strcmp(op,systems[i].prove) || !strcmp(op,systems[i].verify)) return systems+i;
+  return NULL;
+}
+
+int execution_operation(const char *op) {
+  return !strcmp(op,"run-goal") || protocol(op)!=NULL;
+}
+
+static int options(Execution *e, int argc, char **argv, const Protocol *sys) {
   int at=2;
   if (!strcmp(argv[1],"run-goal")) {
     if (argc<6 || strcmp(argv[at],"-o")) return 0;
@@ -105,12 +128,12 @@ static int options(Execution *e, int argc, char **argv) {
     e->destination=argv[at+1];
     at+=2;
   } else {
-    if (argc<8 || strcmp(argv[at],"--statement")) return 0;
+    if (!sys || argc<8 || strcmp(argv[at],"--statement")) return 0;
     e->statement=argv[at+1];
-    if (!strcmp(argv[1],"stark-prove") && !strcmp(argv[at+2],"-o")) {
+    if (!strcmp(argv[1],sys->prove) && !strcmp(argv[at+2],"-o")) {
       e->purpose=PROVE_RUN;
       e->destination=argv[at+3];
-    } else if (!strcmp(argv[1],"stark-verify") && !strcmp(argv[at+2],"--offline")) {
+    } else if (!strcmp(argv[1],sys->verify) && !strcmp(argv[at+2],"--offline")) {
       e->purpose=VERIFY_RUN;
       e->proof=argv[at+3];
     } else return 0;
@@ -256,7 +279,8 @@ static int error(const char *code, const char *why) {
 }
 
 static int process(Execution *e, Driver driver, int argc, char **argv) {
-  int at=options(e,argc,argv);
+  const Protocol *sys=protocol(argv[1]);
+  int at=options(e,argc,argv,sys);
   if (!at) return 2;
   char **v=calloc(2*(size_t)argc+4,sizeof *v);
   if (!v) return 1;
@@ -294,19 +318,20 @@ static int process(Execution *e, Driver driver, int argc, char **argv) {
   Hash id=run_hash(e->text,(uint32_t)e->length);
   Proof proof={0};
   if (e->purpose==PROVE_RUN) {
-    if (!run_valid(e->run) || !stark_encode(e->run,id,&proof))
+    if (!run_valid(e->run) || !sys->encode(e->run,id,&proof))
       return error("RUN_PROVER","cannot build proof");
-    ok=stark_verify(e->run,id,proof.data,proof.used);
+    ok=sys->check(e->run,id,proof.data,proof.used);
     if (ok) ok=publish(e->destination,proof.data,proof.used);
   } else {
     proof.data=malloc(PROOF_LIMIT+1);
     ok=proof.data && read_file(e->proof,proof.data,PROOF_LIMIT,&proof.used) &&
-       stark_verify(e->run,id,proof.data,proof.used);
+       sys->check(e->run,id,proof.data,proof.used);
   }
   free(proof.data);
   if (!ok) return error("RUN_PROOF","cannot validate or publish proof");
-  printf("%s execution command=%s rows=%u bytes=%zu statement=",
-         e->purpose==PROVE_RUN ? "PRODUCED" : "VERIFIED",e->command,e->run->n,proof.used);
+  printf("%s execution command=%s rows=%u bytes=%zu%s statement=",
+         e->purpose==PROVE_RUN ? "PRODUCED" : "VERIFIED",e->command,e->run->n,
+         proof.used,sys->receipt);
   for (unsigned j=0; j<64; ++j) printf("%02x",(unsigned)id.bytes[j]);
   puts(" search=0");
   return fflush(stdout) || ferror(stdout) ? 1 : 0;
@@ -327,6 +352,8 @@ int execution_command(int argc, char **argv, Driver driver) {
     "usage: langc run-goal -o STATEMENT [--rows N] RUN\n"
     "       langc stark-prove --statement STATEMENT -o PROOF [--rows N] [--input W9IN] RUN\n"
     "       langc stark-verify --statement STATEMENT --offline PROOF [--rows N] RUN\n"
+    "       langc ligero-prove --statement STATEMENT -o PROOF [--rows N] [--input W9IN] RUN\n"
+    "       langc ligero-verify --statement STATEMENT --offline PROOF [--rows N] RUN\n"
     "       RUN = launch FILE NAME SCHEMA --expect ENTRY --module WASM --result WORD\n"
     "             [WORD | private]... [CAPACITIES] | PUBLIC-COMMAND\n",stderr);
   return rc;

@@ -1,10 +1,7 @@
 #ifndef WARRANT_STARK_PROOF_H
 #define WARRANT_STARK_PROOF_H
 
-#include "run/form.h"
-
-enum { PROOF_LIMIT=32*1024*1024 };
-typedef struct { unsigned char *data; size_t used; } Proof;
+#include "run/proof.h"
 
 size_t stark_header_size(unsigned rows);
 /* Polynomial construction only. Call fp_init before constructing or

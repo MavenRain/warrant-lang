@@ -9,10 +9,11 @@ productions. It excludes full ISO conformance, general concurrent C
 and guarantees about compiled binaries.
 
 To prove **one execution**, see the [launch and replay examples](docs/EXECUTION.md).
-The [hash-based STARK with FRI](docs/STARK.md) accepts private input
-fields for the checked Wasm launcher. A public checker proof requires
-local replay. Read the [security review](docs/SECURITY.md) for the
-quantum assumptions, public leakage and outstanding work.
+[STARK with FRI](docs/STARK.md) and [Ligero](docs/LIGERO.md)
+accept the same statement and private launch fields. A public
+checker proof requires local replay. Review the [STARK](docs/SECURITY.md)
+and [Ligero](docs/LIGERO.md#quantum-hash-assumptions) assumptions,
+public leakage and open work.
 
 Two C functions report the carry from an unsigned 64-bit addition.
 Do they agree for every input?
@@ -103,7 +104,7 @@ make check-m6
 make check-m7
 make check-corpus
 make check-s9
-make check-s10
+make check-s10 check-s11
 make check
 ```
 
@@ -112,10 +113,10 @@ Each source check prints `ok`. For each example, proof and replay print
 from a separate review of the [statement](test/kernel/adder.lang).
 The record carries no authority to pick its own goal.
 
-The S10 gate separately produces and checks 53 execution proofs.
-Rerunning it changes the masked proof bytes. The locally derived
-public statements and receipts must match. A verified run returning
-`OPEN` does not settle the source claim.
+The execution gates prove and verify the same 53 runs with each
+protocol. They compare statement bytes and receipts, and reject
+the other protocol in both directions. Fresh masks change the
+proof bytes. A verified `OPEN` run does not settle the source claim.
 
 The [carry goal](kernel/goals/m1/carryLaw.goal) also binds the input
 file, target, admitted inputs, environment and observer. The M1 gate

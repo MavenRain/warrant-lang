@@ -5,11 +5,11 @@ example, it may say that a checked Wasm program returns 100 on some
 well-formed private word. Or it may say that replay on one record
 returned `OPEN`. Verification of that run gives no C theorem.
 
-The relation has a public constructor and a private assignment. It is
-independent of the [STARK encoding](STARK.md). Read the
-[security review](SECURITY.md) before using any private data. This is
-a research implementation. The argument and implementation have not
-had an independent security audit.
+[STARK](STARK.md) and [Ligero](LIGERO.md) use the same public
+constructor and private assignment. Review their respective
+[STARK](SECURITY.md) and [Ligero](LIGERO.md#quantum-hash-assumptions)
+security arguments before using any private data. This is a research
+implementation. Neither protocol has had an independent security audit.
 
 ## A launch from two desks
 
@@ -29,6 +29,7 @@ randomness. The example word is public here for reproducibility.
 ```text
 build/langc pack proofs/safe.lang cap w:w -o build/cap.in 101
 build/langc stark-prove --statement build/cap.run -o build/cap.fri --input build/cap.in launch proofs/safe.lang cap w:w --expect build/cap.entry --module build/cap.wasm --result 100 private
+build/langc ligero-prove --statement build/cap.run -o build/cap.lig --input build/cap.in launch proofs/safe.lang cap w:w --expect build/cap.entry --module build/cap.wasm --result 100 private
 ```
 
 Give the receiver only the proof. Use the receiver's own statement,
@@ -36,8 +37,12 @@ checked source, manifest and module.
 
 ```text
 build/langc stark-verify --statement build/cap.run --offline build/cap.fri launch proofs/safe.lang cap w:w --expect build/cap.entry --module build/cap.wasm --result 100 private
+build/langc ligero-verify --statement build/cap.run --offline build/cap.lig launch proofs/safe.lang cap w:w --expect build/cap.entry --module build/cap.wasm --result 100 private
 ```
 
+Run either pair or both. For Ligero require `protocol=W11LIG01` in
+the proof receipt. A proof is valid only under its selected verifier.
+Each verifier checks the same `.run` and prints the same statement hash.
 Require exit 0 and `VERIFIED execution` with the expected statement
 digest. The claim is existential. It does not identify the witness
 as 101 or attest a particular physical run. Replace `private` by
@@ -62,6 +67,8 @@ build/langc prove test/kernel/kan.lang --expect kernel/goals/kan.goal -o build/k
 build/langc run-goal -o build/kan.run replay test/kernel/kan.lang --expect kernel/goals/kan.goal --offline build/kan.record
 build/langc stark-prove --statement build/kan.run -o build/kan.fri replay test/kernel/kan.lang --expect kernel/goals/kan.goal --offline build/kan.record
 build/langc stark-verify --statement build/kan.run --offline build/kan.fri replay test/kernel/kan.lang --expect kernel/goals/kan.goal --offline build/kan.record
+build/langc ligero-prove --statement build/kan.run -o build/kan.lig replay test/kernel/kan.lang --expect kernel/goals/kan.goal --offline build/kan.record
+build/langc ligero-verify --statement build/kan.run --offline build/kan.lig replay test/kernel/kan.lang --expect kernel/goals/kan.goal --offline build/kan.record
 ```
 
 Inspect the local `.run` for the exact response. Appending
@@ -79,6 +86,8 @@ counterexample. See [the executable cases](../test/s10.c) for the
 langc run-goal -o STATEMENT [--rows N] RUN
 langc stark-prove --statement STATEMENT -o PROOF [--rows N] [--input W9IN] RUN
 langc stark-verify --statement STATEMENT --offline PROOF [--rows N] RUN
+langc ligero-prove --statement STATEMENT -o PROOF [--rows N] [--input W9IN] RUN
+langc ligero-verify --statement STATEMENT --offline PROOF [--rows N] RUN
 
 launch FILE NAME SCHEMA --expect ENTRY --module WASM --result WORD [WORD | private]... [CAPACITIES]
 check FILE
@@ -110,7 +119,9 @@ by value. The run commands never use a database or search.
   bound including halt. Specifying the same number gives the same
   statement. Larger bounds change the statement and the proof.
 * Statements are at most 65,536 bytes and the checked response is at
-  most 16,384 bytes. Proofs are at most 32 MiB. Use regular files,
+  most 16,384 bytes. The common proof file limit is 32 MiB. The
+  [Ligero format](LIGERO.md#exact-wire-protocol) allows at most
+  3,383,456 bytes. Use regular files,
   distinct fresh output paths and an immutable local tree. The driver
   checks its inputs and bytes, writes a temporary file and links a
   complete output without replacement. Bad syntax exits 2. A refused
@@ -135,6 +146,8 @@ receiver regenerates **all** the bytes from local data and compares
 length and contents. It does not parse a proof for a program, goal,
 file name, answer or resource limit. The transcript binds SHA-512 of
 that exact text. Hex is lowercase, two characters per byte.
+The statement omits the choice of prover. The verification command
+selects one protocol and requires its versioned proof header.
 
 1. The header is `warrant-run 1`, `relation W10-FORM`,
    `semantics warrant-s10-1` and the command. Pin the local checker's

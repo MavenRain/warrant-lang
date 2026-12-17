@@ -1,0 +1,28 @@
+-- Each block combines a verifier weight, three independent masks
+-- and the gate at this slot.
+def LgBlock : (F : Type 0) -> (F -> F -> F) -> Type 0 :=
+  fun F mul => Prod (Prod F (LgWires F)) (LgGate F mul)
+def lgBatch : (F : Type 0) -> (add mul sub : F -> F -> F) ->
+  F -> Spine (LgBlock F mul) -> F -> F :=
+  fun F add mul sub h bs blind =>
+    bs F (fun b tail => add (mul (first (first b))
+      (second (lgObserve F mul sub
+        (lgShare F add mul h (witness (second b)) (second (first b)))))) tail)
+      (mul h blind)
+def lgZeroStep : (F : Type 0) -> (z : F) -> (add mul : F -> F -> F) ->
+  ((a : F) -> Path F (mul a z) z) -> ((a : F) -> Path F (add a z) a) ->
+  (w x tail : F) -> Path F x z -> Path F tail z ->
+  Path F (add (mul w x) tail) z :=
+  fun F z add mul rightZero neutral w x tail row rest =>
+    compose F (add (mul w x) tail) (add z z) z
+      (fun i => add (compose F (mul w x) (mul w z) z
+        (fun j => mul w (row @ j)) (rightZero w) @ i) (rest @ i))
+      (neutral z)
+def LgResidue : Type 0 -> Type 0 :=
+  fun F => Prod (Prod F F) (Prod F F)
+def lgMultiple : (F : Type 0) -> (F -> F -> F) ->
+  F -> F -> F -> F -> LgResidue F :=
+  fun F sub z x y w => pair (pair (sub z x) (sub x y)) (pair (sub y w) (sub w z))
+def lgCollapse : (F : Type 0) -> (F -> F -> F) -> LgResidue F -> F :=
+  fun F add c => add (add (first (first c)) (second (first c)))
+                     (add (first (second c)) (second (second c)))

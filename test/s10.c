@@ -1,8 +1,26 @@
 /* End-to-end receiver. The offline mode reconstructs its own public
    statements and never receives the other machine's W9IN tuples. */
+#ifdef TEST_LIGERO
+#define STAGE "s11"
+#define GATE "S11"
+#define PROVE "ligero-prove"
+#define VERIFY "ligero-verify"
+#define SUFFIX ".lig"
+#else
 #define STAGE "s10"
+#define GATE "S10"
+#define PROVE "stark-prove"
+#define VERIFY "stark-verify"
+#define SUFFIX ".fri"
+#endif
 #include "commands.h"
 #include "s10-laws.h"
+
+/* The same replay source, independent pin and checked record are
+   inputs to both protocols. Only the law suite above varies. */
+#define LAWS "build/s10/checked.lang"
+#define RUN_PIN "kernel/goals/s10/"
+#define REPLAY_RECORD "build/s10/friPair.record"
 
 #define NAME "sameStatus"
 #define FORMAT "bt:s"
@@ -36,7 +54,7 @@ static void instance(const char *const *args, const char *input, const char *exp
   snprintf(statement,sizeof statement,CASES "/%03u.run",id);
   const char *base=peer ? peer : CASES;
   CHECK(strlen(base)<900);
-  snprintf(proof,sizeof proof,"%s/%03u.fri",base,id);
+  snprintf(proof,sizeof proof,"%s/%03u" SUFFIX,base,id);
   snprintf(other,sizeof other,"%s/%03u.run",base,id);
   fresh(statement);
   invoke(0,(const char *const[]){"run-goal","-o",statement,NULL},args);
@@ -47,18 +65,31 @@ static void instance(const char *const *args, const char *input, const char *exp
     CHECK(load(other,out,sizeof out)==n && !memcmp(bytes,out,n));
   } else {
     fresh(proof);
-    const char *prove[]={"stark-prove","--statement",statement,"-o",proof,
+    const char *prove[]={PROVE,"--statement",statement,"-o",proof,
                          input ? "--input" : NULL,input,NULL};
     invoke(0,prove,args);
     HAS("PRODUCED execution "); HAS(" search=0\n");
     if (input) DIAG("executed=");
   }
-  invoke(0,(const char *const[]){"stark-verify","--statement",statement,"--offline",proof,NULL},args);
+  invoke(0,(const char *const[]){VERIFY,"--statement",statement,"--offline",proof,NULL},args);
   CHECK(!strstr(err,"executed="));
   HAS("VERIFIED execution "); HAS(" search=0\n");
   const char *hash=strstr(out," statement=");
   CHECK(hash && strspn(hash+11,"0123456789abcdef")==128);
   CHECK(fprintf(receipts,"%03u %s%s",id,args[0],hash)>0 && !fflush(receipts));
+#ifdef TEST_LIGERO
+  HAS(" protocol=W11LIG01 statement=");
+  /* Both verifiers get the same freshly derived local statement.
+     Reject the other protocol even when its public answer is right. */
+  char fri[128];
+  snprintf(fri,sizeof fri,"build/s10/cases/%03u.fri",id);
+  snprintf(other,sizeof other,"build/s10/cases/%03u.run",id);
+  CHECK(load(other,out,sizeof out)==n && !memcmp(bytes,out,n));
+  invoke(1,(const char *const[]){VERIFY,"--statement",statement,"--offline",fri,NULL},args);
+  DIAG("RUN_PROOF"); CHECK(!*out && !strstr(err,"executed="));
+  invoke(1,(const char *const[]){"stark-verify","--statement",statement,"--offline",proof,NULL},args);
+  DIAG("RUN_PROOF"); CHECK(!*out && !strstr(err,"executed="));
+#endif
 }
 
 static void scalar_case(const Example *x, const char *file) {
@@ -119,7 +150,7 @@ static void boundaries(void) {
 }
 
 #define RUN(expected,...) instance((const char *const[]){__VA_ARGS__,NULL},NULL,expected)
-#define LAW_REPLAY "replay",LAWS,"--expect",PIN "friPair.goal","--offline",BUILD "friPair.record"
+#define LAW_REPLAY "replay",LAWS,"--expect",RUN_PIN "friPair.goal","--offline",REPLAY_RECORD
 #define C_BAD "test/m1/bad-source.c","--expect","kernel/goals/m1/zeroWitness.goal"
 #define C_REPLAY "c-replay",C_BAD,"--offline",BUILD "counter.evidence"
 #define STRATEGY "trace-eval","test/m6/prefix.c","--spec","test/m6/prefix.spec","helper"
@@ -163,7 +194,7 @@ int main(int argc, char **argv) {
   if (!peer) refusal_tests();
   CHECK(!fclose(logfile));
   clean_dir();
-  printf("S10 %s gate passed with %u commands and %u execution proofs\n",
+  printf(GATE " %s gate passed with %u commands and %u execution proofs\n",
          peer ? "offline" : "local",commands,proofs);
   return 0;
 }

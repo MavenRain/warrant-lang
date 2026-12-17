@@ -1,0 +1,29 @@
+-- Verifier weights are fixed across the two input columns. The
+-- two blinding rows participate with coefficient one.
+def ligeroProjection : (F : Type 0) -> (add mul : F -> F -> F) ->
+  (shuffle : Shuffle F add) ->
+  (distribute : (a x y : F) -> Path F (mul a (add x y))
+    (add (mul a x) (mul a y))) ->
+  (rows : Word (LgWeighted F)) -> (l r : F) ->
+  Path F (lgProject F add mul add rows (add l r))
+    (add (lgProject F add mul (fun x y => x) rows l)
+         (lgProject F add mul (fun x y => y) rows r)) :=
+  fun F add mul shuffle distribute rows l r =>
+    lgSplit (LgWeighted F) F add shuffle
+      (lgTerm F mul (fun x y => x)) (lgTerm F mul (fun x y => y))
+      (lgTerm F mul add)
+      (fun e => distribute (first e) (first (second e)) (second (second e)))
+      rows l r
+
+-- Each slot has its unmasked inner product and linear blinder.
+-- The public constant is counted once. The total is preserved even
+-- when the compressed equation is false.
+def ligeroLinear : (F : Type 0) -> (z : F) -> (add : F -> F -> F) ->
+  (shuffle : Shuffle F add) ->
+  (neutral : (a : F) -> Path F (add a z) a) ->
+  (slots : Word (LgSlot F)) -> (constant : F) ->
+  (balanced : Path F (lgTotal (LgSlot F) F add (fun e => second e) slots z) z) ->
+  Path F (lgLinear F add slots constant)
+    (lgTotal (LgSlot F) F add (fun e => first e) slots constant) :=
+  fun F z add shuffle neutral slots constant balanced =>
+    lgBalance F z add shuffle neutral slots constant balanced

@@ -1,0 +1,2 @@
+def unbalanced : Path Bit
+  (lgLinear Bit bitXor (single (LgSlot Bit) (pair b1 b1)) b0) b1 := refl

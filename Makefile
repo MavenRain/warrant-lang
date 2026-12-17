@@ -97,13 +97,18 @@ S9_LIB = proofs/s9/arithmetic.lang proofs/s9/product.lang proofs/s9/arithmetic-l
          proofs/r3/quotient.lang proofs/r3/table.lang proofs/s9/observer.lang proofs/s9/observer-law.lang \
          proofs/s9/scalar.lang proofs/s9/folds.lang proofs/s9/compiler-law.lang \
          proofs/s9/sample.lang proofs/s9/sample-law.lang
-FORM = src/stark/field.c src/run/hash.c src/run/form.c
+FORM = src/stark/field.c src/run/hash.c src/run/form.c src/run/proof.c
 STARK = src/stark/channel.c src/stark/merkle.c src/stark/batch.c \
         src/stark/prove.c src/stark/verify.c
-EXECUTION = $(FORM) $(STARK) src/run/scalar.c src/run/public.c src/run/checker.c \
+LIGERO = src/ligero/channel.c src/ligero/code.c src/ligero/prove.c src/ligero/verify.c
+EXECUTION = $(FORM) $(STARK) $(LIGERO) src/run/scalar.c src/run/public.c src/run/checker.c \
             src/run/statement.c src/run/service.c src/run/command.c
 S10_LIB = proofs/s10/run.lang proofs/s10/run-law.lang proofs/s10/fri.lang proofs/s10/fri-law.lang \
           proofs/s10/sum.lang proofs/s10/sum-law.lang
+S11_LIB = proofs/s11/packed.lang proofs/s11/packed-law.lang \
+          proofs/s11/products.lang proofs/s11/products-law.lang \
+          proofs/s11/linear.lang proofs/s11/linear-law.lang \
+          proofs/s11/privacy.lang proofs/s11/privacy-law.lang
 KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
@@ -118,7 +123,8 @@ KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/mem/mem.h src/mem/heap.h src/trace/trace.h src/c11/c11.h \
      src/launch/launch.h src/launch/internal.h src/launch/platform.h \
      src/run/hash.h src/run/form.h src/run/steps.h src/run/public.h src/run/scalar.h \
-     src/run/command.h src/run/private.h src/stark/field.h src/stark/internal.h src/stark/proof.h
+     src/run/command.h src/run/private.h src/stark/field.h src/stark/internal.h src/stark/proof.h \
+     src/run/proof.h src/ligero/internal.h src/ligero/proof.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
@@ -130,7 +136,8 @@ INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md do
          $(M1_LIB) $(M1_CLAIMS) $(FLOW_LIB) $(LOOP_LIB) $(SQLITE_INPUTS) \
          docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB) \
          docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB) docs/WASM.md $(S9_BASE) $(S9_LIB) \
-         docs/EXECUTION.md docs/STARK.md docs/SECURITY.md $(S10_LIB)
+         docs/EXECUTION.md docs/STARK.md docs/SECURITY.md $(S10_LIB) \
+         docs/LIGERO.md $(S11_LIB)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
 .PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
@@ -201,6 +208,8 @@ check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s9-validator.c
 	$(CC) $(CLANG_FLAGS) test/s10.c test/s10-field.c test/s10-relation.c \
 		test/s10-machine.c test/s10-public.c test/s10-protocol.c test/s10-fri.c
+	$(CC) $(CLANG_FLAGS) -DTEST_LIGERO test/s10.c test/s11-protocol.c \
+		test/s11-oracle.c test/s11-entropy.c test/s11-trace.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
 	$(CC) $(CLANG_FLAGS) test/m0-limits.c test/m0-digest.c test/m0.c
@@ -358,7 +367,7 @@ check-m7: check-pins check-profile
 
 # Pin cases independently of the records they produce. The checker
 # inventory includes this Makefile. The case manifest excludes it.
-CORPUS_V1 = 6efef69b29d3f68a06fe051ada0459f43251cfc67761a8855a02f907ada5633e
+CORPUS_V1 = bd3d6ac2fca15945a3996a86a12d1a5cd8eef4e7f1c60a2364b7ee8f364caec1
 .PHONY: check-corpus-pins check-corpus
 check-corpus-pins:
 	printf '%s  corpus/v1.sha256\n' $(CORPUS_V1) | shasum -a 256 -c --quiet -
@@ -386,6 +395,14 @@ build/s10/checked.lang: build/s9/checked.lang $(S10_LIB) Makefile
 	mv $@.new $@
 
 s10: build/s10/checked.lang
+
+.PHONY: s11 check-s11
+build/s11/checked.lang: build/s10/checked.lang $(S11_LIB) Makefile
+	mkdir -p build/s11
+	cat $(filter %.lang,$^) > $@.new
+	mv $@.new $@
+
+s11: build/s11/checked.lang
 
 check-s9: check-host check-pins s9
 	$(TCC) $(CFLAGS) -o build/test-native test/s9-native.c
@@ -418,7 +435,25 @@ check-s10: check-host check-pins check-profile s10
 	$(TCC) $(CFLAGS) -o build/test-s10 test/s10.c
 	build/test-s10
 
-check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 check-s10 kit
+# Compare each statement with the independently exercised STARK gate.
+check-s11: check-s10 s11
+	$(TCC) $(CFLAGS) -o build/test-s11-protocol test/s11-protocol.c $(FORM) $(STARK) $(LIGERO)
+	build/test-s11-protocol
+	$(TCC) $(CFLAGS) -o build/test-s11-trace test/s11-trace.c src/run/scalar.c \
+		src/run/public.c $(FORM) $(STARK) $(LIGERO)
+	build/test-s11-trace
+	$(TCC) $(CFLAGS) -o build/test-s11-oracle test/s11-oracle.c $(FORM) \
+		$(filter-out src/ligero/prove.c,$(LIGERO))
+	build/test-s11-oracle
+	$(TCC) $(CFLAGS) -DCCRandomGenerateBytes=fixtureRandom -o build/test-s11-entropy \
+		test/s11-entropy.c $(FORM) $(LIGERO)
+	build/test-s11-entropy
+	mkdir -p build/s11/cases
+	$(TCC) $(CFLAGS) -DTEST_LIGERO -o build/test-s11 test/s10.c
+	build/test-s11
+	cmp build/s10/receipts build/s11/receipts
+
+check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 check-s10 check-s11 kit
 
 clean:
 	rm -rf build

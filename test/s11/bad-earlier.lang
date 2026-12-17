@@ -1,0 +1,3 @@
+def shiftEarlier : Path Bit
+  (lgAdjust Bit Bit bitXor bitAnd (fun d => b1) (fun d => d) (fun d => b1) b1 b0)
+  b0 := refl

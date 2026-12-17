@@ -1,0 +1,59 @@
+-- Changing the interpolant of the mask at a fresh point need not
+-- disturb the message or any earlier opening.
+def lgWindow : (F Site R Q : Type 0) -> Site -> (R -> Site) -> (Q -> Site) ->
+  (Site -> F) -> Prod F (Prod (R -> F) (Q -> F)) :=
+  fun F Site R Q point message prior view =>
+    pair (view point) (pair (fun j => view (message j)) (fun j => view (prior j)))
+def lgAdjust : (F Site : Type 0) -> (F -> F -> F) -> (F -> F -> F) ->
+  (Site -> F) -> (Site -> F) -> (Site -> F) -> F -> Site -> F :=
+  fun F Site add mul vanish basis old delta d =>
+    maskAt F add mul (vanish d) (old d) (mul (basis d) delta)
+def lgScale : (F : Type 0) -> (e : F) -> (mul : F -> F -> F) ->
+  ((a : F) -> Path F (mul e a) a) -> (ev : Prod F F) -> (divide : End F) ->
+  ((x : F) -> Path F (mul (first ev) (divide x)) x) -> Path F (second ev) e ->
+  (x : F) -> Path F (mul (first ev) (mul (second ev) (divide x))) x :=
+  fun F e mul unitL ev divide undo hit x =>
+    compose F (mul (first ev) (mul (second ev) (divide x)))
+      (mul (first ev) (divide x)) x
+      (fun i => mul (first ev) (compose F (mul (second ev) (divide x))
+        (mul e (divide x)) (divide x)
+        (fun j => mul (hit @ j) (divide x)) (unitL (divide x)) @ i))
+      (undo x)
+def lgSet : (F : Type 0) -> (e : F) -> (add mul sub : F -> F -> F) ->
+  ((a : F) -> Path F (mul e a) a) ->
+  ((a b : F) -> Path F (add a (sub b a)) b) ->
+  (change ev : Prod F F) -> (divide : End F) ->
+  ((x : F) -> Path F (mul (first ev) (divide x)) x) -> Path F (second ev) e ->
+  Path F (maskAt F add mul (first ev) (first change)
+    (mul (second ev) (divide (sub (second change) (first change))))) (second change) :=
+  fun F e add mul sub unitL replace change ev divide undo hit =>
+    compose F (maskAt F add mul (first ev) (first change)
+      (mul (second ev) (divide (sub (second change) (first change)))))
+      (add (first change) (sub (second change) (first change))) (second change)
+      (fun i => add (first change) (lgScale F e mul unitL ev divide undo hit
+        (sub (second change) (first change)) @ i))
+      (replace (first change) (second change))
+def lgKeep : (F : Type 0) -> (z : F) -> (add mul : F -> F -> F) ->
+  ((a : F) -> Path F (mul z a) z) -> ((a : F) -> Path F (mul a z) z) ->
+  ((a : F) -> Path F (add a z) a) -> (a h v delta : F) -> Path F v z ->
+  Path F (maskAt F add mul h a (mul v delta)) a :=
+  fun F z add mul absorb rightZero neutral a h v delta miss =>
+    compose F (maskAt F add mul h a (mul v delta)) (add a z) a
+      (fun i => add a (compose F (mul h (mul v delta)) (mul h z) z
+        (fun j => mul h (compose F (mul v delta) (mul z delta) z
+          (fun k => mul (miss @ k) delta) (absorb delta) @ j))
+        (rightZero h) @ i))
+      (neutral a)
+def LgAnswers : Type 0 -> Type 0 := fun F => Prod (Prod F F) F
+def lgCombine : (F : Type 0) -> (F -> F -> F) -> LgAnswers F ->
+  LgAnswers F -> LgAnswers F :=
+  fun F op a b => pair (pair (op (first (first a)) (first (first b)))
+                             (op (second (first a)) (second (first b))))
+                       (op (second a) (second b))
+def lgRoundTrip : (F : Type 0) -> (f g : F -> F -> F) ->
+  ((x y : F) -> Path F (g (f x y) y) x) -> (a b : LgAnswers F) ->
+  Path (LgAnswers F) (lgCombine F g (lgCombine F f a b) b) a :=
+  fun F f g undo a b i =>
+    pair (pair (undo (first (first a)) (first (first b)) @ i)
+               (undo (second (first a)) (second (first b)) @ i))
+         (undo (second a) (second b) @ i)

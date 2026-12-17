@@ -1,0 +1,3 @@
+def leakAtRoot : Path Bit
+  (lgAdjust Bit Bit bitXor bitAnd (fun d => d) (fun d => b1) (fun d => b0) b1 b0)
+  b1 := refl

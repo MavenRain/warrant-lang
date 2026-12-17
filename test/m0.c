@@ -20,7 +20,11 @@
 #define RUN(status,prefix,code,...) \
   execute(NULL,status,prefix,code,(char *[]){__VA_ARGS__,NULL})
 
-static char output[32768], diagnostic[32768], original[32768], altered[32768];
+/* Exercise full replay records, including the embedded input manifest.
+   Match src/kernel/replay.c's record limit plus a string terminator. */
+enum { RECORD_SPACE=4*1024*1024+1 };
+static char output[32768], diagnostic[32768];
+static char original[RECORD_SPACE], altered[RECORD_SPACE];
 static unsigned checks, failures;
 static FILE *logfile;
 
@@ -399,7 +403,8 @@ static void replay_laws(void) {
 
 static void mutations(void) {
   size_t n=load(RECORD,original,sizeof original);
-  char manifest[32768], hash[65], field[128];
+  static char manifest[RECORD_SPACE];
+  char hash[65], field[128];
   load("build/inputs.sha256",manifest,sizeof manifest);
   size_t bytes=0, entries=0;
   for (const char *p=manifest;*p;) {

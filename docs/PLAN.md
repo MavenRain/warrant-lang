@@ -309,10 +309,11 @@ opened values and leakage from public data. Exclude lattice assumptions.
 Passing tests cannot establish those properties. Neither S0 nor S1 has a
 prover, verifier or security claim.
 
-S10 implements [one bounded relation](EXECUTION.md) and the
-[hash-based STARK](STARK.md). The [security review](SECURITY.md)
-states the conditional bounds and outstanding quantum assumptions.
-Public replay requires local checking. The second prover is later work.
+S10 and S11 implement [one bounded relation](EXECUTION.md).
+[STARK](STARK.md) and [Ligero](LIGERO.md) prove the same public
+statements. Review the [STARK assumptions](SECURITY.md) and
+[Ligero assumptions](LIGERO.md#quantum-hash-assumptions) separately.
+Public replay requires local checking.
 
 ## 9. Agent adoption, discovery and funding (R9)
 

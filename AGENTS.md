@@ -1,4 +1,4 @@
-# Working on warrant-lang at S10
+# Working on warrant-lang at S11
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -40,6 +40,8 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-s9` | Check the native code, reservation, offline laws, module validation, mutations and four-way comparisons. |
 | `make s10` | Assemble the execution and FRI laws after the complete S9 model. |
 | `make check-s10` | Check eight goals, refusals, arithmetic and protocol controls and 53 offline execution proofs. |
+| `make s11` | Assemble the Ligero laws after the complete S10 model. |
+| `make check-s11` | Include the S10 gate, check seven goals, 15 refusals, an independent sender and both protocols on the same 53 cases. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
 
 Write paths and refusal cases first. Run the checker and verify the
@@ -93,10 +95,11 @@ the reservation until the response is checked. Derive [S9 goals](kernel/goals/s9
 before proving them. Review [the executable pins](kernel/S9.sha256)
 separately from statement and release pins.
 
-Read [the execution contract](docs/EXECUTION.md), [STARK](docs/STARK.md)
-and [security review](docs/SECURITY.md) together. Derive the independent
-[law goals](kernel/goals/s10) before reading proposed records. Rebuild
-each public run statement on the receiver. Compare deterministic receipts
+Read [the execution contract](docs/EXECUTION.md), [STARK](docs/STARK.md),
+[its security review](docs/SECURITY.md) and [Ligero](docs/LIGERO.md).
+Derive the [S10 goals](kernel/goals/s10) and [S11 goals](kernel/goals/s11)
+before reading proposed records. Rebuild each public run statement
+on the receiver. Compare deterministic receipts
 and check both sets of randomized proofs. Never pin a random proof,
 reuse masking coins or treat an execution verdict as a new C theorem.
 Keep proof work outside the S9 reservation and public replay offline.

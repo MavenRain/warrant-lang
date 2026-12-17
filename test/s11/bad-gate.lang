@@ -1,0 +1,3 @@
+def ignoreProduct : Path (Prod (LgWires Bit) Bit)
+  (lgObserve Bit bitAnd bitXor (pair b1 (pair b1 b0)))
+  (pair (pair b1 (pair b1 b0)) b0) := refl

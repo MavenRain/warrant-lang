@@ -16,36 +16,53 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S10 changes the rule inventory and embedded input digest. The M0,
-R3, M1 through M7 and S9 goals are unchanged. The theorem identity includes the
-rule inventory. Use fresh records with the independent goals. A
-record from another release is stale even if the statement agrees.
+S11 changes the rule inventory and embedded input digest. All M0,
+R3, M1 through M7, S9 and S10 goal pins are unchanged. The theorem
+identity includes the rule inventory. Use fresh records with the
+independent goals. A record from another release is stale even if
+the statement agrees.
 
 ## Execution records
 
-Read the [eight new statements](../kernel/goals/s10) against the
-[execution and FRI laws](../proofs/s10). Assemble with `make s10`.
-For each name derive `build/langc goal build/s10/checked.lang NAME`
-and compare its entire line with the local pin before reading records.
-Use `make check-s10` in each fresh release. Exchange and replay all
-eight ordinary records like the checked Wasm records below.
+Read the [eight S10 statements](../kernel/goals/s10) against the
+[execution and FRI laws](../proofs/s10) and the
+[seven S11 statements](../kernel/goals/s11) against the
+[Ligero laws](../proofs/s11). Assemble with `make s11`. In each tree
+use `build/langc goal build/s10/checked.lang NAME` for S10 and
+`build/langc goal build/s11/checked.lang NAME` for S11. Compare the
+complete line with the independent pin before reading records. Run
+`make check-s11` in each fresh release. It includes `check-s10`.
+Exchange and replay all fifteen ordinary records like the checked
+Wasm records below. Use the checked source for each record's stage.
 
-Exchange the execution proofs separately. Run the following in
-each tree after its own gate. Replace OTHER by the other root.
-Preserve the local command log before running the receiver.
+Exchange execution proofs separately. Each tree must already have
+both sets of local cases. Replace OTHER by the other root. Preserve
+the local logs and the initial machine and entry fixtures before
+running the offline receivers. The final accepted boundary program
+replaces the initial fixture during offline checking.
 
 ```text
 cp build/s10/commands.log build/s10/local.log
+cp build/s11/commands.log build/s11/local.log
+cp build/s10/machine.wasm build/s10/local.wasm
+cp build/s10/execution.entry build/s10/local.entry
+cp build/s11/machine.wasm build/s11/local.wasm
+cp build/s11/execution.entry build/s11/local.entry
 build/test-s10 --offline OTHER/build/s10/cases
+build/test-s11 --offline OTHER/build/s11/cases
 cmp build/s10/receipts build/s10/received
+cmp build/s11/receipts build/s11/received
 cmp build/s10/received OTHER/build/s10/receipts
+cmp build/s11/received OTHER/build/s11/receipts
+cmp build/s10/received build/s11/received
 ```
 
-The receiver derives its statements locally. It checks the 53
-public byte strings and verifies each proof without the remote
-private tuple. Compare statement digests and require zero search.
-Both randomness and the authentication paths can change proof size.
-Do not compare proof bytes for equality. For a single invocation
+The receiver derives all 53 statements locally and checks the public
+bytes and every proof without the remote private tuple. The Ligero
+gate also checks agreement with the STARK statements and rejects
+the other protocol in both directions. Compare the statement digests
+and require zero search. Randomness and authentication paths can
+change proof size. Check fresh commitments separately. For one run
 follow [the two-party example](EXECUTION.md). In the replay case
 the proof binds the local expected goal, profile, evidence, verdict
 and visible response. A verified `OPEN` run proves no C claim.

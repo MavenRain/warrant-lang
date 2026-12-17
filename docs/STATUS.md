@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S10, 2026-12-16.** The [rulings](../SPEC.md#9-open-items) stand.
+**S11, 2026-12-16.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -92,18 +92,19 @@ The checked program can return a declared failure. Refusal produces
 no program result. The [proofs and correspondence argument](WASM.md)
 cover this scalar fragment under the listed host assumptions.
 
-The [execution commands](EXECUTION.md) construct W10-FORM and prove
-one run with a [hash-based STARK and FRI](STARK.md). A checked launch
-can keep selected tuple fields private. The public checker path
-reexecutes locally with the receiver's goal and evidence. A proof of
-an `OPEN` run grants no C theorem. Review the [security assumptions
-and limitations](SECURITY.md) before relying on the result.
+The [execution commands](EXECUTION.md) use W10-FORM for both
+[STARK with FRI](STARK.md) and [Ligero](LIGERO.md). A checked launch
+can keep selected tuple fields private. The public checker path runs
+locally with the receiver's goal and evidence. An `OPEN` run grants
+no C theorem. A checked counterexample stays refuted. Compare the
+[STARK review](SECURITY.md) with the [Ligero argument](LIGERO.md#soundness-in-the-public-coin-game)
+before relying on either protocol.
 
 ## Later work
 
 - The M7 profile covers source. C machine code is outside this plan.
 - Independent cryptographic review and a full quantum reduction remain
-  open. S11 will use the same relation for a second prover.
+  open for both protocols. The two verifiers share the public constructor.
 - Local agent tools come first. Ruling 8B selects checking a proposed
   proof against a pinned claim as the first later priced job. No
   service, publication or payment is part of this release.

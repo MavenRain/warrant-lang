@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S10, 2026-12-16. The S1 decisions stand. Statements about the kit
+S11, 2026-12-16. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [trust inventory](docs/TRUST.md) for the current checker.
 
@@ -521,10 +521,11 @@ zero-knowledge arguments against quantum adversaries, including the
 challenge transform. Exclude lattice assumptions. S1 makes no security
 claim.
 
-S10 specifies [W10-FORM](docs/EXECUTION.md) and
-[W10FRI01](docs/STARK.md). The first version permits private launch
-fields and public replay. The [security argument](docs/SECURITY.md)
-is conditional. It requires further independent review.
+[W10-FORM](docs/EXECUTION.md) is shared by S10
+[W10FRI01](docs/STARK.md) and S11 [W11LIG01](docs/LIGERO.md).
+Both permit private launch fields and public replay. The
+[STARK](docs/SECURITY.md) and [Ligero](docs/LIGERO.md#quantum-hash-assumptions)
+security arguments are conditional and need independent review.
 
 ## 8. Host and target
 

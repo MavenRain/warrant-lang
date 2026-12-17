@@ -1,0 +1,36 @@
+-- A batch at a message slot ranges over arbitrary many blocks. Each
+-- block carries its product proof and its own scale and share masks.
+def ligeroProducts : (F : Type 0) -> (z : F) -> (add mul sub : F -> F -> F) ->
+  (absorb : (a : F) -> Path F (mul z a) z) ->
+  (rightZero : (a : F) -> Path F (mul a z) z) ->
+  (neutral : (a : F) -> Path F (add a z) a) ->
+  (cancel : (a : F) -> Path F (sub a a) z) ->
+  (h : F) -> (root : Path F h z) ->
+  (blocks : Word (LgBlock F mul)) -> (blind : F) ->
+  Path F (lgBatch F add mul sub h (witness blocks) blind) z :=
+  fun F z add mul sub absorb rightZero neutral cancel h root blocks blind =>
+    payload blocks (fun bs => Path F (lgBatch F add mul sub h bs blind) z)
+      (compose F (mul h blind) (mul z blind) z
+        (fun i => mul (root @ i) blind) (absorb blind))
+      (fun b bs ih => lgZeroStep F z add mul rightZero neutral
+        (first (first b))
+        (second (lgObserve F mul sub
+          (lgShare F add mul h (witness (second b)) (second (first b)))))
+        (lgBatch F add mul sub h bs blind)
+        (fun i => second (ligeroPacked F z add mul sub absorb neutral cancel
+          h root (second b) (second (first b)) @ i)) ih)
+
+-- Reducing a multiple of X^k - 1 by grouping equal residues mod k.
+-- Four coefficient slots cover the largest response. Missing slots
+-- of the multiplier have coefficient zero.
+def ligeroRemainder : (F : Type 0) -> (z : F) -> (add sub : F -> F -> F) ->
+  (chain : (a b c : F) -> Path F (add (sub a b) (sub b c)) (sub a c)) ->
+  (cancel : (a : F) -> Path F (sub a a) z) ->
+  (x y w : F) ->
+  Path F (lgCollapse F add (lgMultiple F sub z x y w)) z :=
+  fun F z add sub chain cancel x y w =>
+    compose F (lgCollapse F add (lgMultiple F sub z x y w))
+      (add (sub z y) (sub y z)) z
+      (fun i => add (chain z x y @ i) (chain y w z @ i))
+      (compose F (add (sub z y) (sub y z)) (sub z z) z
+        (chain z y z) (cancel z))

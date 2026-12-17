@@ -1,0 +1,3 @@
+def swapLanes : Path (LgWires Bit)
+  (lgShare Bit bitXor bitAnd b0 (pair b0 (pair b1 b0)) (pair b1 (pair b0 b1)))
+  (pair b1 (pair b0 b0)) := refl

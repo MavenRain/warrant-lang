@@ -1,0 +1,49 @@
+-- A projection uses exactly the same row weights in combined columns.
+def LgWeighted : Type 0 -> Type 0 := fun F => Prod F (Prod F F)
+def lgTerm : (F : Type 0) -> (F -> F -> F) -> (F -> F -> F) ->
+  LgWeighted F -> F :=
+  fun F mul choose e => mul (first e) (choose (first (second e)) (second (second e)))
+def lgFold : (E F : Type 0) -> (F -> F -> F) -> (E -> F) -> Spine E -> F -> F :=
+  fun E F add eval rows seed => rows F (fun e acc => add (eval e) acc) seed
+def lgTotal : (E F : Type 0) -> (F -> F -> F) -> (E -> F) -> Word E -> F -> F :=
+  fun E F add eval rows => lgFold E F add eval (witness rows)
+def lgProject : (F : Type 0) -> (F -> F -> F) -> (F -> F -> F) ->
+  (F -> F -> F) -> Word (LgWeighted F) -> F -> F :=
+  fun F add mul choose => lgTotal (LgWeighted F) F add (lgTerm F mul choose)
+def lgSplit : (E F : Type 0) -> (add : F -> F -> F) -> Shuffle F add ->
+  (a b combined : E -> F) -> ((e : E) -> Path F (combined e) (add (a e) (b e))) ->
+  (rows : Word E) -> (l r : F) ->
+  Path F (lgTotal E F add combined rows (add l r))
+    (add (lgTotal E F add a rows l) (lgTotal E F add b rows r)) :=
+  fun E F add shuffle a b combined point rows l r =>
+    payload rows (fun u => Path F (lgFold E F add combined u (add l r))
+      (add (lgFold E F add a u l) (lgFold E F add b u r))) refl
+      (fun e u ih => compose F (add (combined e) (lgFold E F add combined u (add l r)))
+        (add (add (a e) (b e)) (add (lgFold E F add a u l) (lgFold E F add b u r)))
+        (add (add (a e) (lgFold E F add a u l)) (add (b e) (lgFold E F add b u r)))
+        (fun i => add (point e @ i) (ih @ i))
+        (shuffle (a e) (b e) (lgFold E F add a u l) (lgFold E F add b u r)))
+def LgSlot : Type 0 -> Type 0 := fun F => Prod F F
+def lgLinear : (F : Type 0) -> (F -> F -> F) -> Word (LgSlot F) -> F -> F :=
+  fun F add => lgTotal (LgSlot F) F add (fun e => add (first e) (second e))
+def lgBalance : (F : Type 0) -> (z : F) -> (add : F -> F -> F) -> Shuffle F add ->
+  ((a : F) -> Path F (add a z) a) -> (slots : Word (LgSlot F)) -> (c : F) ->
+  Path F (lgTotal (LgSlot F) F add (fun e => second e) slots z) z ->
+  Path F (lgLinear F add slots c)
+    (lgTotal (LgSlot F) F add (fun e => first e) slots c) :=
+  fun F z add shuffle neutral slots c balanced =>
+    compose F (lgLinear F add slots c)
+      (add (lgTotal (LgSlot F) F add (fun e => first e) slots c) z)
+      (lgTotal (LgSlot F) F add (fun e => first e) slots c)
+      (compose F (lgLinear F add slots c) (lgLinear F add slots (add c z))
+        (add (lgTotal (LgSlot F) F add (fun e => first e) slots c) z)
+        (fun i => lgLinear F add slots (invert F (add c z) c (neutral c) @ i))
+        (compose F (lgLinear F add slots (add c z))
+          (add (lgTotal (LgSlot F) F add (fun e => first e) slots c)
+               (lgTotal (LgSlot F) F add (fun e => second e) slots z))
+          (add (lgTotal (LgSlot F) F add (fun e => first e) slots c) z)
+          (lgSplit (LgSlot F) F add shuffle (fun e => first e) (fun e => second e)
+            (fun e => add (first e) (second e)) (fun e => refl) slots c z)
+          (fun i => add (lgTotal (LgSlot F) F add (fun e => first e) slots c)
+            (balanced @ i))))
+      (neutral (lgTotal (LgSlot F) F add (fun e => first e) slots c))

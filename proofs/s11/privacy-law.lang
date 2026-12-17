@@ -1,0 +1,44 @@
+-- Interpolation at one new opening. Site contains the target column,
+-- message points and earlier openings. The supplied basis is one
+-- there and zero on prior openings. Z vanishes on the message set.
+def ligeroOpening : (F Site R Q : Type 0) -> (z e : F) ->
+  (add mul sub : F -> F -> F) ->
+  (absorb : (a : F) -> Path F (mul z a) z) ->
+  (rightZero : (a : F) -> Path F (mul a z) z) ->
+  (unitL : (a : F) -> Path F (mul e a) a) ->
+  (neutral : (a : F) -> Path F (add a z) a) ->
+  (replace : (a b : F) -> Path F (add a (sub b a)) b) ->
+  (point : Site) -> (message : R -> Site) -> (prior : Q -> Site) ->
+  (vanish basis old : Site -> F) -> (divide : End F) ->
+  (undo : (a : F) -> Path F (mul (vanish point) (divide a)) a) ->
+  (hit : Path F (basis point) e) ->
+  (roots : (j : R) -> Path F (vanish (message j)) z) ->
+  (miss : (j : Q) -> Path F (basis (prior j)) z) -> (target : F) ->
+  Path (Prod F (Prod (R -> F) (Q -> F)))
+    (lgWindow F Site R Q point message prior
+      (lgAdjust F Site add mul vanish basis old (divide (sub target (old point)))))
+    (pair target (pair (fun j => old (message j)) (fun j => old (prior j)))) :=
+  fun F Site R Q z e add mul sub absorb rightZero unitL neutral replace
+    point message prior vanish basis old divide undo hit roots miss target i =>
+    pair (lgSet F e add mul sub unitL replace (pair (old point) target)
+      (pair (vanish point) (basis point)) divide undo hit @ i)
+      (pair (fun j => unmask F z add mul absorb neutral (vanish (message j))
+        (roots j) (old (message j))
+        (mul (basis (message j)) (divide (sub target (old point)))) @ i)
+        (fun j => lgKeep F z add mul absorb rightZero neutral
+          (old (prior j)) (vanish (prior j)) (basis (prior j))
+          (divide (sub target (old point))) (miss j) @ i))
+
+-- For fixed bare contributions the three response masks and the
+-- three opened response values determine each other.
+def ligeroView : (F : Type 0) -> (add sub : F -> F -> F) ->
+  (recover : (a b : F) -> Path F (sub (add a b) b) a) ->
+  (restore : (a b : F) -> Path F (add (sub a b) b) a) ->
+  (triple bare : LgAnswers F) ->
+  Path (Prod (LgAnswers F) (LgAnswers F))
+    (pair (lgCombine F sub (lgCombine F add triple bare) bare)
+          (lgCombine F add (lgCombine F sub triple bare) bare))
+    (pair triple triple) :=
+  fun F add sub recover restore triple bare i =>
+    pair (lgRoundTrip F add sub recover triple bare @ i)
+         (lgRoundTrip F sub add restore triple bare @ i)

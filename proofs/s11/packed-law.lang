@@ -1,0 +1,18 @@
+-- One packed gate at any message point. Observe all three shares and
+-- the residual together. The three masks are arbitrary and unrelated.
+def ligeroPacked : (F : Type 0) -> (z : F) -> (add mul sub : F -> F -> F) ->
+  (absorb : (a : F) -> Path F (mul z a) z) ->
+  (neutral : (a : F) -> Path F (add a z) a) ->
+  (cancel : (a : F) -> Path F (sub a a) z) ->
+  (h : F) -> (root : Path F h z) ->
+  (gate : LgGate F mul) -> (masks : LgWires F) ->
+  Path (Prod (LgWires F) F)
+    (lgObserve F mul sub (lgShare F add mul h (witness gate) masks))
+    (pair (witness gate) z) :=
+  fun F z add mul sub absorb neutral cancel h root gate masks =>
+    compose (Prod (LgWires F) F)
+      (lgObserve F mul sub (lgShare F add mul h (witness gate) masks))
+      (lgObserve F mul sub (witness gate)) (pair (witness gate) z)
+      (fun i => lgObserve F mul sub
+        (lgAtRoot F z add mul absorb neutral h root (witness gate) masks @ i))
+      (fun i => pair (witness gate) (lgExact F z mul sub cancel gate @ i))

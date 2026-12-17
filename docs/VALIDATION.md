@@ -1,5 +1,30 @@
 # Validation
 
+## S11, 2026-12-16
+
+Run the [release procedure](RELEASE.md) on two independent exports.
+Keep the S10 checks below. Run `make check-s10 check-s11` and repeat
+under `make check`. The S11 target includes S10. Each invocation uses
+its own TinyCC checker. No submitted C is executed.
+
+| Check | Required evidence |
+|---|---|
+| [Model](../proofs/s11) | Check seven independent pins and 15 declaration-specific failures. Prove and replay every law with matching identities and zero search. |
+| [Protocol](../test/s11-protocol.c) | Use independent assignments, a receiver without a witness and fresh masks. Change shape, address, statement, protocol, coefficients, salts, path, framing, products, first equation and padding. |
+| [Independent sender](../test/s11-oracle.c) | Link without the production prover. Accept last degrees 1791, 2814 and 3582. Reject each next degree, bad sum, remainder, field aliases, wrong weight, relation and transcript with newly constructed paths. |
+| [Entropy](../test/s11-entropy.c) | Fail each of 75 calls in a deterministic minimum example. Test 511 and 512 rejected candidates and zero verifier draws. Never link the fixture into the checker. |
+| [Trace mutations](../test/s11-trace.c) | Preserve every gate product and the public digest. Both verifiers must reject changes to initialization, a write, a read, halt, final padding, step, response and verdict. |
+| [Shared gate](../test/s10.c) | Check the same 40 launch and 13 public cases. Compare all statements and receipts. Repeat the file, syntax, resource and semantic [refusals](../test/s10-mutations.h). Reject each proof under the other verifier. |
+
+Use the [offline procedure](REPLAY.md#execution-records) in both
+directions. Compare 232 ordinary records, 231 proved routes and the
+same checked counterexample. Keep revision controls separate. Compare
+the complete identities. Require zero search and verify each execution
+proof with local statements, including every replay and all six row
+bounds. Preserve both launcher fixtures and distinguish fresh commitments
+from deterministic products. Read the [Ligero review](LIGERO.md)
+and [STARK review](SECURITY.md) for remaining obligations.
+
 ## S10, 2026-12-16
 
 Start with a clean release. Verify the corpus, build and S9 locks
@@ -328,7 +353,7 @@ rules. On other hosts the original scripts require their usual tools.
 
 `make check` runs corpus pin verification, strict Clang syntax checks,
 the TinyCC C11 fixture, the M0, S3, S4, M1, M2, M3, M4, M5, M6, M7,
-corpus v1, S9 and S10 gates and the original kit in separate build paths. Use
+corpus v1, S9, S10 and S11 gates and the original kit in separate build paths. Use
 `build/m0/tests.log` for each trial's command, exit and diagnostics.
 The [C driver](../test/m0.c) checks 393 assertions including stale
 vendor and memory inventory inputs and bounded speculative conversion. The arithmetic,

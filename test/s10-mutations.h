@@ -1,9 +1,9 @@
-/* All S10 outputs have creation-only semantics. Check that pre-entry
+/* All execution outputs have creation-only semantics. Check that pre-entry
    refusals produce neither a new file nor a guest execution receipt. */
 #define PIN0 CASES "/000.run"
-#define PROOF0 CASES "/000.fri"
-#define CHECK_PROOF(s,p) "stark-verify","--statement",s,"--offline",p
-#define PUBLISH(s,p,w) "stark-prove","--statement",s,"-o",p,"--input",w
+#define PROOF0 CASES "/000" SUFFIX
+#define CHECK_PROOF(s,p) VERIFY,"--statement",s,"--offline",p
+#define PUBLISH(s,p,w) PROVE,"--statement",s,"-o",p,"--input",w
 #define PROGRAM(f,m,w) "launch",f,NAME,FORMAT,"--expect",m,"--module",w,"--result"
 #define CLAIM PROGRAM(ENTRY,MANIFEST,MACHINE),"0","private","15"
 #define EXACT CHECK_PROOF(PIN0,PROOF0)
@@ -120,7 +120,7 @@ static void refusal_tests(void) {
   PRE("RUN_STATEMENT",EXACT,PROGRAM(ENTRY,MANIFEST,MACHINE),"1","private","15");
   PRE("RUN_STATEMENT",EXACT,PROGRAM(ENTRY,MANIFEST,MACHINE),"0","1","15");
   PRE("RUN_STATEMENT",EXACT,PROGRAM(ENTRY,MANIFEST,MACHINE),"0","private","14");
-  PRE("RUN_PROOF",CHECK_PROOF(PIN0,CASES "/001.fri"),CLAIM);
+  PRE("RUN_PROOF",CHECK_PROOF(PIN0,CASES "/001" SUFFIX),CLAIM);
   char stmt14[160];
   snprintf(stmt14,sizeof stmt14,"%s/stmt14.run",dir);
   fresh(stmt14);
@@ -139,16 +139,16 @@ static void refusal_tests(void) {
   DIAG("RUN_RESULT");
   CHECK(!*out && access(temporary,F_OK)!=0);
   SYNTAX(EXACT,"--input",WIRE,CLAIM);
-  SYNTAX("stark-prove","--statement",PIN0,"-o",temporary,CLAIM);
+  SYNTAX(PROVE,"--statement",PIN0,"-o",temporary,CLAIM);
   CHECK(access(temporary,F_OK)!=0);
   SYNTAX("run-goal","-o",temporary,"--input",WIRE,CLAIM);
   CHECK(access(temporary,F_OK)!=0);
-  SYNTAX("stark-prove","--statement",CASES "/049.run","-o",temporary,"--input",WIRE,"check",LAWS);
+  SYNTAX(PROVE,"--statement",CASES "/049.run","-o",temporary,"--input",WIRE,"check",LAWS);
   CHECK(access(temporary,F_OK)!=0);
   SYNTAX("run-goal","-o",temporary,"--db","build/unrelated","init");
   SYNTAX("run-goal","-o",temporary,"eval",ENTRY,NAME,"--expect","15");
   SYNTAX("run-goal","-o",temporary,"c-eval","test/m1/carry.c","--spec","0");
-  SYNTAX("run-goal","-o",temporary,"prove",LAWS,"--expect",PIN "friPair.goal","-o",WIRE);
+  SYNTAX("run-goal","-o",temporary,"prove",LAWS,"--expect",RUN_PIN "friPair.goal","-o",WIRE);
   SYNTAX("run-goal","-o",temporary,"check",LAWS,"extra");
   CHECK(!strstr(err,"RUN_INPUT") && !strstr(err,"RUN_OUTPUT"));
   SYNTAX("run-goal","-o",temporary,"goal",LAWS);
@@ -156,15 +156,15 @@ static void refusal_tests(void) {
   SYNTAX("run-goal","-o",temporary,"eval",ENTRY);
   SYNTAX("run-goal","-o",temporary,"machine",ENTRY);
   SYNTAX("run-goal","-o",temporary,"prove",LAWS);
-  SYNTAX("run-goal","-o",temporary,"prove",LAWS,"--expect",PIN "friPair.goal","--fuel","abc");
-  SYNTAX("run-goal","-o",temporary,"replay",LAWS,"--expect",PIN "friPair.goal");
-  SYNTAX("run-goal","-o",temporary,"replay",LAWS,"--expect",PIN "friPair.goal",
-         "--offline",BUILD "friPair.record","--conversion","4000001");
+  SYNTAX("run-goal","-o",temporary,"prove",LAWS,"--expect",RUN_PIN "friPair.goal","--fuel","abc");
+  SYNTAX("run-goal","-o",temporary,"replay",LAWS,"--expect",RUN_PIN "friPair.goal");
+  SYNTAX("run-goal","-o",temporary,"replay",LAWS,"--expect",RUN_PIN "friPair.goal",
+         "--offline",REPLAY_RECORD,"--conversion","4000001");
   SYNTAX("run-goal","-o",temporary,"build",ENTRY,"-o",WIRE);
   SYNTAX("run-goal","-o",temporary,"c11-suggest","test/m7/scan.c");
   SYNTAX("run-goal","-o",temporary,"flow-eval","test/m2/divide.c","--cert",WIRE,"f");
   SYNTAX("run-goal","-o");
-  SYNTAX("stark-verify","--statement",BUILD "no-such.run","--offline",PROOF0,"prove",LAWS);
+  SYNTAX(VERIFY,"--statement",BUILD "no-such.run","--offline",PROOF0,"prove",LAWS);
   CHECK(access(temporary,F_OK)!=0);
   save(temporary,"sentinel",8);
   SYNTAX("run-goal","-o",temporary,"check",LAWS,"extra");
@@ -230,7 +230,7 @@ static void refusal_tests(void) {
     PRE("RUN_INPUT","run-goal","-o",temporary,"prove",LAWS,"--expect",fifo_path);
     DIAG("IO");
     CHECK(access(temporary,F_OK)!=0);
-    PRE("RUN_INPUT","run-goal","-o",temporary,"replay",LAWS,"--expect",PIN "friPair.goal",
+    PRE("RUN_INPUT","run-goal","-o",temporary,"replay",LAWS,"--expect",RUN_PIN "friPair.goal",
         "--offline",fifo_path);
     DIAG("IO");
     CHECK(access(temporary,F_OK)!=0);
@@ -247,19 +247,19 @@ static void refusal_tests(void) {
   CHECK(access(temporary,F_OK)!=0);
 
   replace_byte(CASES "/041.run","OPEN");
-  PRE("RUN_STATEMENT",CHECK_PROOF(temporary,CASES "/041.fri"),LAW_REPLAY,"--fuel","0");
-  PRE("RUN_STATEMENT",CHECK_PROOF(CASES "/041.run",CASES "/041.fri"),LAW_REPLAY);
+  PRE("RUN_STATEMENT",CHECK_PROOF(temporary,CASES "/041" SUFFIX),LAW_REPLAY,"--fuel","0");
+  PRE("RUN_STATEMENT",CHECK_PROOF(CASES "/041.run",CASES "/041" SUFFIX),LAW_REPLAY);
   replace_byte(CASES "/045.run","W(5,1,1,5)");
-  PRE("RUN_STATEMENT",CHECK_PROOF(temporary,CASES "/045.fri"),EVENTS);
-  PRE("RUN_STATEMENT",CHECK_PROOF(CASES "/045.run",CASES "/045.fri"),
+  PRE("RUN_STATEMENT",CHECK_PROOF(temporary,CASES "/045" SUFFIX),EVENTS);
+  PRE("RUN_STATEMENT",CHECK_PROOF(CASES "/045.run",CASES "/045" SUFFIX),
       STRATEGY,"22","9","1","4","10");
-  n=load(BUILD "friPair.record",bytes,sizeof bytes);
+  n=load(REPLAY_RECORD,bytes,sizeof bytes);
   bytes[n-1]^=1;
   save(temporary,bytes,n);
-  PRE("RUN_STATEMENT",CHECK_PROOF(CASES "/040.run",CASES "/040.fri"),
-      "replay",LAWS,"--expect",PIN "friPair.goal","--offline",temporary);
-  PRE("RUN_INPUT",CHECK_PROOF(CASES "/040.run",CASES "/040.fri"),
-      "replay",LAWS,"--expect",PIN "cyclicSum.goal","--offline",BUILD "friPair.record");
+  PRE("RUN_STATEMENT",CHECK_PROOF(CASES "/040.run",CASES "/040" SUFFIX),
+      "replay",LAWS,"--expect",RUN_PIN "friPair.goal","--offline",temporary);
+  PRE("RUN_INPUT",CHECK_PROOF(CASES "/040.run",CASES "/040" SUFFIX),
+      "replay",LAWS,"--expect",RUN_PIN "cyclicSum.goal","--offline",REPLAY_RECORD);
   DIAG("STALE");
   DIAG("source, goal, build or limits changed");
   {

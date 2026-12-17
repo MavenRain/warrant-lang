@@ -21,21 +21,12 @@ typedef struct {
   unsigned count, index[MAX_OPEN];
   Fp opened[MAX_OPEN][WIDTH];
 } View;
-typedef struct {
-  const unsigned char *data;
-  size_t left;
-} Reader;
 
 unsigned fold_count(unsigned rows);
 void begin_protocol(Transcript *, unsigned char *prefix, unsigned rows, Hash statement);
 void absorb(Transcript *, Hash root);
 Fp coin(const Transcript *, unsigned block);
 void draw_queries(const Transcript *, unsigned *queries, unsigned size);
-int random_bytes(void *, size_t);
-int random_fields(Fp *, unsigned count);
-int proof_put(Proof *, const void *, size_t);
-int proof_read(Reader *, void *, size_t);
-int read_field(Reader *, Fp *);
 Hash last_root(unsigned role, Hash salt, Fp value);
 int commit(Tree *, unsigned role, unsigned size, unsigned width);
 void free_tree(Tree *);

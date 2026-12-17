@@ -1,0 +1,5 @@
+def omitScale : Path Bit
+  (lgBatch Bit bitXor bitAnd bitXor b1
+    (push (LgBlock Bit bitAnd)
+      (pair (pair b0 (pair b0 (pair b0 b1))) (pack (pair b0 (pair b0 b0)) refl))
+      (empty (LgBlock Bit bitAnd))) b0) b1 := refl

@@ -1,0 +1,3 @@
+def crossMasks : Path (LgAnswers Bit)
+  (lgCombine Bit bitXor (pair (pair b1 b0) b1) (pair (pair b1 b1) b0))
+  (pair (pair b1 b0) b1) := refl

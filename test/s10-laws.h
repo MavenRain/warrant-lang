@@ -1,4 +1,17 @@
-#define LAWS BUILD "checked.lang"
+#define MODEL BUILD "checked.lang"
+#ifdef TEST_LIGERO
+static const char *const names[]={
+  "ligeroPacked","ligeroProducts","ligeroRemainder","ligeroProjection",
+  "ligeroLinear","ligeroOpening","ligeroView"
+};
+static const struct { const char *file,*name; } mutations[]={
+  {"packed","swapLanes"},{"blind","dropShareMask"},{"gate","ignoreProduct"},
+  {"output","ignoreOutput"},{"batch","omitScale"},{"block","dropLastBlock"},
+  {"residue","omitFourth"},{"mix","ignoreWeight"},{"offset","loseOffset"},
+  {"constant","dropConstant"},{"balance","unbalanced"},{"root","leakAtRoot"},
+  {"earlier","shiftEarlier"},{"pivot","missPivot"},{"view","crossMasks"}
+};
+#else
 static const char *const names[]={
   "traceEndpoint","latestWrite","responseStep","paddedScalar","verdictSeparation",
   "friPair","maskRows","cyclicSum"
@@ -10,6 +23,7 @@ static const struct { const char *file,*name; } mutations[]={
   {"open","openIsWitness"},{"refuted","refutedIsOpen"},{"mask","revealMask"},
   {"fri","dropMix"},{"cycle","omitWrap"}
 };
+#endif
 
 static void hex64(const char *p) {
   CHECK(p && strspn(p,"0123456789abcdef")==64);
@@ -55,9 +69,9 @@ static void inventory(const char *path, size_t expected) {
 static void laws(void) {
   inventory(PIN,SIZE(names));
   inventory(SRC,SIZE(mutations));
-  CLI(0,"check",LAWS);
+  CLI(0,"check",MODEL);
   CHECK(!strcmp(out,"ok\n"));
-  size_t n=load(LAWS,bytes,sizeof bytes);
+  size_t n=load(MODEL,bytes,sizeof bytes);
   for (size_t i=0; i<SIZE(mutations); ++i) {
     char path[128], expect[128];
     snprintf(path,sizeof path,SRC "bad-%s.lang",mutations[i].file);
@@ -77,11 +91,11 @@ static void laws(void) {
     char pin[160],record[160],id[520];
     snprintf(pin,sizeof pin,PIN "%s.goal",names[i]);
     snprintf(record,sizeof record,BUILD "%s.record",names[i]);
-    CLI(0,"prove",LAWS,"--expect",pin,"-o",record);
+    CLI(0,"prove",MODEL,"--expect",pin,"-o",record);
     verify_receipt(names[i],pin);
     CHECK(strlen(out)<sizeof id);
     strcpy(id,out);
-    CLI(0,"replay",LAWS,"--expect",pin,"--offline",record);
+    CLI(0,"replay",MODEL,"--expect",pin,"--offline",record);
     verify_receipt(names[i],pin);
     CHECK(!strcmp(out,id) && fputs(id,identities)>=0);
   }

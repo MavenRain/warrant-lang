@@ -1,0 +1,7 @@
+def dropLastBlock : Path Bit
+  (lgBatch Bit bitXor bitAnd bitXor b1
+    (push (LgBlock Bit bitAnd)
+      (pair (pair b1 (pair b0 (pair b0 b0))) (pack (pair b1 (pair b1 b1)) refl))
+      (push (LgBlock Bit bitAnd)
+        (pair (pair b1 (pair b0 (pair b0 b1))) (pack (pair b0 (pair b0 b0)) refl))
+        (empty (LgBlock Bit bitAnd)))) b0) b0 := refl

@@ -1,0 +1,3 @@
+def dropShareMask : Path (LgWires Bit)
+  (lgShare Bit bitXor bitAnd b1 (pair b1 (pair b0 b0)) (pair b1 (pair b0 b1)))
+  (pair b1 (pair b0 b0)) := refl
