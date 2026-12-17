@@ -1,0 +1,5 @@
+task	warrant-lang	Python	Rust
+gap	fun (a : Nat) (b : Nat) => natSub a b	lambda a, b: max(a - b, 0)	|a: u64, b: u64| a.saturating_sub(b)
+larger	fun (a : Nat) (b : Nat) => elimBit (fun x => Nat) a b (natLe a b)	lambda a, b: max(a, b)	|a: u64, b: u64| a.max(b)
+distance	fun (a : Nat) (b : Nat) => elimBit (fun x => Nat) (natSub a b) (natSub b a) (natLe a b)	lambda a, b: abs(a - b)	|a: u64, b: u64| a.abs_diff(b)
+capSum	fun (a : Nat) (b : Nat) => natAdd (natSub 100 (natSub 100 a)) (natSub 100 (natSub 100 b))	lambda a, b: min(a, 100) + min(b, 100)	|a: u64, b: u64| a.min(100) + b.min(100)

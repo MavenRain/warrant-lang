@@ -1,0 +1,2 @@
+def turn : Bit -> Bit := fun b => elimBit (fun x => Bit) b1 b0 b
+def bothEnds : (b : Bit) -> Path (Prod Bit Bit) (pair (turn (turn b)) (turn b)) (pair b (turn b)) := fun b => elimBit (fun x => Path (Prod Bit Bit) (pair (turn (turn x)) (turn x)) (pair x (turn x))) refl refl b

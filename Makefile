@@ -109,10 +109,15 @@ S11_LIB = proofs/s11/packed.lang proofs/s11/packed-law.lang \
           proofs/s11/products.lang proofs/s11/products-law.lang \
           proofs/s11/linear.lang proofs/s11/linear-law.lang \
           proofs/s11/privacy.lang proofs/s11/privacy-law.lang
+S12_LIB = proofs/s12/binding.lang proofs/s12/binding-law.lang \
+          proofs/s12/progress.lang proofs/s12/progress-law.lang \
+          proofs/s12/answer.lang proofs/s12/answer-law.lang
+AGENT = src/agent/report.c src/agent/format.c src/agent/proposal.c \
+        src/agent/request.c src/agent/mcp.c src/agent/tools.c
 KERNEL_INPUTS = src/front/base.c src/front/lexer.c src/front/parser.c \
          src/kernel/core.c src/kernel/dim.c src/kernel/check.c \
          src/kernel/eval.c src/kernel/kan.c src/kernel/scalar.c src/kernel/module.c \
-         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11) $(LAUNCH) $(EXECUTION)
+         src/kernel/replay.c $(STORE) $(M1) $(FLOW) $(MEM) $(TRACE) $(C11) $(LAUNCH) $(EXECUTION) $(AGENT)
 # Both grammars use the file-private rules in the two M1 sources.
 # flow/parse.c includes them. Keep them in the inventory in S5 order.
 KERNEL = $(filter-out src/m1/parser.c src/m1/tokens.c,$(KERNEL_INPUTS))
@@ -124,7 +129,7 @@ KH = src/front/ast.h src/front/base.h src/front/front.h src/front/lexer.h \
      src/launch/launch.h src/launch/internal.h src/launch/platform.h \
      src/run/hash.h src/run/form.h src/run/steps.h src/run/public.h src/run/scalar.h \
      src/run/command.h src/run/private.h src/stark/field.h src/stark/internal.h src/stark/proof.h \
-     src/run/proof.h src/ligero/internal.h src/ligero/proof.h
+     src/run/proof.h src/ligero/internal.h src/ligero/proof.h src/agent/agent.h src/agent/rpc.h
 DRIVER = src/kernel/main.c $(KERNEL) build/prelude.c
 MEMORY_TEST = test/m0-memory.c $(filter-out src/front/base.c src/kernel/main.c,$(DRIVER))
 KFLAGS = -DWARRANT_KERNEL -Ibuild/sqlite
@@ -137,7 +142,7 @@ INPUTS = Makefile PIN LICENSE-APACHE LICENSE-MIT docs/TRUST.md docs/REPLAY.md do
          docs/MEMORY.md memory/layout.c memory/layout.txt $(BLOCK_LIB) $(HEAP_LIB) \
          docs/TRACE.md $(TRACE_LIB) docs/C11.md $(C11_LIB) docs/WASM.md $(S9_BASE) $(S9_LIB) \
          docs/EXECUTION.md docs/STARK.md docs/SECURITY.md $(S10_LIB) \
-         docs/LIGERO.md $(S11_LIB)
+         docs/LIGERO.md $(S11_LIB) docs/AGENT.md $(S12_LIB)
 
 .PHONY: build check check-clang check-host check-profile profile-run check-pins check-dim check-memory check-m0 kit kit-run clean
 .PHONY: check-sqlite check-store r3 check-s4 check-m1 check-m2 check-m3
@@ -210,6 +215,7 @@ check-clang: build/domain.c build/prelude.c build/inputs.c check-sqlite
 		test/s10-machine.c test/s10-public.c test/s10-protocol.c test/s10-fri.c
 	$(CC) $(CLANG_FLAGS) -DTEST_LIGERO test/s10.c test/s11-protocol.c \
 		test/s11-oracle.c test/s11-entropy.c test/s11-trace.c
+	$(CC) $(CLANG_FLAGS) -Ibuild/sqlite test/s12.c
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) $(DRIVER)
 	$(CC) $(CLANG_FLAGS) $(KFLAGS) test/s3.c test/s3-crash.c
 	$(CC) $(CLANG_FLAGS) test/m0-limits.c test/m0-digest.c test/m0.c
@@ -367,7 +373,7 @@ check-m7: check-pins check-profile
 
 # Pin cases independently of the records they produce. The checker
 # inventory includes this Makefile. The case manifest excludes it.
-CORPUS_V1 = bd3d6ac2fca15945a3996a86a12d1a5cd8eef4e7f1c60a2364b7ee8f364caec1
+CORPUS_V1 = b08d58db47a360751c49982bda8881c87e8d8d18f13e493aee61208c82f94b73
 .PHONY: check-corpus-pins check-corpus
 check-corpus-pins:
 	printf '%s  corpus/v1.sha256\n' $(CORPUS_V1) | shasum -a 256 -c --quiet -
@@ -403,6 +409,14 @@ build/s11/checked.lang: build/s10/checked.lang $(S11_LIB) Makefile
 	mv $@.new $@
 
 s11: build/s11/checked.lang
+
+.PHONY: s12 check-s12
+build/s12/checked.lang: $(S12_LIB) Makefile
+	mkdir -p build/s12
+	cat $(filter %.lang,$^) > $@.new
+	mv $@.new $@
+
+s12: build/s12/checked.lang
 
 check-s9: check-host check-pins s9
 	$(TCC) $(CFLAGS) -o build/test-native test/s9-native.c
@@ -453,7 +467,22 @@ check-s11: check-s10 s11
 	build/test-s11
 	cmp build/s10/receipts build/s11/receipts
 
-check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 check-s10 check-s11 kit
+check-s12: check-host check-pins check-profile r3 s11 s12
+	$(TCC) $(CFLAGS) -Ibuild/sqlite -o build/test-s12 test/s12.c build/sqlite/sqlite3.o
+	build/test-s12
+
+# Separate measurement on the trusted examples in study/. Requires the
+# pinned offline tokenizer, Python and rustc. Never part of make check.
+.PHONY: check-study
+check-study: build/langc
+	shasum -a 256 -c --quiet study/inputs.sha256
+	mkdir -p build/study
+	$(CC) $(CLANG_FLAGS) study/client.c
+	$(TCC) $(CFLAGS) -o build/test-study study/client.c
+	build/test-study
+	cmp study/results.tsv build/study/results.tsv
+
+check: check-corpus-pins check-clang check-profile check-m0 check-store check-s4 check-m1 check-m2 check-m3 check-m4 check-m5 check-m6 check-m7 check-corpus check-s9 check-s10 check-s11 check-s12 kit
 
 clean:
 	rm -rf build

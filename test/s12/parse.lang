@@ -1,0 +1,2 @@
+def a := b0
+def b : Bit :=

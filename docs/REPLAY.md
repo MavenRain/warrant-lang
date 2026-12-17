@@ -16,11 +16,44 @@ hash, test result or saved conversion cannot stand in for a goal or
 proof record. Store operations check the local release pins before
 opening SQLite. Offline proof replay reads no database.
 
-S11 changes the rule inventory and embedded input digest. All M0,
-R3, M1 through M7, S9 and S10 goal pins are unchanged. The theorem
+S12 changes the rule inventory and embedded input digest. All M0,
+R3, M1 through M7, S9, S10 and S11 goal pins are unchanged. The theorem
 identity includes the rule inventory. Use fresh records with the
 independent goals. A record from another release is stale even if
 the statement agrees.
+
+## Agent records
+
+Run `make s12`. Review the [three local models](../proofs/s12).
+In each fresh checkout derive `pinnedReplay`, `checkedPrefix` and
+`firstObligation` independently with
+`build/langc goal build/s12/checked.lang NAME`. Compare the complete
+lines with [the three pins](../kernel/goals/s12). Replay their ordinary
+records as for M0. Require `search=0`.
+
+Also replay the [proposed proof](AGENT.md#carry-pins) on the same M1
+goal as the built-in carry proof. Read the peer record only after
+deriving that goal. Keep the original C source name, the local pin
+and a local copy of the proposal. Change only the record argument.
+
+```text
+build/langc c-replay profiles/carry.c --proof examples/agent/carry.lang --expect kernel/goals/m1/carryLaw.goal --offline OTHER/build/s12/proposal.record
+```
+
+The proposal route adds a `proposal SHA256` line after the profile
+line, before the limits. It binds the exact declaration bytes.
+The submission digest covers the new program. Its final text includes
+the new declaration in place of the original and its later clients.
+The goal, assumptions and theorem match the ordinary carry route
+within the release. The proof, checked program and dependencies
+distinguish the two routes. Compare each complete answer with the
+matching local answer. A different proof file, an ordinary record
+or any changed record byte fails. No search or fallback is available.
+
+The [stdio tools](AGENT.md#local-mcp) read the same records as strings.
+Use the complete returned text including the last LF. The
+[client](../test/s12-mcp.h) compares the transport record and receipt
+byte for byte with the file workflow. Repeat in each checked export.
 
 ## Execution records
 

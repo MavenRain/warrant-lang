@@ -54,6 +54,9 @@ zero-knowledge proofs of executions without lattice assumptions.
 
 | Task | Use | Example |
 |---|---|---|
+| Format a declaration or diagnose a failed proof | [Local agent tools](docs/AGENT.md) | Print the canonical text and locate the first failed endpoint with `check --json`. |
+| Check a proposed proof against a specific C source | [Carry job](#check-a-proposed-carry-proof) | Supply a typed declaration, pin the source and profile, then replay offline. |
+| Use a local agent client | [Skill](SKILL.md) or [MCP over stdio](docs/AGENT.md#local-mcp) | Look up the carry pins, check a proof and explain the first failure. |
 | Replay a proof today | This checkout | Check the sum and carry of a one-bit adder together. |
 | Check a history summary | This checkout | Parity survives adding a prefix and a suffix. Exact count distinguishes zero events from two. |
 | Change a checked definition | This checkout | Query its callers, try an edit and retrieve the failing obligation by key. |
@@ -104,7 +107,7 @@ make check-m6
 make check-m7
 make check-corpus
 make check-s9
-make check-s10 check-s11
+make check-s10 check-s11 check-s12
 make check
 ```
 
@@ -139,6 +142,28 @@ The compiler checks every export on all unsigned 64-bit inputs.
 The original uncapped addition
 in `examples/entries.lang` is refused by M0. The separate S1 comparison
 still tests the old kit's matching traps.
+
+## Check a proposed carry proof
+
+After the build and profile checks, compare the source digest and
+derived goal with the [independent pins](docs/AGENT.md#carry-pins).
+The proposed declaration uses the checked C translation as its context.
+
+```text
+build/langc fmt --check examples/agent/carry.lang
+build/langc check --json examples/agent/step.lang
+shasum -a 256 profiles/carry.c
+build/langc c-goal profiles/carry.c carryLaw
+build/langc c-prove profiles/carry.c --proof examples/agent/carry.lang --expect kernel/goals/m1/carryLaw.goal -o build/agent.record
+build/langc c-replay profiles/carry.c --proof examples/agent/carry.lang --expect kernel/goals/m1/carryLaw.goal --offline build/agent.record
+build/langc mcp < examples/agent/lookup.jsonl
+```
+
+Expect two checked definitions and one law for `step.lang`.
+The proof and replay answers should agree in full, with `search=0`.
+The last command checks the same pins in a local tool session.
+Try a [failing proof](SKILL.md#3-check-the-local-pins-and-try-a-proposal)
+or inspect the [four-task token comparison](study/README.md).
 
 ## Inspect a guard and a loop
 

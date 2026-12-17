@@ -1,0 +1,2 @@
+def carryLaw : Bit := b0
+def illicit : Bit := b0

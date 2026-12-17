@@ -175,7 +175,7 @@ static int parse_budget(const char *s) {
 }
 
 static int reserved_flag(const char *s) {
-  return !strcmp(s,"--spec") || !strcmp(s,"--cert") || !strcmp(s,"--expect") ||
+  return !strcmp(s,"--spec") || !strcmp(s,"--cert") || !strcmp(s,"--proof") || !strcmp(s,"--expect") ||
          !strcmp(s,"--offline") || !strcmp(s,"-o");
 }
 
@@ -210,7 +210,11 @@ static int build_invocation(Execution *e, int n, char **args, char **v) {
   int sidecar=!strncmp(e->command,"flow-",5) || !strncmp(e->command,"mem-",4) ||
               !strncmp(e->command,"trace-",6) || !strncmp(e->command,"c11-",4);
   int first=2;
-  if (n>=3 && (!strcmp(args[2],"--spec") || !strcmp(args[2],"--cert"))) {
+  if (n>=3 && !strcmp(args[2],"--proof")) {
+    if ((strcmp(e->command,"c-prove") && strcmp(e->command,"c-replay")) || n<4)
+      return 0;
+    first=4;
+  } else if (n>=3 && (!strcmp(args[2],"--spec") || !strcmp(args[2],"--cert"))) {
     if (!sidecar || (!strcmp(args[2],"--cert") && strncmp(e->command,"c11-",4)) || n<4)
       return 0;
     first=4;
@@ -255,7 +259,7 @@ static void record_arguments(Execution *e, int n, char **args) {
     note(e,"argument ");
     hex_data(e,args[i],strlen(args[i]));
     note(e,"\n");
-    if (!strcmp(args[i],"--spec") || !strcmp(args[i],"--cert") ||
+    if (!strcmp(args[i],"--spec") || !strcmp(args[i],"--cert") || !strcmp(args[i],"--proof") ||
         !strcmp(args[i],"--expect") || !strcmp(args[i],"--offline"))
       ++i;
   }

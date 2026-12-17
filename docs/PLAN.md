@@ -321,6 +321,11 @@ Start with a concrete job. Given a pinned C source digest, profile and
 carry claim, check a proposed proof against that claim and explain the
 first unmet obligation. Keep local offline replay of warrants.
 
+S12 provides this job [locally](AGENT.md#carry-pins). Use the
+[Skill](../SKILL.md), [stdio tools](AGENT.md#local-mcp) and
+[measurement procedure](../study/README.md). The publication,
+discovery and payment items below remain outside this local release.
+
 - Give each operation one canonical form. Check `langc fmt` for
   idempotence and round trips. Have `langc check --json` report spans,
   fix hints and counts for `parsed`, `typed` and `laws_discharged`.

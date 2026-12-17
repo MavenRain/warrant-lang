@@ -1,6 +1,6 @@
 # warrant-lang specification
 
-S11, 2026-12-16. The S1 decisions stand. Statements about the kit
+S12. The S1 decisions stand. Statements about the kit
 describe the [baseline](probe/CAPABILITY.md). See the
 [trust inventory](docs/TRUST.md) for the current checker.
 
@@ -683,7 +683,8 @@ release.
 | S8 | M6, M7 | Compare effects, then replay the supported sequential C11 corpus offline in a clean workspace. |
 | S9 | Outside C gates | Validate the Wasm executable, its bounds and correspondence. |
 | S10, S11 | Outside C gates | Prove the same runs with STARK and FRI, then Ligero. |
-| S12, S13 | Outside C gates | Local agent tools and measurements first. Discovery and the job in O8 require later approval. |
+| S12 | Outside C gates | Local checks, stdio tools and the separate token study. |
+| S13 | Outside C gates | Discovery and any external version of the job in O8 require later approval. |
 
 For [R9](docs/PLAN.md#9-agent-adoption-discovery-and-funding-r9), give
 each operation one canonical form. Test round trips and idempotence
@@ -692,7 +693,14 @@ and `laws_discharged` in `langc check --json`. Provide three to five
 graded Skill examples and a local TinyCC `langc mcp`. Compare tokens,
 retries and correct results on the same tasks in warrant-lang,
 Python and Rust.
-Keep local checking available. O8 selects a later job only.
+Keep local checking available. O8 selects a later priced job only.
+The [S12 implementation](docs/AGENT.md) accepts a proposed Warrant
+declaration against the existing carry goal. It preserves the
+M1 source contract, separate checker and launcher pins and both
+execution protocols. The original proof is unavailable to the
+replacement. A format or plain check never issues a C verdict.
+See the [replay instructions](docs/REPLAY.md#agent-records) and
+[measurement inputs](study/functions.tsv).
 
 **2026-12-14, S5.** M1 covers the unsigned source fragment and
 carry theorem. S4's R3 structures retain their original gates.

@@ -1,0 +1,9 @@
+-- A complete parse followed by a value, a law and a failed check.
+-- Count no failed declaration. The complete route checks one more law.
+def checkedPrefix : (Count : Type 0) -> (next : Count -> Count) ->
+  (p t l : Count) ->
+  Path (Prod (CheckCounts Count) (CheckCounts Count))
+    (prefixAndComplete Count next (pair p (pair t l)))
+    (pair (pair (next (next (next p))) (pair (next (next t)) (next l)))
+          (pair (next (next (next p))) (pair (next (next (next t))) (next (next l))))) :=
+  fun Count next p t l => refl

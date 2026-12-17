@@ -80,6 +80,10 @@ struct Kernel {
   unsigned conversions, conversion_limit;
   const char *goal_file, *spec_file;
   DeclList decls;
+  TokenList tokens;
+  int json;
+  int local;
+  const Decl *proposal;
   Definition *defs;
   size_t done;
   size_t prelude_count;

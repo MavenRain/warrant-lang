@@ -1,0 +1,1 @@
+def carryLaw : (a : U64) -> (b : U64) -> Path (Prod U64 U64) (pair (eval after a b) (eval before a b)) (pair (carryBit a b) (carryBit a b)) := fun a b (i : I) => both64 a b @ i

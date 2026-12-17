@@ -30,7 +30,23 @@ typedef struct {
   const char *code;
   char def[64];
   char msg[512];
+#ifdef WARRANT_KERNEL
+  int line, col, end_col;
+#endif
 } Diag;
+
+/* All tokens are single line. At EOF the half-open span is empty. */
+#ifdef WARRANT_KERNEL
+static inline void diag_span(Diag *d, int line, int col, size_t len) {
+  if (!d->set) {
+    d->line=line;
+    d->col=col;
+    d->end_col=col+(int)len;
+  }
+}
+#else
+#define diag_span(d,line,col,len) ((void)0)
+#endif
 
 void diag_init(Diag *diag);
 /* Records the failure and returns 0, so a caller can write

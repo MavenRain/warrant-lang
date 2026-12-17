@@ -1,0 +1,6 @@
+def countedFailure : (Count : Type 0) -> (next : Count -> Count) ->
+  (p t l : Count) ->
+  Path (CheckCounts Count)
+    (first (prefixAndComplete Count next (pair p (pair t l))))
+    (pair (next (next (next p))) (pair (next (next (next t))) (next (next l)))) :=
+  fun Count next p t l => refl

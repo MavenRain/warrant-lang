@@ -33,6 +33,7 @@ make check-corpus-pins
 make check-corpus
 make check-s9
 make check-s10 check-s11
+make check-s12
 make check
 ```
 
@@ -150,7 +151,7 @@ connect, writes one source byte, and holds the stream open. After
 and absence of a record. `OPEN TIMEOUT` is the driver's classification
 of this interrupted run. No theorem is inferred from a timeout.
 
-[The content list](../corpus/v1.sha256) pins 1,100 files under
+[The content list](../corpus/v1.sha256) pins 1,126 files under
 `corpus`, `domain`, `examples`, `formers`, `kernel/goals`, `memory`,
 `probe`, `profiles`, `proofs` and `test`, excluding the list itself.
 This covers the exact mutation drivers and their starting inputs
@@ -171,9 +172,10 @@ Then review [the checker lock](REPLAY.md#changing-the-release)
 separately. No test refreshes a pin. The direct cases supplement
 the complete [per-stage suites](VALIDATION.md). In particular the
 104 finite R3 records have a separate test driver and offline gate.
-The release exchange covers 232 records per direction, with 231
-proved routes and one checked counterexample. There are fewer
-distinct statements because each scan has two derivations. Keep
+The release exchange covers 236 records per direction, with 235
+proved routes and one checked counterexample. The three S12 laws
+and the carry proposal extend the 232 earlier routes. Each scan
+and the carry statement have two derivations. Keep
 the two temporary store revision controls separate. Use matching
 relative paths when comparing those changed-source records.
 
@@ -188,10 +190,10 @@ prefix and compression metadata. Do not include a Git directory,
 local builds, databases, logs or offered records.
 
 ```text
-git -c tar.umask=0022 archive --format=tar --mtime=2000-01-01T00:00:00Z --prefix=warrant-s11/ --output=OUT/warrant-s11.tar TREE
-gzip -n -9 -c OUT/warrant-s11.tar > OUT/warrant-s11.tar.gz
-shasum -a 256 OUT/warrant-s11.tar.gz
-tar -xzf OUT/warrant-s11.tar.gz -C OUT
+git -c tar.umask=0022 archive --format=tar --mtime=2000-01-01T00:00:00Z --prefix=warrant-s12/ --output=OUT/warrant-s12.tar TREE
+gzip -n -9 -c OUT/warrant-s12.tar > OUT/warrant-s12.tar.gz
+shasum -a 256 OUT/warrant-s12.tar.gz
+tar -xzf OUT/warrant-s12.tar.gz -C OUT
 ```
 
 Repeat in a second fresh directory and compare archive bytes.
@@ -213,15 +215,18 @@ names and preprocessing evidence stay stable.
    enumerates the direct proof calls. Append `-o RECORD` to a
    proof invocation to keep its result. Use the checked witness
    row too. Include the [R3 records](REPLAY.md#r3-records),
-   [18 S9 records](REPLAY.md#checked-wasm-records) and
-   [eight S10 and seven S11 records](REPLAY.md#execution-records). Check the
+   [18 S9 records](REPLAY.md#checked-wasm-records),
+   [eight S10 and seven S11 records](REPLAY.md#execution-records)
+   and [four S12 routes](REPLAY.md#agent-records). Check the
    [example lock](../kernel/S9.sha256) in both directories.
 3. In the receiving directory keep the local input paths and
    `--expect` pin. Replace `prove` by `replay` in the operation and
    `-o RECORD` by `--offline OTHER_RECORD`. Use the receiving
    checker. Require `search=0`. Compare the complete record bytes
    and all theorem, goal, assumption and dependency identities.
-   Repeat in the opposite direction.
+   Preserve the proposal bytes for the extra carry route. Repeat
+   in the opposite direction. Compare the [Skill](../SKILL.md) examples,
+   structured check results and local tool transcripts too.
 4. Separately [exchange execution proofs](REPLAY.md#execution-records)
    for STARK and Ligero both ways. Compare the public statements and receipts.
    Keep each set of randomized proofs with its own measurements.

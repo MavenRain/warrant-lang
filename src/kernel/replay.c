@@ -11,6 +11,7 @@
 #include "kernel/digest.h"
 #include "kernel/entry.h"
 #include "kernel/replay.h"
+#include "agent/agent.h"
 
 /* Generated with the same byte-preserving encoder as the prelude. */
 #define domain_source build_inputs
@@ -58,7 +59,7 @@ static void stale(Kernel *k, const char *what) {
 static void read_input(Buffer *b, const char *path, int annotations) {
   Kernel *k=b->k;
   FILE *f;
-  if (k->execution) {
+  if (k->execution || k->local) {
     int fd=open(path,O_RDONLY|O_NONBLOCK);
     struct stat info;
     if (fd<0 || fstat(fd,&info) || !S_ISREG(info.st_mode) ||
@@ -171,6 +172,7 @@ static void header(Buffer *b, const Replay *r) {
          r->source,r->name,r->expected);
   format(b,"checker %s\ninputs %s\nrules %s\nprelude %s\n",r->checker,r->inputs,r->rules,r->prelude);
   format(b,"profile darwin-arm64-c11 %s\n",r->profile);
+  if (r->proposal) format(b,"proposal %s\n",r->spec_hash);
   if (r->flow || r->memory || r->trace || r->c11)
     format(b,"annotations %s\n",r->spec_file ? r->spec_hash : "none");
   format(b,"limits search=0 check=%u conversions=%u depth=%u arena_mb=%u source_bytes=%lu "
@@ -182,7 +184,7 @@ static void header(Buffer *b, const Replay *r) {
 void preflight(Kernel *k, Replay *r) {
   inventory(k,r);
   hash(k,k->source,k->source_len,r->source);
-  if (r->spec_file) {
+  if (r->spec_file && !r->proposal) {
     const char *source_file=k->file;
     k->file=r->spec_file;
     Buffer input=buffer(k,32768);
@@ -207,9 +209,23 @@ void preflight(Kernel *k, Replay *r) {
   r->name=g.p;
   memcpy(r->expected,space+1,64);
   r->expected[64]=0;
+  if (r->proposal || r->agent) check_pins(k,r);
+  if (r->proposal) {
+    const char *file=k->file;
+    k->file=r->spec_file;
+    Buffer input=buffer(k,PROOF_LIMIT);
+    if (r->agent) format(&input,"%s",r->agent->proof);
+    else read_input(&input,r->spec_file,1);
+    if (!input.n) refuse(k,"MISSING_PROOF","empty proposal");
+    if (memchr(input.p,0,input.n)) refuse(k,"PROPOSAL","binary proposal");
+    hash(k,input.p,input.n,r->spec_hash);
+    r->proof_input=input.p;
+    k->file=file;
+  }
   if (r->offline) {
     Buffer record=buffer(k,RECORD_MAX), prefix=buffer(k,FIELD_MAX*2);
-    read_pin(&record,r->record_file);
+    if (r->agent) format(&record,"%s",r->agent->record);
+    else read_pin(&record,r->record_file);
     header(&prefix,r);
     if (record.n<prefix.n || memcmp(record.p,prefix.p,prefix.n))
       stale(k,"source, goal, build or limits changed");
@@ -364,27 +380,35 @@ void certify(Kernel *k, Replay *r) {
   }
   if (r->offline) {
     if (!equal(&tmp,r->original,r->length)) stale(k,"evidence differs from reconstruction");
+  } else if (r->agent) {
+    if (tmp.n>AGENT_RECORD_LIMIT) refuse(k,"CHECK_LIMIT","local record exceeds 512 KiB");
+    r->saved=tmp.p;
   } else if (!k->execution) {
     publish_file(k,r->record_file,tmp.p,tmp.n);
   } else {
     r->original=tmp.p;
     r->length=tmp.n;
   }
+  const char *answer=r->counterexample
+    ? "REFUTED carryEquivalent witness=%s inputs=0,0 outputs=1,0 "
+      "theorem=%s goal=%s assumptions=%s dependencies=%s\n"
+    : "PROVED %s theorem=%s goal=%s assumptions=%s dependencies=%s\n";
+  if (r->agent) {
+    if (r->agent->lookup) r->agent->type=format_type(k,d->type);
+    size_t cap=sizeof r->agent->identity;
+    int n=snprintf(r->agent->identity,cap,answer,d->name,theorem,goal,assumptions,deps);
+    if (n<0 || (size_t)n>=cap) refuse(k,"CHECK_LIMIT","local receipt too long");
+    return;
+  }
   fprintf(stderr,"measured name=%s span=%d:%d-%d:%d source_bytes=%lu proof_bytes=%lu "
           "record_bytes=%lu steps=%u conversions=%u arena_bytes=%lu search=0\n",
           d->name,d->line,d->col,d->end_line,d->end_col,(unsigned long)k->source_len,
           (unsigned long)d->body_bytes,(unsigned long)tmp.n,k->budget-k->fuel,
           k->conversions,(unsigned long)k->arena.used_bytes);
-  if (r->counterexample)
-    printf("REFUTED carryEquivalent witness=%s inputs=0,0 outputs=1,0 "
-           "theorem=%s goal=%s assumptions=%s dependencies=%s\n",
-           d->name,theorem,goal,assumptions,deps);
-  else
-    printf("PROVED %s theorem=%s goal=%s assumptions=%s dependencies=%s\n",
-           d->name,theorem,goal,assumptions,deps);
+  printf(answer,d->name,theorem,goal,assumptions,deps);
 }
 
-int verdict(const Kernel *k) {
+const char *failure_status(const Kernel *k) {
   const char *code=k->diag.set ? k->diag.code : "CHECK_INTERNAL";
   const char *result="INVALID";
   if (!strcmp(code,"IO") || !strcmp(code,"CHECK_INTERNAL") || !strcmp(code,"HOST_MEMORY"))
@@ -404,6 +428,12 @@ int verdict(const Kernel *k) {
            !strcmp(code,"REFUSE_PROOF") || !strcmp(code,"REFUSE_REC") ||
            !strcmp(code,"CHECK_ARITY") || !strcmp(code,"IO_SIZE"))
     result="UNSUPPORTED";
+  return result;
+}
+
+int verdict(const Kernel *k) {
+  const char *code=k->diag.set ? k->diag.code : "CHECK_INTERNAL";
+  const char *result=failure_status(k);
   printf("%s %s\n",result,code);
   fprintf(stderr,"measured steps=%u conversions=%u arena_bytes=%lu search=0\n",
           k->budget-k->fuel,k->conversions,(unsigned long)k->arena.used_bytes);

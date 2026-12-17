@@ -1,0 +1,6 @@
+def reflexive : Bit -> Type 0 := fun b => Path Bit b b
+def atLeft : reflexive b0 := refl
+def alias := reflexive
+def atRight : alias b1 := refl
+def kit := pair atLeft atRight
+def pointwise : (b : Bit) -> reflexive b := fun b => refl

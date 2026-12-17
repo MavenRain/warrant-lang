@@ -1,0 +1,7 @@
+-- A comment on a definition.
+def delta : (x y : Bit) -> Sigma (u : Bit) (Path Bit u u)
+ := fun x => fun y => (pack x (refl))
+-- Preserve this comment too.
+def inner:Nat:=0007
+def lineAt:(A:Type 0)->(x:A)->(p:Path A x x)->(i j:I)->A:=
+ fun A x p i j => (p @ (i /\ (j \/ i)))

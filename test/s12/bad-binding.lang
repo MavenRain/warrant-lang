@@ -1,0 +1,4 @@
+def wrongPeer : (Claim E : Type 0) -> (goal other : Claim) ->
+  (read : E -> Claim) -> (x : BoundProof Claim E read goal) ->
+  Path Claim (read (witness x)) other :=
+  fun Claim E goal other read x i => payload x @ i

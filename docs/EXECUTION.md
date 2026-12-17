@@ -108,11 +108,23 @@ The corresponding `c-`, `flow-`, `mem-`, `trace-` and `c11-`
 operations for eval, goal, prove and replay take the ordinary arguments
 of the selected evaluator or checker. Use its normal sidecar position
 immediately after FILE (`--spec FILE` for flow, memory, trace or C11,
-or `--cert FILE` for C11). A nested prove holds its record in memory.
+`--cert FILE` for C11 or `--proof FILE` for the pinned M1
+[carry proposal](AGENT.md#carry-pins) on `c-prove` and `c-replay`).
+A nested prove holds its record in memory.
 No nested output option is allowed. The driver never executes submitted
 C. File management, store queries, search, export, import inspection and
 build tools are outside the relation. Machine inputs they produce enter
-by value. The run commands never use a database or search.
+by value. The run commands never use a database or search. The
+formatter, JSON display and local MCP transport have no run command.
+Bind the underlying public check or replay instead. For example,
+after checking the proposal use a fresh statement destination.
+
+```text
+build/langc run-goal -o build/agent.run c-replay profiles/carry.c --proof examples/agent/carry.lang --expect kernel/goals/m1/carryLaw.goal --offline build/agent.record
+```
+
+Use the same invocation after both proof commands and both verifier
+commands. Here the proposal text, record and response are public.
 
 * Use the shortest unsigned decimal. N for `--rows` is a power of two
   from 1,024 through 32,768. Omission selects the smallest allowed
@@ -167,7 +179,7 @@ selects one protocol and requires its versioned proof header.
 3. For a public checker, hex encode each non-file operand after the
    source, including option names. Bind each file at consumption.
    In particular include the independent goal name and identity,
-   record length and digest, specification or certificate digest,
+   record length and digest, specification, certificate or proposal digest,
    contract and binding identities where applicable. Include the
    checked response verbatim with its byte count, exit, diagnostic
    code if present, budget, work counters, declaration count and
@@ -180,7 +192,7 @@ selects one protocol and requires its versioned proof header.
    and term counts and the literal `end` line. A length field counts
    bytes, including any LF within the counted response. Warrant `.lang`
    source paths and auxiliary artifact paths (`--expect`, `--module`,
-   `--input`, `--cert`, `--offline`, and statement or proof output paths)
+   `--input`, `--cert`, `--proof`, `--offline`, and statement or proof output paths)
    can change without changing a statement. C commands (`c-`, `flow-`,
    `mem-`, `trace-` and `c11-`) bind the submitted C source path and any
    `--spec` sidecar path inside `binding` and require the same relative

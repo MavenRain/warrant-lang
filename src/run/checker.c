@@ -12,9 +12,9 @@ void observe_step(Kernel *k, StepKind kind, uint64_t detail) {
    Preserve sidecars, evidence and expected statements by value. */
 static int bind_replay(Execution *e, const Replay *r) {
   if (r->spec_file) {
-    const char *input=r->certificate ? r->proof_input : r->spec;
+    const char *input=r->certificate || r->proposal ? r->proof_input : r->spec;
     if (!input) return 0;
-    stamp(e,r->certificate ? "certificate" : "specification",
+    stamp(e,r->proposal ? "proposal" : r->certificate ? "certificate" : "specification",
           run_hash(input,(uint32_t)strlen(input)));
   }
   if (r->goal_file) {

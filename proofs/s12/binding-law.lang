@@ -1,0 +1,10 @@
+-- The two proof objects may differ. Both carry evidence for the
+-- receiver's chosen statement, even when their types differ.
+def pinnedReplay : (Claim Local Peer : Type 0) -> (goal : Claim) ->
+  (readLocal : Local -> Claim) -> (readPeer : Peer -> Claim) ->
+  (x : BoundProof Claim Local readLocal goal) ->
+  (y : BoundProof Claim Peer readPeer goal) ->
+  Path (Prod Claim Claim)
+    (pair (readLocal (witness x)) (readPeer (witness y))) (pair goal goal) :=
+  fun Claim Local Peer goal readLocal readPeer x y i =>
+    pair (payload x @ i) (payload y @ i)

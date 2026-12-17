@@ -646,7 +646,8 @@ void program(Kernel *k) {
   k->defs = allocate(k,(1+k->decls.count)*sizeof *k->defs);
   for (; k->done < k->decls.count; k->done++) {
     Decl *d = &k->decls.items[k->done];
-    k->file = d->origin == ORIGIN_DOMAIN ? "kernel/prelude.lang" : input;
+    k->file = d->origin == ORIGIN_DOMAIN ? "kernel/prelude.lang" :
+              d==k->proposal ? k->spec_file : input;
     k->name=d->name;
     k->site=decl_site(k,d);
     for (size_t i = 0; i < k->done; i++)

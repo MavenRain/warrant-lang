@@ -1,5 +1,37 @@
 # Validation
 
+## S12
+
+Use two fresh exports and the [package procedure](RELEASE.md). Keep
+the complete S11 campaign below. Verify both inventories before using
+the checker. Derive the 232 inherited pins plus the three [new
+statements](../kernel/goals/s12) from their local sources. Check both
+scan certificates and the alternate client too. Use the independent M1
+pin for both carry routes.
+
+Run `make check-s12` and repeat it under `make check`. The
+[C client](../test/s12.c) runs the local TinyCC checker in child
+processes. It tests these boundaries.
+
+| Check | Expected result |
+|---|---|
+| Models | Each law fails without its dependency. Complete all three, replay offline and reject the peer, count and first-error mutations. |
+| Printer | Require a byte-stable second print, unchanged goal digests and preserved comments. Keep a type error failing. Refuse syntax, depth and size violations without partial text. |
+| JSON | Parse answers independently with the pinned SQLite JSON reader. Check token spans, hints, the completed prefix, applied aliases, inferred laws, a pair of proofs and a bare proposition. |
+| Carry | Check the alternative proof, then replay with the exact source, profile and goal. Refuse a wrong type, an extra declaration, an incorrect proof, an open hole, stale inputs, altered or truncated evidence and output aliases. Check 32768 bytes and one byte over. |
+| [MCP](../test/s12-mcp.h) | Compare the file and stdio receipts, proposal bytes and counterexample. Test initialization, tool schemas, silent notifications, malformed text, duplicate keys, pins, IDs, message and nesting bounds, frame recovery and EOF. |
+
+Repeat [the Skill](../SKILL.md) and the [separate study](../study/README.md).
+Compare all tool transcripts across fresh builds. Keep all generated
+answers, keys, logs, databases, binaries and proof artifacts out of the
+index. Exchange 236 records in each direction with zero search. Require
+235 proved routes and one refutation. Keep both store revisions apart.
+Derive a common execution statement locally for each replay. Prove it
+under STARK and Ligero and check the peer proof in both directions.
+Retain the two launcher states, 53 offline cases, public refusals and
+the six row bounds. Compare complete receipts and deterministic
+products independently of fresh proof randomness.
+
 ## S11, 2026-12-16
 
 Run the [release procedure](RELEASE.md) on two independent exports.

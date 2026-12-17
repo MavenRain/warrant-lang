@@ -1,4 +1,4 @@
-# Working on warrant-lang at S11
+# Working on warrant-lang at S12
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -42,7 +42,19 @@ versions and the [kit guide](docs/host/README.md) for background.
 | `make check-s10` | Check eight goals, refusals, arithmetic and protocol controls and 53 offline execution proofs. |
 | `make s11` | Assemble the Ligero laws after the complete S10 model. |
 | `make check-s11` | Include the S10 gate, check seven goals, 15 refusals, an independent sender and both protocols on the same 53 cases. |
+| `make s12` | Assemble the three independent local agent laws. |
+| `make check-s12` | Check formatting, JSON diagnostics, the pinned carry job, offline replay and the local MCP client. |
+| `make check-study` | Run the [separate comparison](study/README.md) with its pinned tokenizer and trusted examples. |
 | `make check` | Also check C warnings and the S1 kit. Run before handoff. |
+
+Use [the Skill](SKILL.md) for worked examples. Print Warrant source
+with `build/langc fmt FILE`. Review output before replacing source.
+For a failed check read the first diagnostic and the completed prefix
+from `build/langc check --json FILE`. A plain check cannot establish a
+C claim. For that job compare the [pins](docs/AGENT.md#carry-pins)
+independently. Use `--proof` on both `c-prove` and `c-replay`.
+Keep untrusted inputs out of the separate study. Never expose the local
+stdio process on a network.
 
 Write paths and refusal cases first. Run the checker and verify the
 intended failure. Use one outer Path over precise domain types for

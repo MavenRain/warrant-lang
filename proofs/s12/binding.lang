@@ -1,0 +1,3 @@
+-- Evidence and its binding travel together. The receiver supplies goal.
+def BoundProof : (Claim E : Type 0) -> (E -> Claim) -> Claim -> Type 0 :=
+  fun Claim E read goal => Sigma (e : E) (Path Claim (read e) goal)

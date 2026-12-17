@@ -1,0 +1,27 @@
+-- Progress is ordered as parsed, typed and discharged.
+def CheckCounts : Type 0 -> Type 0 :=
+  fun Count => Prod Count (Prod Count Count)
+
+def parsedOne : (C : Type 0) -> (C -> C) -> CheckCounts C -> CheckCounts C :=
+  fun C next state => pair (next (first state)) (second state)
+
+def checkedValue : (C : Type 0) -> (C -> C) -> CheckCounts C -> CheckCounts C :=
+  fun C next state =>
+    pair (first state) (pair (next (first (second state))) (second (second state)))
+
+def countedLaw : (C : Type 0) -> (C -> C) -> CheckCounts C -> CheckCounts C :=
+  fun C next state =>
+    pair (first state) (pair (first (second state)) (next (second (second state))))
+
+def checkedLaw : (C : Type 0) -> (C -> C) -> CheckCounts C -> CheckCounts C :=
+  fun C next state => countedLaw C next (checkedValue C next state)
+
+def bothOutcomes : (C : Type 0) -> (C -> C) -> CheckCounts C ->
+  Prod (CheckCounts C) (CheckCounts C) :=
+  fun C next prefix => pair prefix (checkedLaw C next prefix)
+
+def prefixAndComplete : (C : Type 0) -> (C -> C) -> CheckCounts C ->
+  Prod (CheckCounts C) (CheckCounts C) :=
+  fun C next state => bothOutcomes C next
+    (checkedLaw C next (checkedValue C next
+      (parsedOne C next (parsedOne C next (parsedOne C next state)))))

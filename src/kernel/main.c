@@ -17,6 +17,7 @@
 #include "c11/c11.h"
 #include "store/store.h"
 #include "run/command.h"
+#include "agent/agent.h"
 
 static int aliases(const struct stat *out, const char *path) {
   struct stat in;
@@ -93,24 +94,35 @@ static void read_source(Kernel *k, int regular_only) {
     if (fclose(f) || failed) refuse(k,"IO","cannot read program");
     if (n > SOURCE_MAX_BYTES) refuse(k,"IO_SIZE","file exceeds 1 MiB");
   }
-  if (memchr(buf,0,n)) refuse(k,"LEX_CHAR","embedded NUL");
+  const char *nul=memchr(buf,0,n);
+  if (nul) {
+    int line=1,col=1;
+    for (const char *p=buf;p<nul;p++) {
+      if (*p=='\n') { ++line; col=1; }
+      else ++col;
+    }
+    diag_span(&k->diag,line,col,1);
+    refuse(k,"LEX_CHAR","embedded NUL");
+  }
   k->source = buf;
   k->source_len = n;
 }
 
-static void check_program(Kernel *k) {
+static void parse_program(Kernel *k, const Replay *r) {
   TokenList tokens;
   const char *prelude = "kernel/prelude.lang";
   if (!lex_source(&k->arena,prelude,(const char *)domain_source,domain_source_len,&tokens,&k->diag) ||
       !parse_source(&k->arena,prelude,ORIGIN_DOMAIN,&tokens,&k->decls,&k->diag))
     longjmp(*k->abort,1);
   k->prelude_count = k->decls.count;
-  if (!lex_source(&k->arena,k->file,k->source,k->source_len,&tokens,&k->diag) ||
-      !parse_source(&k->arena,k->file,ORIGIN_PROGRAM,&tokens,&k->decls,&k->diag))
+  size_t n=k->source_len;
+  if (r && r->proposal) n-=strlen(r->proof_input);
+  if (!lex_source(&k->arena,k->file,k->source,n,&k->tokens,&k->diag) ||
+      !parse_source(&k->arena,k->file,ORIGIN_PROGRAM,&k->tokens,&k->decls,&k->diag))
     longjmp(*k->abort,1);
+  if (r && r->proposal) parse_proposal(k,r);
   if (k->decls.count == k->prelude_count) refuse(k,"EMPTY","no definitions");
   if (k->decls.count > MAX_DECLS) refuse(k,"CHECK_LIMIT","too many definitions");
-  program(k);
 }
 
 static const char *operation(const Replay *r, const char *command) {
@@ -127,12 +139,13 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
       diag_init(&k->diag);
       diag_fail(&k->diag,"HOST_MEMORY",k->name,"%s: host allocation failed",k->file);
     }
-    if (r) return verdict(k);
+    if (r && !r->agent) return verdict(k);
     int tool_error = k->arena.host_failure || !k->diag.set ||
                      !strcmp(k->diag.code,"IO") || !strcmp(k->diag.code,"CHECK_INTERNAL");
     return tool_error ? 2 : 1;
   }
-  read_source(k,k->execution || (!r && entry_syntax(argc,argv)));
+  k->local=r && (r->proposal || r->agent);
+  read_source(k,k->local || k->execution || (!r && entry_syntax(argc,argv)));
   if (k->execution) execution_source(k->execution,k);
   if (r) preflight(k,r);
   if (r && r->c_source) {
@@ -141,8 +154,10 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
     C11 *p=r->c11 ? c11_import(k,r) : NULL;
     EffectUnit *t=p ? p->unit : r->trace ? trace_import(k,r) : NULL;
     CUnit *u=f ? &f->c : m ? &m->c : t ? &t->c : c_import(k,r);
+    if (r->proposal) replace_proof(k,r);
     if (r->offline) check_submission(k,r);
-    check_program(k);
+    parse_program(k,r);
+    program(k);
     const char *op=operation(r,argv[1]);
     if (!strcmp(op,"import")) fputs(u->evidence.text,stdout);
     else if (r->suggest) fputs(p->proposal,stdout);
@@ -170,11 +185,34 @@ static int run(Kernel *k, int argc, char **argv, Replay *r) {
     }
     return 0;
   }
-  check_program(k);
+  parse_program(k,r);
+  if (!r && !strcmp(argv[1],"fmt")) {
+    format_program(k,argc==4);
+    return 0;
+  }
+  program(k);
   if (r) certify(k,r);
-  else if (!strcmp(argv[1],"check")) puts("ok");
+  else if (!strcmp(argv[1],"check")) {
+    if (!k->json) puts("ok");
+  }
   else scalar(k,argv[1],argc-3,argv+3);
   return 0;
+}
+
+/* One fresh kernel and arena per request. The caller consumes the
+   checked result or first diagnostic before releasing the arena. */
+int local_run(Kernel *k, Replay *r, AgentRequest *a) {
+  r->agent=a;
+  r->c_source=1;
+  r->proposal=a->proof!=NULL;
+  r->offline=a->record!=NULL;
+  k->file=a->claim->file;
+  r->goal_file=k->goal_file=a->claim->pin;
+  if (r->proposal) r->spec_file=k->spec_file="<proposal>";
+  k->budget=k->fuel=k->conversion_limit=CHECK_FUEL;
+  arena_init(&k->arena,(size_t)ARENA_MB<<20);
+  char *args[]={"langc",r->offline ? "c-replay" : "c-prove",NULL};
+  return run(k,2,args,r);
 }
 
 static int parse_fuel(unsigned *out, const char *s) {
@@ -217,6 +255,8 @@ static int driver(int argc, char **argv, Execution *execution) {
     return rc ? rc : store_run(argc,argv,NULL);
   }
   unsigned fuel=CHECK_FUEL, conversions=CHECK_FUEL;
+  int json=!execution && argc>=3 && !strcmp(argv[1],"check") && !strcmp(argv[2],"--json");
+  int fmt=!execution && argc>=3 && !strcmp(argv[1],"fmt") && !strcmp(argv[2],"--check");
   Replay args={0}, *r=NULL;
   args.flow=argc>=2 && !strncmp(argv[1],"flow-",5);
   args.memory=argc>=2 && !strncmp(argv[1],"mem-",4);
@@ -226,14 +266,16 @@ static int driver(int argc, char **argv, Execution *execution) {
   args.steps=4;
   int bad_spec=0;
   args.certificate=args.c11 && argc>=4 && !strcmp(argv[3],"--cert");
-  if (args.certificate || ((args.flow || args.memory || args.trace || args.c11) &&
+  args.proposal=argc>=4 && !strcmp(argv[3],"--proof") &&
+                (!strcmp(argv[1],"c-prove") || !strcmp(argv[1],"c-replay"));
+  if (args.proposal || args.certificate || ((args.flow || args.memory || args.trace || args.c11) &&
                            argc>=4 && !strcmp(argv[3],"--spec"))) {
     if (argc<5) bad_spec=1;
     else {
       args.spec_file=argv[4];
       memmove(argv+3,argv+5,(size_t)(argc-4)*sizeof *argv);
       argc-=2;
-      if (argc>=4 && (!strcmp(argv[3],"--spec") ||
+      if (argc>=4 && (!strcmp(argv[3],"--spec") || !strcmp(argv[3],"--proof") ||
                       (args.c11 && !strcmp(argv[3],"--cert")))) bad_spec=1;
     }
   }
@@ -262,11 +304,15 @@ static int driver(int argc, char **argv, Execution *execution) {
     args.record_file=argv[6];
     r=&args;
   } else if (bad_spec ||
-             !((argc==3 && (!strcmp(argv[1],"check") || !strcmp(argv[1],"bounds"))) ||
+             !((argc==(json ? 4 : 3) && !strcmp(argv[1],"check")) ||
+               (!execution && argc==(fmt ? 4 : 3) && !strcmp(argv[1],"fmt")) ||
+               (argc==3 && !strcmp(argv[1],"bounds")) ||
                (argc>=4 && !strcmp(argv[1],"eval")) ||
                (argc==5 && !strcmp(argv[1],"build") && !strcmp(argv[3],"-o")) ||
                entry_syntax(argc,argv))) {
-    if (!execution) fputs("usage: langc check FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
+    if (!execution) fputs("usage: langc check [--json] FILE | bounds FILE | eval FILE NAME [WORDS...] | build FILE -o MODULE\n"
+          "       langc fmt [--check] FILE\n"
+          "       langc mcp\n"
           "       langc machine FILE NAME [WORDS...] | entry FILE NAME SCHEMA -o ENTRY\n"
           "       langc pack FILE NAME SCHEMA -o INPUT [WORDS...] | unpack FILE NAME SCHEMA OUTPUT\n"
           "       langc launch FILE NAME SCHEMA --expect ENTRY --module MODULE --input INPUT\n"
@@ -281,8 +327,8 @@ static int driver(int argc, char **argv, Execution *execution) {
           "       langc flow-eval FILE NAME [WORDS...]\n"
           "       langc flow-prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc flow-replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
-          "       langc c-prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
-          "       langc c-replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
+          "       langc c-prove FILE [--proof FILE] --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
+          "       langc c-replay FILE [--proof FILE] --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
           "       langc goal FILE NAME\n"
           "       langc prove FILE --expect GOAL -o RECORD [--fuel N | --conversion N]\n"
           "       langc replay FILE --expect GOAL --offline RECORD [--fuel N | --conversion N]\n"
@@ -299,13 +345,15 @@ static int driver(int argc, char **argv, Execution *execution) {
     execution->event_count=(unsigned)(argc-4);
     for (int i=4; i<argc; ++i) execution->event_args[i-4]=argv[i];
   }
-  k.file = argv[2];
+  k.json=json;
+  k.file = argv[json || fmt ? 3 : 2];
   k.goal_file=args.goal_file;
   k.spec_file=args.spec_file;
   k.conversion_limit=conversions;
   k.fuel = k.budget = fuel;
   arena_init(&k.arena,(size_t)ARENA_MB << 20);
   int result = run(&k,argc,argv,r);
+  if (json) check_report(&k,result);
   if (execution && !execution->launch)
     result=execution_public(execution,&k,r,result) ? 0 : 1;
   if (k.diag.set) diag_print(&k.diag,stderr);
@@ -315,6 +363,7 @@ static int driver(int argc, char **argv, Execution *execution) {
 }
 
 int main(int argc, char **argv) {
+  if (argc==2 && !strcmp(argv[1],"mcp")) return mcp_stdio();
   if (argc>=2 && execution_operation(argv[1]))
     return execution_command(argc,argv,driver);
   return driver(argc,argv,NULL);

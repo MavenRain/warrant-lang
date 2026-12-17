@@ -1,0 +1,5 @@
+def carryLaw : (a b : U64) ->
+  Path (Prod U64 U64)
+    (pair (eval after a b) (eval before a b))
+    (pair (eval after a b) (eval before a b)) :=
+  fun a b => refl

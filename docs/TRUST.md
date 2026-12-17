@@ -1,6 +1,6 @@
 # Warrant trust inventory
 
-This is the rule inventory for the local S11 checker. Its exact bytes
+This is the rule inventory for the local S12 checker. Its exact bytes
 identify the rule set in a [replay](REPLAY.md). The build separately
 binds every implementation file. These are internal proof forms and a
 restricted scalar test language. No general constructor or eliminator
@@ -12,6 +12,41 @@ the [memory boundary](#memory-boundary) and [memory ledger](MEMORY.md).
 For observable calls see the [trace boundary](#trace-boundary).
 For constant expressions, selection and loop proposals see
 [selected C11](#selected-c11-boundary).
+
+## Local agent boundary
+
+[The local job](AGENT.md) adds no typing rule, C production, store
+transaction or execution target. The TinyCC host includes the
+[agent implementation](../src/agent). Review the following parts
+as well as the unchanged M1 contract.
+
+* The CLI and stdio reader select the existing checker. The reader
+  accepts bounded JSON messages. The client must trust its own source,
+  profile and goal pins. Lookup checks the local installation. A reply
+  from an unknown server cannot authenticate that installation.
+* The [proposal adapter](../src/agent/proposal.c) checks the three pins
+  against the closed local table. The receiver imports the C file
+  under M1, removes the built-in proof and its clients and admits one
+  typed declaration. Only the trusted template type is compared.
+  Its body never enters the candidate's checking context. Require
+  syntax equality with the original statement, ordinary typechecking,
+  the independently reconstructed goal and complete record equality
+  on replay. No submitted C runs. No store root changes.
+* The [formatter](../src/agent/format.c) reparses before printing.
+  A successful round trip gives syntax equality. Use a fresh pin
+  review and fresh evidence after any byte change. Diagnostics,
+  progress counts and suggested repairs have no proof authority.
+* A [public execution](EXECUTION.md) can bind the proposal as an
+  auxiliary input. The receiver reconstructs the execution and uses
+  the same relation for both protocols. Stdio transport, formatting,
+  token counting and JSON reporting are outside the relation.
+
+The [three laws](../proofs/s12) cover evidence paired with a statement,
+progress transitions and first-failure selection in small typed models.
+The [host tests](../test/s12.c) compare actual file and transport
+behavior. Neither is a proof of the C implementation or transport.
+The [study](../study/README.md) uses reviewed examples only. Its
+tokenizer, interpreters and Rust compiler are outside the trusted build.
 
 ## Provenance and build
 

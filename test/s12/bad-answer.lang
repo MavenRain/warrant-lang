@@ -1,0 +1,6 @@
+def lastIssue : (Issue Receipt Answer : Type 0) ->
+  (reject : Issue -> Answer) -> (accept : Receipt -> Answer) ->
+  (pin proof : Issue) -> (result : Receipt) ->
+  Path Answer (first (threeRoutes Issue Receipt Answer reject accept pin proof result))
+    (reject proof) :=
+  fun Issue Receipt Answer reject accept pin proof result => refl

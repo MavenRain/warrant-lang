@@ -1,0 +1,9 @@
+-- Failure at the pin, failure at the proof and complete replay.
+-- The first failure determines the explanation, even if both fail.
+def firstObligation : (Issue Receipt Answer : Type 0) ->
+  (reject : Issue -> Answer) -> (accept : Receipt -> Answer) ->
+  (pin proof : Issue) -> (result : Receipt) ->
+  Path (Prod Answer (Prod Answer Answer))
+    (threeRoutes Issue Receipt Answer reject accept pin proof result)
+    (pair (reject pin) (pair (reject proof) (accept result))) :=
+  fun Issue Receipt Answer reject accept pin proof result => refl

@@ -1,0 +1,4 @@
+def value : Bit := b0
+def okPath : Path (Prod Bit Bit) (pair b0 b1) (pair value b1) := refl
+def wrong : Path Bit b0 b1 := refl
+def unseen : Bit := b1

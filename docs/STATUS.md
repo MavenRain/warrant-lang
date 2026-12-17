@@ -1,6 +1,6 @@
 # warrant-lang status
 
-**S11, 2026-12-16.** The [rulings](../SPEC.md#9-open-items) stand.
+**S12.** The [rulings](../SPEC.md#9-open-items) stand.
 See [validation](VALIDATION.md) for the tested cases and the
 [trust inventory](TRUST.md) for the limits of the result.
 
@@ -100,11 +100,21 @@ no C theorem. A checked counterexample stays refuted. Compare the
 [STARK review](SECURITY.md) with the [Ligero argument](LIGERO.md#soundness-in-the-public-coin-game)
 before relying on either protocol.
 
+## Local agent use
+
+Follow the [five graded examples](../SKILL.md). The
+[local tools](AGENT.md) format parsed Warrant source, report structured
+progress and check an alternative proof for the pinned carry claim.
+The CLI and stdio MCP client use the same checker and record format.
+Lookup also covers the existing counterexample. The tools never run
+submitted C. The [separate study](../study/README.md) compares four
+small word functions with Python and Rust.
+
 ## Later work
 
 - The M7 profile covers source. C machine code is outside this plan.
 - Independent cryptographic review and a full quantum reduction remain
   open for both protocols. The two verifiers share the public constructor.
-- Local agent tools come first. Ruling 8B selects checking a proposed
+- Ruling 8B selects checking a proposed
   proof against a pinned claim as the first later priced job. No
   service, publication or payment is part of this release.
