@@ -1,0 +1,7 @@
+-- A request and its retry give one charge and the same verdict.
+def paidOnce : (Request Verdict Charge : Type 0) -> (charge : Request -> Charge) ->
+  (request : Request) -> (verdict : Verdict) ->
+  Path (Prod Verdict Charge)
+    (settleOnce Request Verdict Charge charge request request verdict)
+    (pair verdict (charge request)) :=
+  fun Request Verdict Charge charge request verdict => refl

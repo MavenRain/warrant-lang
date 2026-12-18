@@ -1,0 +1,6 @@
+-- Payment returns the verdict unchanged. A retry with the same request
+-- id is charged once: the charge comes from the original request.
+def settleOnce : (Request Verdict Charge : Type 0) -> (Request -> Charge) ->
+  Request -> Request -> Verdict -> Prod Verdict Charge :=
+  fun Request Verdict Charge charge original again verdict =>
+    pair verdict (charge original)

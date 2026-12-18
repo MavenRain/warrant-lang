@@ -1,0 +1,17 @@
+-- One billable unit is one check of one proposed proof against one
+-- pinned claim. PROVED, REFUTED, OPEN, UNSUPPORTED and INVALID are
+-- billable. A pre-entry refusal and ERROR are free.
+def billable : (Charge : Type 0) -> Charge -> Charge -> Charge :=
+  fun Charge paid gratis => paid
+
+def gratisCase : (Charge : Type 0) -> Charge -> Charge -> Charge :=
+  fun Charge paid gratis => gratis
+
+def verdictCharges : (Charge : Type 0) -> Charge -> Charge ->
+  Prod Charge (Prod Charge (Prod Charge (Prod Charge
+    (Prod Charge (Prod Charge Charge))))) :=
+  fun Charge paid gratis =>
+    pair (billable Charge paid gratis) (pair (billable Charge paid gratis)
+      (pair (billable Charge paid gratis) (pair (billable Charge paid gratis)
+        (pair (billable Charge paid gratis)
+          (pair (gratisCase Charge paid gratis) (gratisCase Charge paid gratis))))))

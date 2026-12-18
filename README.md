@@ -57,6 +57,7 @@ zero-knowledge proofs of executions without lattice assumptions.
 | Format a declaration or diagnose a failed proof | [Local agent tools](docs/AGENT.md) | Print the canonical text and locate the first failed endpoint with `check --json`. |
 | Check a proposed proof against a specific C source | [Carry job](#check-a-proposed-carry-proof) | Supply a typed declaration, pin the source and profile, then replay offline. |
 | Use a local agent client | [Skill](SKILL.md) or [MCP over stdio](docs/AGENT.md#local-mcp) | Look up the carry pins, check a proof and explain the first failure. |
+| Read the terms for a priced check | [Terms](docs/PRICING.md), [openapi.json](openapi.json) and [llms.txt](llms.txt) | One `check_proof` verdict is priced at USD 0.02. No service is deployed. Nothing is charged. |
 | Replay a proof today | This checkout | Check the sum and carry of a one-bit adder together. |
 | Check a history summary | This checkout | Parity survives adding a prefix and a suffix. Exact count distinguishes zero events from two. |
 | Change a checked definition | This checkout | Query its callers, try an edit and retrieve the failing obligation by key. |
@@ -164,6 +165,13 @@ The proof and replay answers should agree in full, with `search=0`.
 The last command checks the same pins in a local tool session.
 Try a [failing proof](SKILL.md#3-check-the-local-pins-and-try-a-proposal)
 or inspect the [four-task token comparison](study/README.md).
+
+S13 publishes [terms](docs/PRICING.md) for this job under the tool name
+`check_proof`. One check of one proposed proof against one pinned claim
+is priced at USD 0.02 per verdict, stated in USDC on Base mainnet.
+These are terms only. No service runs and nothing is charged. Payment
+never changes a verdict. The commands above stay local, offline and
+free. The S13 gate is open.
 
 ## Inspect a guard and a loop
 
@@ -293,6 +301,12 @@ the source file. Use `export` to move one complete database file.
   and [Wasm support](formers/tcc-wasm.md) describe the starting kit.
 - [Status](docs/STATUS.md) and [validation](docs/VALIDATION.md) record
   what works and what the tests cover.
+- [The terms](docs/PRICING.md), [openapi.json](openapi.json) and
+  [llms.txt](llms.txt) publish the S13 price and discovery data.
+  No service is deployed. The S13 gate is open.
+- [FUNDING.yml](.github/FUNDING.yml), [funding.json](funding.json) and
+  [ai-donate.json](.well-known/ai-donate.json) describe sponsorship.
+  `.nojekyll` tells GitHub Pages to serve these files unchanged.
 
 ## License
 

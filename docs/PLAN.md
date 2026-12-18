@@ -76,7 +76,7 @@ The exact face rules and computation tests remain open at M0.
 | 5. Database | Deliver one portable SQLite snapshot. Allow a temporary write-ahead log (WAL) and shared memory while open. Include committed log pages on export. |
 | 6. Contracts | Check definition specifications and the C proof contract `(P,H,E,O)`. Blockchain contracts are outside this reading. |
 | 7. Scope | End at checked source claims. M8, correspondence to generated C machine code, is outside the plan. |
-| 8. Agent use | After local tools work, the first priced job checks a proposed proof against a pinned claim. Prices and publication remain open. |
+| 8. Agent use | After local tools work, the first priced job checks a proposed proof against a pinned claim. S13 sets the price and publishes the terms. Deployment and payment configuration remain open. |
 
 ## 3. Minimum base types and operations (R4)
 
@@ -323,8 +323,9 @@ first unmet obligation. Keep local offline replay of warrants.
 
 S12 provides this job [locally](AGENT.md#carry-pins). Use the
 [Skill](../SKILL.md), [stdio tools](AGENT.md#local-mcp) and
-[measurement procedure](../study/README.md). The publication,
-discovery and payment items below remain outside this local release.
+[measurement procedure](../study/README.md). S13 publishes the terms
+and discovery files named below. Deployment, payment configuration
+and measurement remain outside this release.
 
 - Give each operation one canonical form. Check `langc fmt` for
   idempotence and round trips. Have `langc check --json` report spans,
@@ -337,20 +338,42 @@ discovery and payment items below remain outside this local release.
   against a pinned claim, local replay, explanation and lookup. Prepare
   an entry for public MCP registries, publish the Skill, and describe
   any HTTP interface in OpenAPI.
+  S13 keeps the Skill at `SKILL.md` and describes `check_proof` in
+  [openapi.json](../openapi.json). The registry entry is not approved.
 - For the first priced job, check a proposed proof against a pinned
   claim (USER 8B). Keep local replay. State the x402 unit, amount
   and terms in discovery data and in the HTTP 402 response. Consider
   USD 0.01 to 0.20 per use, with heavier work quoted separately.
+  USER 2026-12-17 sets USD 0.02 per verdict. That is 20000 base units
+  of USDC (6 decimals) on Base mainnet, network `eip155:8453`. The
+  [terms](PRICING.md) give the unit, the billable verdicts and the
+  free cases. The recipient is set at deployment. No 402 response
+  exists before a deployment.
 - Keep human sponsorship primary. Prepare `.github/FUNDING.yml` and
   `funding.json`. On a project site provide `llms.txt` and, where
   useful, `.well-known/ai-donate.json` with purpose and terms. Track
   requests, completed checks, repeat use, payment counts and costs
   without collecting private source or witnesses. Review the results
   before proposing an escrow milestone on AgentFund or a similar service.
+  S13 provides [FUNDING.yml](../.github/FUNDING.yml),
+  [funding.json](../funding.json), [llms.txt](../llms.txt) and
+  [ai-donate.json](../.well-known/ai-donate.json). GitHub Sponsors is
+  the primary channel. There is no wallet and no other channel. No
+  tracking, campaign or escrow is approved.
 
 This checkout keeps the Sponsors link from S0. No service, registry
-listing, price, charge or campaign is live in S0 or S1. Any later
-publication or payment setup needs its own approval.
+listing, price, charge or campaign is live in S0 or S1.
+
+S13 publishes terms only (USER 2026-12-17). One billable unit is one
+check of one proposed proof against one pinned claim. `PROVED`,
+`REFUTED`, `OPEN`, `UNSUPPORTED` and `INVALID` are billable. A
+pre-entry refusal and `ERROR` are free. A retry with the same request
+id is charged once. An unwanted verdict gets no refund. Payment never
+changes a verdict. No service is deployed and nothing is charged.
+Local offline replay stays available and free. The S13 gate is open.
+A registry entry, deployment, payment configuration, any charge or
+live test, a campaign or escrow, and traffic or cost data each need
+their own approval.
 
 ## 10. Slices
 
@@ -375,7 +398,7 @@ match. Preserve every assertion. Keep independent proofs separate.
 | S10 | STARK with FRI | Check traces including replay, reject mutations and review the security arguments. |
 | S11 | Ligero | Check the same statements and traces with the second prover and review its arguments. |
 | S12 | Formatter, JSON checks, Skill, TinyCC MCP server and token study | Reproduce examples, counts, tool calls and the Python and Rust comparison. |
-| S13 | Discovery, pricing, funding and one paid endpoint | Verify published metadata, 402 terms, proof check and traffic measurements after approval. |
+| S13 | Discovery, pricing, funding and one paid endpoint | Verify published metadata, 402 terms, proof check and traffic measurements after approval. S13 publishes the terms, discovery files and funding metadata. No endpoint is deployed. The gate is open. |
 
 ## 11. Risks and release checks
 

@@ -1,0 +1,37 @@
+# warrant-lang
+
+> Checked source claims for the documented sequential TinyCC C11 profile on AArch64 Darwin. The local check_proof tool checks one proposed proof against one pinned claim. Warrants replay offline.
+
+These are terms only. No service is deployed and nothing is charged.
+Local offline replay stays available and free. The recipient is set at
+deployment.
+
+## Priced operation (terms only)
+
+- Operation: check_proof
+- Unit: one check of one proposed proof against one pinned claim
+- Amount: 20000
+- Decimals: 6
+- Currency: USDC
+- Network: eip155:8453
+- Asset: 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913
+- Billable verdicts: PROVED, REFUTED, OPEN, UNSUPPORTED, INVALID
+- Free: pre-entry refusal, ERROR
+- Status: not deployed
+- Server: none
+- Sponsor: https://github.com/sponsors/MavenRain
+
+## Docs
+
+- [README](README.md): what warrant-lang checks and how to replay it
+- [Skill](SKILL.md): the agent skill with graded examples
+- [Agent guide](docs/AGENT.md): the local stdio tools, including check_proof
+- [Pricing terms](docs/PRICING.md): the unit, the billable verdicts and the free cases
+- [OpenAPI description](openapi.json): the check_proof request shape and x-pricing, with no server
+- [Release](docs/RELEASE.md): what this release covers and what it excludes
+
+## Optional
+
+- [Plan](docs/PLAN.md): the slice plan, including agent adoption and funding
+- [funding.json](funding.json): the funding manifest, GitHub Sponsors only
+- [ai-donate.json](.well-known/ai-donate.json): the purpose and terms of donations

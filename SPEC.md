@@ -609,7 +609,7 @@ They leave section 1 of the plan intact.
 | O5 | RULED 2026-12-14 (USER) 5A | Deliver a portable SQLite snapshot. Permit temporary WAL and shared memory while open. |
 | O6 | RULED 2026-12-14 (USER) 6A | Check definition specifications and (P,H,E,O). No separate resource annotation on every stored definition. R1 still applies. |
 | O7 | RULED 2026-12-14 (USER) 7A | End C verification at M7. Machine-code correspondence at M8 is outside the plan. |
-| O8 | RULED 2026-12-14 (USER) 8B | The first priced job after local tools work checks a proposed proof against a pinned claim. Keep offline replay. No service or publication is authorized here. |
+| O8 | RULED 2026-12-14 (USER) 8B | The first priced job after local tools work checks a proposed proof against a pinned claim. Keep offline replay. USER 2026-12-17 approves publication of the [terms](docs/PRICING.md) at USD 0.02 per verdict. No service, deployment or charge is authorized. |
 | O9 | RULED 2026-12-14 (USER) 9A | Keep kernel functions, products and universes internal. Require R3 evidence for each exposed form. |
 | O10 | RULED 2026-12-14 (USER) 10A | Pass the observer, explicit finite image and factorization proofs as a value. |
 | O11 | RULED 2026-12-14 (USER) 11A | Use the two-sided action of M x M^op. Check both contexts. |
@@ -684,7 +684,7 @@ release.
 | S9 | Outside C gates | Validate the Wasm executable, its bounds and correspondence. |
 | S10, S11 | Outside C gates | Prove the same runs with STARK and FRI, then Ligero. |
 | S12 | Outside C gates | Local checks, stdio tools and the separate token study. |
-| S13 | Outside C gates | Discovery and any external version of the job in O8 require later approval. |
+| S13 | Outside C gates | Publish terms, discovery files and sponsorship metadata for the job in O8. No service is deployed. The S13 gate is open. Deployment, payment configuration and measurement require later approval. |
 
 For [R9](docs/PLAN.md#9-agent-adoption-discovery-and-funding-r9), give
 each operation one canonical form. Test round trips and idempotence
@@ -693,7 +693,14 @@ and `laws_discharged` in `langc check --json`. Provide three to five
 graded Skill examples and a local TinyCC `langc mcp`. Compare tokens,
 retries and correct results on the same tasks in warrant-lang,
 Python and Rust.
-Keep local checking available. O8 selects a later priced job only.
+Keep local checking available. O8 selects the priced job. S13
+publishes its [terms](docs/PRICING.md), [openapi.json](openapi.json)
+and [llms.txt](llms.txt) for the operation `check_proof`. Charge per
+verdict. One unit is one check of one proposed proof against one
+pinned claim. `PROVED`, `REFUTED`, `OPEN`, `UNSUPPORTED` and `INVALID`
+are billable. A pre-entry refusal and `ERROR` are free. Payment never
+changes a verdict. No service is deployed and the recipient is unset.
+The S13 gate is open.
 The [S12 implementation](docs/AGENT.md) accepts a proposed Warrant
 declaration against the existing carry goal. It preserves the
 M1 source contract, separate checker and launcher pins and both

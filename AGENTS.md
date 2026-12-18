@@ -1,4 +1,8 @@
-# Working on warrant-lang at S12
+# Working on warrant-lang at S13
+
+S13 publishes [terms](docs/PRICING.md) for `check_proof`. No service is
+deployed and nothing is charged. The S13 gate is open. The local tools
+from S12 still work offline.
 
 Start with the [carry sample](README.md#try-the-sample). Check the
 [trust inventory](docs/TRUST.md) before changing a rule.
@@ -162,6 +166,9 @@ The [plan](docs/PLAN.md) includes commands that do not exist yet.
 | S10 | Prove executions with a hash-based STARK and FRI. |
 | S11 | Add Ligero over the same trace. |
 | S12 | Add `langc fmt`, `langc check --json`, `SKILL.md`, `langc mcp` and a token comparison with Python and Rust. |
-| S13 | After approval, offer a check of a proposed proof against a pinned claim. Measure usage. |
+| S13 | Publish terms, discovery files and sponsorship metadata for a check of a proposed proof against a pinned claim. No service is deployed. Deployment, payment configuration and usage measurement need later approval. The gate is open. |
 
 Support [MavenRain on GitHub Sponsors](https://github.com/sponsors/MavenRain).
+GitHub Sponsors is the primary channel. [FUNDING.yml](.github/FUNDING.yml),
+[funding.json](funding.json) and [ai-donate.json](.well-known/ai-donate.json)
+describe the same channel. There is no wallet and no other channel.

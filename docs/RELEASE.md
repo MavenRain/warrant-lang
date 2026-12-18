@@ -42,6 +42,19 @@ lists individual gates. The [README](../README.md#try-the-sample)
 gives the complete examples. The host compiler uses C99. Only fixed
 target comparison fixtures run as C11. Submitted C is data.
 
+The S13 host tests have no make target. They are not part of
+`make check`. After `make build`, run them by hand:
+
+```text
+mkdir -p build/s13
+cat proofs/s13/billing.lang proofs/s13/billing-law.lang proofs/s13/settle.lang proofs/s13/settle-law.lang > build/s13/checked.lang
+tcc -std=c99 -Wall -Werror -Isrc -Ibuild/sqlite -o build/test-s13 test/s13.c build/sqlite/sqlite3.o
+build/test-s13
+```
+
+They cover the published S13 terms and discovery files. A pass leaves
+the S13 gate open. No service is deployed.
+
 ## Command reference
 
 Use an operation prefix from this table. The first row has no prefix.
@@ -187,7 +200,9 @@ tree with `git rev-parse HEAD^{tree}`. Use a new output directory
 outside the checkout as `OUT`. The recipe uses Git 2.50.1 (Apple
 Git-155) and Apple gzip 479. Fix the time, permission mask, path
 prefix and compression metadata. Do not include a Git directory,
-local builds, databases, logs or offered records.
+local builds, databases, logs or offered records. The archive names
+keep `warrant-s12`. S13 adds terms and metadata and no new package
+format. The published S13 tree has tag `v0.13.0`.
 
 ```text
 git -c tar.umask=0022 archive --format=tar --mtime=2000-01-01T00:00:00Z --prefix=warrant-s12/ --output=OUT/warrant-s12.tar TREE
@@ -237,4 +252,6 @@ names and preprocessing evidence stay stable.
 This is a local source package. The host and preprocessing trust
 boundary, external service contracts and bounded grammars still
 apply. The target remains the checked scalar Wasm launcher.
-This package includes no service or publication.
+This package includes the S13 terms and discovery files as text.
+It includes no service, deployment or payment configuration.
+The S13 gate is open.

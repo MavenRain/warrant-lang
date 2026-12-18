@@ -1,0 +1,115 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "warrant-lang check_proof terms",
+    "version": "0.13.0",
+    "summary": "Pricing terms and the request shape for check_proof. No service is deployed.",
+    "description": "This document states terms only. No service is deployed and nothing is charged. There is no server: no server URL and no reachable operation URL exist. No HTTP 402 response exists before a deployment. The recipient is set at deployment. The local stdio tool check_proof in docs/AGENT.md takes the same arguments and gives the same verdicts. Local offline replay stays available and free.",
+    "license": {
+      "name": "MIT OR Apache-2.0",
+      "identifier": "MIT OR Apache-2.0"
+    }
+  },
+  "x-pricing": {
+    "operation": "check_proof",
+    "unit": "one check of one proposed proof against one pinned claim",
+    "amount": "20000",
+    "decimals": 6,
+    "currency": "USDC",
+    "network": "eip155:8453",
+    "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "billable": ["PROVED", "REFUTED", "OPEN", "UNSUPPORTED", "INVALID"],
+    "free": ["pre-entry refusal", "ERROR"],
+    "status": "not deployed",
+    "server": "none",
+    "sponsor": "https://github.com/sponsors/MavenRain"
+  },
+  "paths": {
+    "/check_proof": {
+      "post": {
+        "operationId": "check_proof",
+        "summary": "Check one proposed proof against one pinned claim",
+        "description": "Terms only. No service is deployed. A request is one billable unit when its verdict is in x-pricing.billable. A pre-entry refusal and ERROR are free. A retry with the same request id is charged once. An unwanted verdict gets no refund. Payment never changes a verdict.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["claim", "source", "profile", "goal", "proof"],
+                "additionalProperties": false,
+                "properties": {
+                  "claim": {
+                    "type": "string",
+                    "const": "carryLaw",
+                    "description": "The pinned claim."
+                  },
+                  "source": {
+                    "$ref": "#/components/schemas/Pin"
+                  },
+                  "profile": {
+                    "$ref": "#/components/schemas/Pin"
+                  },
+                  "goal": {
+                    "$ref": "#/components/schemas/Pin"
+                  },
+                  "proof": {
+                    "type": "string",
+                    "description": "The proposed proof as one JSON string, with newlines escaped."
+                  },
+                  "include_record": {
+                    "type": "boolean",
+                    "description": "When true, a successful check also returns the full evidence."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One verdict for one check.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Pin": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$",
+        "description": "A pin of 64 lowercase hex digits."
+      },
+      "Result": {
+        "type": "object",
+        "required": ["verdict", "diagnostics"],
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": ["PROVED", "REFUTED", "OPEN", "UNSUPPORTED", "INVALID", "ERROR"]
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {}
+          },
+          "identity": {
+            "type": "string",
+            "description": "The exact CLI identity, including its LF, for a successful check or a completed refutation."
+          },
+          "record": {
+            "type": "string",
+            "description": "The evidence, when include_record is true."
+          }
+        }
+      }
+    }
+  }
+}

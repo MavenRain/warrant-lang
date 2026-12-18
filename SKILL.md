@@ -84,3 +84,21 @@ same proof to `replay`. Use `explain` on a failed input. The
 [protocol guide](docs/AGENT.md#local-mcp) describes arguments and
 limits. A checked counterexample is `REFUTED`. Missing evidence is
 `OPEN`. Neither establishes the requested claim.
+
+## Published terms
+
+S13 publishes terms for `check_proof`. They are terms only. No service
+is deployed and nothing is charged. The five examples above stay local,
+offline and free.
+
+One billable unit is one check of one proposed proof against one pinned
+claim. The price is USD 0.02 per verdict. That is 20000 base units of
+USDC (6 decimals) on Base mainnet, network `eip155:8453`. `PROVED`,
+`REFUTED`, `OPEN`, `UNSUPPORTED` and `INVALID` are billable. A pre-entry
+refusal and `ERROR` are free. A retry with the same request id is
+charged once. An unwanted verdict gets no refund. Payment never changes
+a verdict. The recipient is unset until deployment.
+
+Read the [terms](docs/PRICING.md), [openapi.json](openapi.json) and
+[llms.txt](llms.txt). The S13 gate is open. A registry entry, deployment
+and payment configuration are not approved.

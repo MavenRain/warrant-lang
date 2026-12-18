@@ -110,11 +110,24 @@ Lookup also covers the existing counterexample. The tools never run
 submitted C. The [separate study](../study/README.md) compares four
 small word functions with Python and Rust.
 
+S13 publishes [terms](PRICING.md), an [OpenAPI description](../openapi.json)
+and [llms.txt](../llms.txt) for `check_proof`. One verdict on one
+proposed proof against one pinned claim is priced at USD 0.02. That is
+20000 base units of USDC (6 decimals) on Base mainnet, network
+`eip155:8453`. `PROVED`, `REFUTED`, `OPEN`, `UNSUPPORTED` and `INVALID`
+are billable. A pre-entry refusal and `ERROR` are free. These are
+terms only. No service is deployed, no recipient is set and nothing is
+charged. Payment never changes a verdict. The CLI and stdio tools stay
+local, offline and free, with the same limits and trust boundaries.
+
 ## Later work
 
 - The M7 profile covers source. C machine code is outside this plan.
 - Independent cryptographic review and a full quantum reduction remain
   open for both protocols. The two verifiers share the public constructor.
-- Ruling 8B selects checking a proposed
-  proof against a pinned claim as the first later priced job. No
-  service, publication or payment is part of this release.
+- Ruling 8B selects checking a proposed proof against a pinned claim
+  as the first priced job. S13 publishes its terms. No service or
+  payment is part of this release.
+- The S13 gate is open. A registry entry, deployment, payment
+  configuration, any charge or live test, a campaign or escrow, and
+  traffic or cost data each need their own approval.

@@ -1,0 +1,50 @@
+{
+  "version": "v1.1.0",
+  "entity": {
+    "type": "individual",
+    "role": "owner",
+    "name": "MavenRain",
+    "email": "7246681+MavenRain@users.noreply.github.com",
+    "description": "MavenRain maintains warrant-lang, a proof language for C11 programs. GitHub Sponsors is the only funding channel.",
+    "webpageUrl": {
+      "url": "https://github.com/MavenRain"
+    }
+  },
+  "projects": [
+    {
+      "guid": "warrant-lang",
+      "name": "warrant-lang",
+      "description": "A proof language for C11 programs. It checks a proposed proof against a pinned claim and replays warrants offline.",
+      "webpageUrl": {
+        "url": "https://github.com/MavenRain/warrant-lang"
+      },
+      "repositoryUrl": {
+        "url": "https://github.com/MavenRain/warrant-lang"
+      },
+      "licenses": ["spdx:MIT", "spdx:Apache-2.0"],
+      "tags": ["programming-language", "formal-verification", "c"]
+    }
+  ],
+  "funding": {
+    "channels": [
+      {
+        "guid": "github-sponsors",
+        "type": "payment-provider",
+        "address": "https://github.com/sponsors/MavenRain",
+        "description": "GitHub Sponsors. There is no wallet and no other channel."
+      }
+    ],
+    "plans": [
+      {
+        "guid": "github-sponsors-any",
+        "status": "active",
+        "name": "GitHub Sponsors",
+        "description": "Any amount, one time or recurring, through GitHub Sponsors.",
+        "amount": 0,
+        "currency": "USD",
+        "frequency": "other",
+        "channels": ["github-sponsors"]
+      }
+    ]
+  }
+}

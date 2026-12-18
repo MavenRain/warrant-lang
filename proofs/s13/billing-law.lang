@@ -1,0 +1,9 @@
+-- The seven outcomes in order: PROVED, REFUTED, OPEN, UNSUPPORTED,
+-- INVALID, ERROR and a pre-entry refusal.
+def billingByVerdict : (Charge : Type 0) -> (paid gratis : Charge) ->
+  Path (Prod Charge (Prod Charge (Prod Charge (Prod Charge
+    (Prod Charge (Prod Charge Charge))))))
+    (verdictCharges Charge paid gratis)
+    (pair paid (pair paid (pair paid (pair paid
+      (pair paid (pair gratis gratis)))))) :=
+  fun Charge paid gratis => refl
